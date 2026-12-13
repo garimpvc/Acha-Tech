@@ -1,4 +1,4 @@
-name: Acha Tech — rodada do robô
+name: Acha Tech — rodada do robô.
 
 # Roda a cada 15 minutos, 24 horas por dia, de graça (repositório público).
 # Também dá para rodar na hora: aba Actions > "Acha Tech — rodada do robô" > Run workflow.
