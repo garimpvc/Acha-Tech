@@ -1,3 +1,4 @@
+
 import type { FetchLike } from './shopee.ts';
 
 export const brl = (v: number) =>
@@ -9,12 +10,33 @@ export const compact = (v: number) =>
 export const escapeHtml = (s: string) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
 
 const HOOKS: Record<string, string[]> = {
-  clima: ['Achado para os dias quentes', 'Conforto térmico com preço bom', 'Para refrescar a casa'],
-  audio: ['Achado de áudio do dia', 'Som bom sem gastar muito', 'Para ouvir música e chamadas'],
-  casa: ['Achado de casa inteligente', 'Para deixar a casa mais prática', 'Upgrade simples para a casa'],
-  upgrade: ['Upgrade acessível do dia', 'Para turbinar o setup', 'Achado para PC e celular'],
+  organizacao: [
+    'Mais praticidade para sua casa',
+    'Achadinho para organizar o dia a dia',
+    'Pequenos detalhes que ajudam na rotina'
+  ],
+  cozinha: [
+    'Achado para facilitar na cozinha',
+    'Praticidade para o dia a dia',
+    'Olha essa ideia para sua cozinha'
+  ],
+  infantil: [
+    'Achadinho para os pequenos',
+    'Uma ideia para a rotina das crianças',
+    'Vale conferir esse item infantil'
+  ],
+  decoracao: [
+    'Um toque especial para seu cantinho',
+    'Achado para deixar o quarto mais aconchegante',
+    'Ideia para renovar a decoração'
+  ]
 };
-const GENERIC = ['Achado do dia', 'Oferta selecionada', 'Vale a pena conferir'];
+
+const GENERIC = [
+  'Achado do dia',
+  'Oferta selecionada',
+  'Vale a pena conferir'
+];
 
 export function pickHook(niche: string, seed: number): string {
   const list = HOOKS[niche] ?? GENERIC;
@@ -35,17 +57,28 @@ export interface CaptionInput {
 export function buildCaption(i: CaptionInput): string {
   const name = i.name.length > 140 ? i.name.slice(0, 137).trimEnd() + '…' : i.name;
   const lines = [`<b>${escapeHtml(i.hook)}</b>`, '', escapeHtml(name), ''];
+
   if (i.price !== null) {
     const off = i.discount && i.discount >= 5 ? `  (-${i.discount}%)` : '';
     lines.push(`💰 <b>${brl(i.price)}</b>${off}`);
   } else {
     lines.push('💰 Confira o preço atualizado no link');
   }
+
   const social: string[] = [];
   if (i.rating) social.push(`⭐ ${i.rating.toFixed(1).replace('.', ',')}`);
   if (i.sales && i.sales > 0) social.push(`${compact(i.sales)} vendidos`);
   if (social.length) lines.push(social.join(' · '));
-  lines.push('🛒 Shopee', '', `👉 ${i.link}`, '', '#publi · link de afiliado');
+
+  lines.push(
+    '🛍️ Garimpei pra Você',
+    '🛒 Shopee',
+    '',
+    `👉 ${i.link}`,
+    '',
+    '#publi · link de afiliado'
+  );
+
   return lines.join('\n').slice(0, 1020);
 }
 
