@@ -2,14 +2,14 @@ import type { DayReport } from './types.ts';
 import type { RawConversion, ShopeeClient } from './shopee.ts';
 import { localDay } from './time.ts';
 
-export const APP_TAG = 'achatech';
+export const APP_TAG = 'garimpeipravc';
 
 const n = (v: unknown) => {
   const x = Number(v);
   return Number.isFinite(x) ? x : 0;
 };
 
-/** Agrupa conversões por dia local. "app" = pedidos cujo link tinha o subId do Acha Tech. */
+/** Agrupa conversões por dia local. "app" = pedidos atribuídos ao Garimpei pra Você. */
 export function aggregate(conversions: RawConversion[], timeZone: string): Record<string, DayReport> {
   const days: Record<string, DayReport> = {};
   for (const c of conversions) {
