@@ -1,29 +1,68 @@
-// Guarda a "casca" do painel para abrir rápido; os dados sempre vêm da rede.
-const CACHE = 'achatech-v1';
-const SHELL = ['./', 'index.html', 'styles.css', 'app.js', 'manifest.webmanifest', 'icons/icon.svg', 'icons/icon-192.png'];
+
+// Guarda a estrutura visual do painel para abrir mais rápido.
+// Os dados do painel continuam sendo buscados diretamente da rede.
+
+const CACHE = 'garimpeipravc-v1';
+
+const SHELL = [
+  './',
+  'index.html',
+  'styles.css',
+  'app.js',
+  'manifest.webmanifest',
+  'icons/icon.svg',
+  'icons/icon-192.png'
+];
 
 self.addEventListener('install', (e) => {
-  e.waitUntil(caches.open(CACHE).then((c) => c.addAll(SHELL)).then(() => self.skipWaiting()));
+  e.waitUntil(
+    caches.open(CACHE)
+      .then((cache) => cache.addAll(SHELL))
+      .then(() => self.skipWaiting())
+  );
 });
 
 self.addEventListener('activate', (e) => {
   e.waitUntil(
-    caches.keys().then((keys) => Promise.all(keys.filter((k) => k !== CACHE).map((k) => caches.delete(k)))).then(() => self.clients.claim()),
+    caches.keys()
+      .then((keys) =>
+        Promise.all(
+          keys
+            .filter((key) => key !== CACHE)
+            .map((key) => caches.delete(key))
+        )
+      )
+      .then(() => self.clients.claim())
   );
 });
 
 self.addEventListener('fetch', (e) => {
   const url = new URL(e.request.url);
-  if (e.request.method !== 'GET' || url.origin !== location.origin) return;
-  if (url.pathname.endsWith('data.enc.json')) return; // dados: sempre rede
-  // rede primeiro, cache como reserva (assim atualizações do painel chegam na hora)
+
+  // Só trata requisições GET do próprio site.
+  if (e.request.method !== 'GET' || url.origin !== location.origin) {
+    return;
+  }
+
+  // Nunca guarda os dados criptografados no cache.
+  if (url.pathname.endsWith('data.enc.json')) {
+    return;
+  }
+
+  // Tenta buscar a versão atualizada na rede.
+  // Se estiver sem internet, utiliza o cache como reserva.
   e.respondWith(
     fetch(e.request)
-      .then((res) => {
-        const copy = res.clone();
-        caches.open(CACHE).then((c) => c.put(e.request, copy));
-        return res;
+      .then((response) => {
+        if (response.ok) {
+          const copy = response.clone();
+
+          caches.open(CACHE)
+            .then((cache) => cache.put(e.request, copy));
+        }
+
+        return response;
       })
-      .catch(() => caches.match(e.request)),
+      .catch(() => caches.match(e.request))
   );
 });
