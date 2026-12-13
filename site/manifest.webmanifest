@@ -1,12 +1,12 @@
 {
-  "name": "Acha Tech",
-  "short_name": "Acha Tech",
-  "description": "Painel do robô de afiliado Shopee",
+  "name": "Garimpei pra Você",
+  "short_name": "Garimpei pra Você",
+  "description": "Painel de ofertas do Garimpei pra Você",
   "start_url": "./",
   "scope": "./",
   "display": "standalone",
   "background_color": "#F5F5F7",
-  "theme_color": "#2563EB",
+  "theme_color": "#7C3AED",
   "lang": "pt-BR",
   "icons": [
     { "src": "icons/icon-192.png", "sizes": "192x192", "type": "image/png" },
