@@ -7,7 +7,7 @@ import { localDay } from './time.ts';
 import { log } from './store.ts';
 
 export const HELP = [
-  '<b>Acha Tech — comandos</b>',
+  '<b>Garimpei pra Você — comandos</b>',
   '',
   '/status — como está o robô agora',
   '/relatorio — comissões de ontem, 7 e 30 dias',
@@ -33,7 +33,7 @@ export function statusText(state: State, config: Config, now: Date): string {
     ? new Intl.DateTimeFormat('pt-BR', { timeZone: config.fusoHorario, hour: '2-digit', minute: '2-digit' }).format(new Date(state.schedule.nextPostAt))
     : 'na próxima rodada';
   const lines = [
-    '<b>Status do Acha Tech</b>',
+    '<b>Status do Garimpei pra Você</b>',
     '',
     `Canal: ${state.telegram.channelTitle ? escapeHtml(state.telegram.channelTitle) : 'não conectado — adicione o bot como administrador do canal'}`,
     `Postagem: ${state.paused.telegram ? `pausada (${escapeHtml(state.paused.reason ?? 'manual')})` : 'ligada'}`,
@@ -61,7 +61,7 @@ export function reportText(state: State, config: Config, now: Date): string {
     `7 dias: ${brl(w.commission)} · ${w.orders} pedidos`,
     `30 dias: ${brl(m.commission)} · ${m.orders} pedidos`,
     '',
-    `Vindo do Acha Tech (30 dias): ${brl(m.appCommission)} · ${m.appOrders} pedidos`,
+    `Vindo do Garimpei pra Você (30 dias): ${brl(m.appCommission)} · ${m.appOrders} pedidos`,
     '',
     'Valores estimados; a Shopee confirma depois da entrega.',
   ].join('\n');
@@ -107,7 +107,7 @@ export async function handleUpdates(updates: TgUpdate[], state: State, config: C
       log(state, 'info', 'Dono do bot registrado', now);
       await tg.sendMessage(
         msg.chat.id,
-        `Oi! Eu sou o robô do <b>Acha Tech</b> e agora só obedeço você.\n\nPróximo passo: crie um canal no Telegram, entre em Administradores e adicione este bot com permissão de postar.\n\n${HELP}`,
+        `Oi! Eu sou o robô do <b>Garimpei pra Você</b> e agora só obedeço você.\n\nPróximo passo: crie um canal no Telegram, entre em Administradores e adicione este bot com permissão de postar.\n\n${HELP}`,
       );
       continue;
     }
