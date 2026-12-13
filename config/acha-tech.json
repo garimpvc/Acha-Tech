@@ -1,22 +1,23 @@
+
 {
-  "marca": "Achadinhos Tech",
-  "corDaMarca": "#2563EB",
+  "marca": "Garimpei pra Você",
+  "corDaMarca": "#7C3AED",
   "fusoHorario": "America/Sao_Paulo",
 
   "disparo": {
     "janelaInicio": "09:00",
     "janelaFim": "22:00",
-    "intervaloMinMinutos": 25,
-    "intervaloMaxMinutos": 45,
+    "intervaloMinMinutos": 45,
+    "intervaloMaxMinutos": 60,
     "produtosPorRodada": 1,
-    "tetoDiarioPorCanal": 20,
+    "tetoDiarioPorCanal": 12,
     "naoRepetirProdutoPorDias": 5,
     "pausarAposFalhasSeguidas": 3
   },
 
   "filtros": {
     "notaMinima": 4.6,
-    "precoMinimo": 79,
+    "precoMinimo": 15,
     "precoMaximo": 600,
     "comissaoMinimaPercentual": 3,
     "vendasMinimas": 50
@@ -43,28 +44,44 @@
 
   "nichos": [
     {
-      "id": "clima",
-      "nome": "Conforto térmico",
+      "id": "organizacao",
+      "nome": "Casa e Organização",
       "ativo": true,
-      "palavrasChave": ["ventilador", "climatizador", "umidificador de ar"]
+      "palavrasChave": [
+        "organizador de casa",
+        "organizador de gaveta",
+        "utilidades domésticas"
+      ]
     },
     {
-      "id": "audio",
-      "nome": "Áudio",
+      "id": "cozinha",
+      "nome": "Cozinha",
       "ativo": true,
-      "palavrasChave": ["fone bluetooth", "caixa de som bluetooth", "fone tws"]
+      "palavrasChave": [
+        "utensílios de cozinha",
+        "potes organizadores",
+        "acessórios para cozinha"
+      ]
     },
     {
-      "id": "casa",
-      "nome": "Casa inteligente",
+      "id": "infantil",
+      "nome": "Infantil",
       "ativo": true,
-      "palavrasChave": ["lâmpada inteligente", "tomada inteligente wifi", "luminária led", "aspirador de pó"]
+      "palavrasChave": [
+        "brinquedos infantis",
+        "acessórios infantis",
+        "organização infantil"
+      ]
     },
     {
-      "id": "upgrade",
-      "nome": "Upgrade acessível",
+      "id": "decoracao",
+      "nome": "Quarto e Decoração",
       "ativo": true,
-      "palavrasChave": ["ssd 1tb", "memória ram", "carregador turbo", "suporte para celular"]
+      "palavrasChave": [
+        "roupa de cama",
+        "decoração para quarto",
+        "luminária decorativa"
+      ]
     }
   ]
 }
