@@ -17,7 +17,7 @@ export const HELP = [
   '/fila — mostra os links que você mandou e ainda vão sair',
   '/limpar — esvazia a fila de links',
   '',
-  '<b>Para adicionar produtos:</b> cole aqui um ou vários links de afiliado da Shopee (um por linha). Se quiser, acrescente nome e preço: <code>LINK | nome | 129,90</code>',
+    '<b>Para adicionar produtos:</b> envie um link por linha. Formato: <code>LINK | nome | preço atual | preço anterior | cupom | link do cupom</code>. Os últimos campos são opcionais.',
   '',
   'O robô lê seus comandos a cada rodada (cerca de 15 minutos).',
 ].join('\n');
@@ -176,7 +176,18 @@ async function addLinks(text: string, state: State, tg: TelegramClient, chatId: 
       dup++;
       continue;
     }
-    state.queue.push({ id: `m${now.getTime().toString(36)}${state.queue.length}`, link: it.link, title: it.title, price: it.price, image: null, addedAt: now.toISOString(), status: 'pendente' });
+        state.queue.push({
+      id: `m${now.getTime().toString(36)}${state.queue.length}`,
+      link: it.link,
+      title: it.title,
+      price: it.price,
+      originalPrice: it.originalPrice,
+      coupon: it.coupon,
+      couponLink: it.couponLink,
+      image: null,
+      addedAt: now.toISOString(),
+      status: 'pendente',
+    });
     added++;
   }
   if (added) log(state, 'info', `${added} link(s) seu(s) adicionado(s) à fila`, now);
