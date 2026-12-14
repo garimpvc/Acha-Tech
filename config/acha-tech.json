@@ -1,87 +1,50 @@
-
 {
-  "marca": "Garimpei pra Você",
-  "corDaMarca": "#7C3AED",
-  "fusoHorario": "America/Sao_Paulo",
+“marca”: “Garimpei pra Você”,
+“corDaMarca”: “#7C3AED”,
+“fusoHorario”: “America/Sao_Paulo”,
 
-  "disparo": {
-    "janelaInicio": "09:00",
-    "janelaFim": "22:00",
-    "intervaloMinMinutos": 45,
-    "intervaloMaxMinutos": 60,
-    "produtosPorRodada": 1,
-    "tetoDiarioPorCanal": 12,
-    "naoRepetirProdutoPorDias": 5,
-    "pausarAposFalhasSeguidas": 3
-  },
+“disparo”: {
+“janelaInicio”: “08:00”,
+“janelaFim”: “22:00”,
+“intervaloMinMinutos”: 35,
+“intervaloMaxMinutos”: 60,
+“produtosPorRodada”: 1,
+“tetoDiarioPorCanal”: 15,
+“naoRepetirProdutoPorDias”: 5,
+“pausarAposFalhasSeguidas”: 3
+},
 
-  "filtros": {
-    "notaMinima": 4.6,
-    "precoMinimo": 15,
-    "precoMaximo": 600,
-    "comissaoMinimaPercentual": 3,
-    "vendasMinimas": 50
-  },
+“filtros”: {
+“notaMinima”: 4.6,
+“precoMinimo”: 15,
+“precoMaximo”: 600,
+“comissaoMinimaPercentual”: 3,
+“vendasMinimas”: 50
+},
 
-  "pesosDoIndice": {
-    "comissao": 30,
-    "vendas": 30,
-    "nota": 20,
-    "desconto": 20
-  },
+“pesosDoIndice”: {
+“comissao”: 30,
+“vendas”: 30,
+“nota”: 20,
+“desconto”: 20
+},
 
-  "catalogo": {
-    "atualizarACadaHoras": 4,
-    "produtosPorBusca": 40,
-    "maximoPorNicho": 60
-  },
+“catalogo”: {
+“atualizarACadaHoras”: 4,
+“produtosPorBusca”: 40,
+“maximoPorNicho”: 60
+},
 
-  "relatorios": {
-    "atualizarACadaHoras": 6,
-    "diasParaTras": 30,
-    "horaDoResumoDiario": 22
-  },
+“relatorios”: {
+“atualizarACadaHoras”: 6,
+“diasParaTras”: 30,
+“horaDoResumoDiario”: 22
+},
 
-  "nichos": [
-    {
-      "id": "organizacao",
-      "nome": "Casa e Organização",
-      "ativo": true,
-      "palavrasChave": [
-        "organizador de casa",
-        "organizador de gaveta",
-        "utilidades domésticas"
-      ]
-    },
-    {
-      "id": "cozinha",
-      "nome": "Cozinha",
-      "ativo": true,
-      "palavrasChave": [
-        "utensílios de cozinha",
-        "potes organizadores",
-        "acessórios para cozinha"
-      ]
-    },
-    {
-      "id": "infantil",
-      "nome": "Infantil",
-      "ativo": true,
-      "palavrasChave": [
-        "brinquedos infantis",
-        "acessórios infantis",
-        "organização infantil"
-      ]
-    },
-    {
-      "id": "decoracao",
-      "nome": "Quarto e Decoração",
-      "ativo": true,
-      "palavrasChave": [
-        "roupa de cama",
-        "decoração para quarto",
-        "luminária decorativa"
-      ]
-    }
-  ]
+“nichos”: [
+“organizacao”,
+“cozinha”,
+“infantil”,
+“decoracao”
+]
 }
