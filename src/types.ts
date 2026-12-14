@@ -61,7 +61,7 @@ export interface QueueItem {
   link: string;
   title: string | null;
   price: number | null;
-  toriginalPrice?: number | null;
+  originalPrice?: number | null;
   coupon?: string | null;
   couponLink?: string | null;
   image: string | null;
