@@ -4,7 +4,7 @@ name: Acha Tech — rodada do robô.
 # Também dá para rodar na hora: aba Actions > "Acha Tech — rodada do robô" > Run workflow.
 on:
   schedule:
-    - cron: '*/15 * * * *'
+        - cron: '*/5 * * * *'
   workflow_dispatch:
   push:
     branches: [main]
