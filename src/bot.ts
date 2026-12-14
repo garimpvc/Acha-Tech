@@ -18,7 +18,13 @@ export const HELP = [
   '/fila — mostra os links que você mandou e ainda vão sair',
   '/limpar — esvazia a fila de links',
   '',
-  '<b>Para adicionar produtos:</b> envie um link por linha. Formato: <code>LINK | nome | preço atual | preço anterior | cupom | link do cupom</code>. Os últimos campos são opcionais.',
+  '<b>Para adicionar produtos:</b>',
+  'Envie um link por linha neste formato:',
+  '<code>LINK | nome do produto | preço atual</code>',
+  '',
+  'O nome e o preço são obrigatórios. Sem eles, o link não entra na fila.',
+  'Também é possível informar preço anterior, cupom e link do cupom.',
+  '<code>LINK | nome | preço atual | preço anterior | cupom | link do cupom</code>',
   '',
   'O robô lê seus comandos a cada rodada (cerca de 5 minutos).',
 ].join('\n');
@@ -68,7 +74,6 @@ export function reportText(state: State, config: Config, now: Date): string {
   ].join('\n');
 }
 
-/** Processa as mensagens recebidas pelo bot desde a última rodada. */
 export async function handleUpdates(updates: TgUpdate[], state: State, config: Config, env: Env, tg: TelegramClient, now: Date): Promise<void> {
   for (const u of updates) {
     state.telegram.offset = Math.max(state.telegram.offset, u.update_id + 1);
@@ -172,7 +177,14 @@ async function addLinks(text: string, state: State, tg: TelegramClient, chatId: 
   const { items, invalid } = parseLinks(text);
   let added = 0;
   let dup = 0;
+  let incomplete = 0;
+
   for (const it of items) {
+    if (!it.title || it.price === null) {
+      incomplete++;
+      continue;
+    }
+
     if (state.queue.some((m) => m.link === it.link && m.status === 'pendente')) {
       dup++;
       continue;
@@ -191,11 +203,13 @@ async function addLinks(text: string, state: State, tg: TelegramClient, chatId: 
     });
     added++;
   }
+
   if (added) log(state, 'info', `${added} link(s) seu(s) adicionado(s) à fila`, now);
   const parts: string[] = [];
-  if (added) parts.push(`✅ ${added} link(s) na fila. Eles saem antes dos produtos automáticos, respeitando o intervalo e o limite diário.`);
+  if (added) parts.push(`✅ ${added} produto(s) na fila. Eles saem respeitando o intervalo e o limite diário.`);
+  if (incomplete) parts.push(`⚠️ ${incomplete} link(s) não entraram na fila porque faltou o nome ou o preço. Envie assim:\n<code>LINK | nome do produto | 49,90</code>`);
   if (dup) parts.push(`${dup} já estava(m) na fila.`);
   if (invalid.length) parts.push(`⚠️ ${invalid.length} link(s) não são da Shopee e foram ignorados.`);
   if (!parts.length) parts.push('Não encontrei nenhum link da Shopee nessa mensagem.');
-  await tg.sendMessage(chatId, parts.join('\n'));
+  await tg.sendMessage(chatId, parts.join('\n\n'));
 }
