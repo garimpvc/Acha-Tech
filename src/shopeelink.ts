@@ -21,6 +21,10 @@ export interface ParsedLink {
   link: string;
   title: string | null;
   price: number | null;
+  originalPrice: number | null;
+  coupon: string | null;
+  couponLink: string | null;
+}
 }
 
 export function parsePrice(raw: string | undefined): number | null {
@@ -34,6 +38,36 @@ export function parsePrice(raw: string | undefined): number | null {
  * "LINK | nome do produto | 129,90". Aceita com ou sem o comando /add.
  */
 export function parseLinks(text: string): { items: ParsedLink[]; invalid: string[] } {
+  const body = text.replace(/^\/add(@\w+)?\s*/i, '');
+  const items: ParsedLink[] = [];
+  const invalid: string[] = [];
+
+  for (const line of body.split('\n').map((l) => l.trim()).filter(Boolean)) {
+    const [first, titlePart, pricePart, originalPricePart, couponPart, couponLinkPart] =
+      line.split('|').map((s) => s.trim());
+
+    const url = first.match(/https?:\/\/\S+/)?.[0];
+    if (!url) continue;
+
+    if (!isShopeeUrl(url)) {
+      invalid.push(url);
+      continue;
+    }
+
+    const couponUrl = couponLinkPart?.match(/https?:\/\/\S+/)?.[0] ?? null;
+
+    items.push({
+      link: url,
+      title: titlePart || null,
+      price: parsePrice(pricePart),
+      originalPrice: parsePrice(originalPricePart),
+      coupon: couponPart || null,
+      couponLink: couponUrl && isShopeeUrl(couponUrl) ? couponUrl : null,
+    });
+  }
+
+  return { items, invalid };
+}
   const body = text.replace(/^\/add(@\w+)?\s*/i, '');
   const items: ParsedLink[] = [];
   const invalid: string[] = [];
