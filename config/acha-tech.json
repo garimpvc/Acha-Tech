@@ -1,50 +1,44 @@
 {
-“marca”: “Garimpei pra Você”,
-“corDaMarca”: “#7C3AED”,
-“fusoHorario”: “America/Sao_Paulo”,
-
-“disparo”: {
-“janelaInicio”: “08:00”,
-“janelaFim”: “22:00”,
-“intervaloMinMinutos”: 35,
-“intervaloMaxMinutos”: 60,
-“produtosPorRodada”: 1,
-“tetoDiarioPorCanal”: 15,
-“naoRepetirProdutoPorDias”: 5,
-“pausarAposFalhasSeguidas”: 3
-},
-
-“filtros”: {
-“notaMinima”: 4.6,
-“precoMinimo”: 15,
-“precoMaximo”: 600,
-“comissaoMinimaPercentual”: 3,
-“vendasMinimas”: 50
-},
-
-“pesosDoIndice”: {
-“comissao”: 30,
-“vendas”: 30,
-“nota”: 20,
-“desconto”: 20
-},
-
-“catalogo”: {
-“atualizarACadaHoras”: 4,
-“produtosPorBusca”: 40,
-“maximoPorNicho”: 60
-},
-
-“relatorios”: {
-“atualizarACadaHoras”: 6,
-“diasParaTras”: 30,
-“horaDoResumoDiario”: 22
-},
-
-“nichos”: [
-“organizacao”,
-“cozinha”,
-“infantil”,
-“decoracao”
-]
+  "marca": "Garimpei pra Você",
+  "corDaMarca": "#7C3AED",
+  "fusoHorario": "America/Sao_Paulo",
+  "disparo": {
+    "janelaInicio": "08:00",
+    "janelaFim": "22:00",
+    "intervaloMinMinutos": 35,
+    "intervaloMaxMinutos": 60,
+    "produtosPorRodada": 1,
+    "tetoDiarioPorCanal": 15,
+    "naoRepetirProdutoPorDias": 5,
+    "pausarAposFalhasSeguidas": 3
+  },
+  "filtros": {
+    "notaMinima": 4.6,
+    "precoMinimo": 15,
+    "precoMaximo": 600,
+    "comissaoMinimaPercentual": 3,
+    "vendasMinimas": 50
+  },
+  "pesosDoIndice": {
+    "comissao": 30,
+    "vendas": 30,
+    "nota": 20,
+    "desconto": 20
+  },
+  "catalogo": {
+    "atualizarACadaHoras": 4,
+    "produtosPorBusca": 40,
+    "maximoPorNicho": 60
+  },
+  "relatorios": {
+    "atualizarACadaHoras": 6,
+    "diasParaTras": 30,
+    "horaDoResumoDiario": 22
+  },
+  "nichos": [
+    "organizacao",
+    "cozinha",
+    "infantil",
+    "decoracao"
+  ]
 }
