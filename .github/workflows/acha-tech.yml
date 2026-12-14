@@ -1,45 +1,83 @@
 
-{
-  "marca": "Garimpei pra Você",
-  "corDaMarca": "#7C3AED",
-  "fusoHorario": "America/Sao_Paulo",
-  "disparo": {
-    "janelaInicio": "08:00",
-    "janelaFim": "22:00",
-    "intervaloMinMinutos": 35,
-    "intervaloMaxMinutos": 60,
-    "produtosPorRodada": 1,
-    "tetoDiarioPorCanal": 15,
-    "naoRepetirProdutoPorDias": 5,
-    "pausarAposFalhasSeguidas": 3
-  },
-  "filtros": {
-    "notaMinima": 4.6,
-    "precoMinimo": 15,
-    "precoMaximo": 600,
-    "comissaoMinimaPercentual": 3,
-    "vendasMinimas": 50
-  },
-  "pesosDoIndice": {
-    "comissao": 30,
-    "vendas": 30,
-    "nota": 20,
-    "desconto": 20
-  },
-  "catalogo": {
-    "atualizarACadaHoras": 4,
-    "produtosPorBusca": 40,
-    "maximoPorNicho": 60
-  },
-  "relatorios": {
-    "atualizarACadaHoras": 6,
-    "diasParaTras": 30,
-    "horaDoResumoDiario": 22
-  },
-  "nichos": [
-    "organizacao",
-    "cozinha",
-    "infantil",
-    "decoracao"
-  ]
-}
+name: Garimpei pra Você — automação
+
+# Executa a rotina a cada 5 minutos.
+on:
+  schedule:
+    - cron: '*/5 * * * *'
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ['config/**', 'site/**', 'src/**', 'package.json']
+
+permissions:
+  contents: write
+
+# Evita duas rodadas simultâneas.
+concurrency:
+  group: acha-tech
+  cancel-in-progress: false
+
+jobs:
+  rodada:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - name: Baixar o código
+        uses: actions/checkout@v4
+
+      - name: Preparar Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Instalar dependências
+        run: npm ci --no-audit --no-fund
+
+      - name: Recuperar os dados da última rodada
+        run: |
+          mkdir -p publish
+          if git ls-remote --exit-code --heads origin gh-pages >/dev/null 2>&1; then
+            git fetch --depth=1 origin gh-pages
+            git show origin/gh-pages:data.enc.json > publish/data.enc.json 2>/dev/null || rm -f publish/data.enc.json
+          fi
+          if [ -f publish/data.enc.json ]; then echo "Dados anteriores encontrados."; else echo "Primeira rodada: começando do zero."; fi
+
+      - name: Executar automação (Telegram, Shopee e relatórios)
+        env:
+          SHOPEE_APP_ID: ${{ secrets.SHOPEE_APP_ID }}
+          SHOPEE_SECRET: ${{ secrets.SHOPEE_SECRET }}
+          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+          TELEGRAM_OWNER_ID: ${{ secrets.TELEGRAM_OWNER_ID }}
+          DASHBOARD_PASSWORD: ${{ secrets.DASHBOARD_PASSWORD }}
+          ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+          ACHA_DATA_PATH: publish/data.enc.json
+        run: npx tsx src/run.ts
+
+      - name: Publicar painel e dados
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          cp -r site/. publish/
+          touch publish/.nojekyll
+          cd publish
+          git init -q -b gh-pages
+          git config user.name "acha-tech-bot"
+          git config user.email "acha-tech-bot@users.noreply.github.com"
+          git add -A
+          git commit -q -m "Rodada $(date -u +%Y-%m-%dT%H:%MZ)"
+          git push -q -f "https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}.git" gh-pages
+
+      - name: Manter o agendamento ativo
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          last=$(git log -1 --format=%ct)
+          now=$(date +%s)
+          if [ $(( (now - last) / 86400 )) -ge 45 ]; then
+            git config user.name "acha-tech-bot"
+            git config user.email "acha-tech-bot@users.noreply.github.com"
+            git commit --allow-empty -q -m "Manter o Garimpei pra Você ativo"
+            git push -q "https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}.git" HEAD:main
+          fi
