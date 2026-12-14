@@ -2,40 +2,41 @@
 import type { FetchLike } from './shopee.ts';
 
 export const brl = (v: number) =>
-  new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' }).format(v).replace(/ /g, ' ');
+  new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' }).format(v).replace(/ /g, ' ');
 
 export const compact = (v: number) =>
-  new Intl.NumberFormat('pt-BR', { notation: 'compact', maximumFractionDigits: 1 }).format(v).replace(/ /g, ' ');
+  new Intl.NumberFormat('pt-BR', { notation: 'compact', maximumFractionDigits: 1 }).format(v).replace(/ /g, ' ');
 
-export const escapeHtml = (s: string) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+export const escapeHtml = (s: string) =>
+  s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
 
 const HOOKS: Record<string, string[]> = {
   organizacao: [
-    'Mais praticidade para sua casa',
-    'Achadinho para organizar o dia a dia',
-    'Pequenos detalhes que ajudam na rotina'
+    '🚨🔥 OLHA ESSE ACHADINHO!',
+    '😍 Mais praticidade para sua casa!',
+    '✨ Um achado para facilitar sua rotina!'
   ],
   cozinha: [
-    'Achado para facilitar na cozinha',
-    'Praticidade para o dia a dia',
-    'Olha essa ideia para sua cozinha'
+    '🚨🔥 OLHA ESSA OFERTA!',
+    '😍 Achadinho que vale conferir!',
+    '🍳 Mais praticidade na cozinha!'
   ],
   infantil: [
-    'Achadinho para os pequenos',
-    'Uma ideia para a rotina das crianças',
-    'Vale conferir esse item infantil'
+    '🚨🔥 ACHADINHO PARA OS PEQUENOS!',
+    '😍 Olha essa descoberta!',
+    '💛 Uma ideia para facilitar a rotina!'
   ],
   decoracao: [
-    'Um toque especial para seu cantinho',
-    'Achado para deixar o quarto mais aconchegante',
-    'Ideia para renovar a decoração'
+    '🚨🔥 OLHA QUE ACHADO!',
+    '✨ Um toque especial para seu cantinho!',
+    '😍 Ideia para renovar a decoração!'
   ]
 };
 
 const GENERIC = [
-  'Achado do dia',
-  'Oferta selecionada',
-  'Vale a pena conferir'
+  '🚨🔥 OLHA ESSA OFERTA!',
+  '😍 ACHADINHO QUE VALE CONFERIR!',
+  '🛍️ MAIS UM GARIMPO PARA VOCÊ!'
 ];
 
 export function pickHook(niche: string, seed: number): string {
@@ -47,20 +48,37 @@ export interface CaptionInput {
   hook: string;
   name: string;
   price: number | null;
+  originalPrice?: number | null;
   discount?: number;
   rating?: number | null;
   sales?: number;
   link: string;
+  coupon?: string | null;
+  couponLink?: string | null;
 }
 
-/** Legenda do post (HTML do Telegram). Usa só dados reais vindos da API ou do link enviado. */
 export function buildCaption(i: CaptionInput): string {
-  const name = i.name.length > 140 ? i.name.slice(0, 137).trimEnd() + '…' : i.name;
-  const lines = [`<b>${escapeHtml(i.hook)}</b>`, '', escapeHtml(name), ''];
+  const name = i.name.length > 140
+    ? i.name.slice(0, 137).trimEnd() + '…'
+    : i.name;
+
+  const lines = [
+    `<b>${escapeHtml(i.hook)}</b>`,
+    '',
+    `😍 <b>${escapeHtml(name)}</b>`,
+    ''
+  ];
 
   if (i.price !== null) {
-    const off = i.discount && i.discount >= 5 ? `  (-${i.discount}%)` : '';
-    lines.push(`💰 <b>${brl(i.price)}</b>${off}`);
+    if (i.originalPrice && i.originalPrice > i.price) {
+      lines.push(`💰 De <s>${brl(i.originalPrice)}</s> por <b>${brl(i.price)}</b>`);
+    } else {
+      lines.push(`💰 <b>${brl(i.price)}</b>`);
+    }
+
+    if (i.discount && i.discount >= 5) {
+      lines.push(`🔥 ${i.discount}% de desconto`);
+    }
   } else {
     lines.push('💰 Confira o preço atualizado no link');
   }
@@ -70,22 +88,38 @@ export function buildCaption(i: CaptionInput): string {
   if (i.sales && i.sales > 0) social.push(`${compact(i.sales)} vendidos`);
   if (social.length) lines.push(social.join(' · '));
 
+  if (i.coupon) {
+    lines.push(
+      '',
+      '🎟️ <b>TEM CUPOM EXTRA!</b>',
+      `🎉 Use o cupom: <b>${escapeHtml(i.coupon)}</b>`
+    );
+  }
+
   lines.push(
+    '',
+    '🛒 <b>PEGUE O SEU AQUI 👇</b>',
+    `🔗 ${escapeHtml(i.link)}`
+  );
+
+  if (i.couponLink) {
+    lines.push(
+      '',
+      '🎁 <b>ATIVE SEU CUPOM AQUI:</b>',
+      `🔗 ${escapeHtml(i.couponLink)}`
+    );
+  }
+
+  lines.push(
+    '',
     '🛍️ Garimpei pra Você',
-    '🛒 Shopee',
     '',
-    `👉 ${i.link}`,
-    '',
-    '#publi · link de afiliado'
+    '#publi'
   );
 
   return lines.join('\n').slice(0, 1020);
 }
 
-/**
- * Chamada opcional à Claude API para uma frase de abertura. Se não houver chave, ou se a
- * resposta vier fora do padrão, usa a frase pronta do nicho.
- */
 export async function aiHook(
   apiKey: string | null,
   productName: string,
@@ -96,26 +130,31 @@ export async function aiHook(
   try {
     const res = await fetcher('https://api.anthropic.com/v1/messages', {
       method: 'POST',
-      headers: { 'content-type': 'application/json', 'x-api-key': apiKey, 'anthropic-version': '2023-06-01' },
+      headers: {
+        'content-type': 'application/json',
+        'x-api-key': apiKey,
+        'anthropic-version': '2023-06-01'
+      },
       body: JSON.stringify({
         model: 'claude-haiku-5-5',
         max_tokens: 60,
-        messages: [
-          {
-            role: 'user',
-            content:
-              'Escreva UMA frase curta (máximo 55 caracteres), em português do Brasil, para abrir um post de oferta deste produto. ' +
-              'Não cite especificações, números, preços, avaliações nem promessas que não estejam no nome. Sem emojis, sem aspas, sem hashtags. ' +
-              `Produto: ${productName}`,
-          },
-        ],
+        messages: [{
+          role: 'user',
+          content:
+            'Escreva UMA frase curta (máximo 55 caracteres), em português do Brasil, para abrir um post de oferta deste produto. ' +
+            'Não cite especificações, números, preços, avaliações nem promessas que não estejam no nome. Sem emojis, sem aspas, sem hashtags. ' +
+            `Produto: ${productName}`,
+        }],
       }),
     });
     if (!res.ok) return fallback;
-    const data = (await res.json()) as { content?: { type: string; text?: string }[] };
-    const text = data.content?.find((c) => c.type === 'text')?.text?.trim().replace(/^["“]|["”]$/g, '') ?? '';
-    if (!text || text.length > 60 || /\d|R\$|%/.test(text)) return fallback;
-    return text;
+    const data = (await res.json()) as {
+      content?: { type: string; text?: string }[]
+    };
+    const result = data.content?.find((c) => c.type === 'text')?.text
+      ?.trim().replace(/^["“]|["”]$/g, '') ?? '';
+    if (!result || result.length > 60 || /\d|R\$|%/.test(result)) return fallback;
+    return result;
   } catch {
     return fallback;
   }
