@@ -1,3 +1,4 @@
+
 import { resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { loadConfig, loadEnv } from './config.ts';
@@ -37,11 +38,14 @@ export async function runOnce(deps: RunDeps): Promise<State> {
   if (!env.dashboardPassword) {
     throw new Error('Falta o segredo DASHBOARD_PASSWORD. Cadastre em Settings > Secrets and variables > Actions.');
   }
+
   const state = await loadState(dataPath, env.dashboardPassword, now, env.demo);
   state.demo = env.demo;
   state.nicheNames = Object.fromEntries(config.nichos.map((n) => [n.id, n.nome]));
 
-  const shopee = env.shopeeAppId && env.shopeeSecret ? new ShopeeClient(env.shopeeAppId, env.shopeeSecret, fetcher, () => nowFn().getTime(), sleep) : null;
+  const shopee = env.shopeeAppId && env.shopeeSecret
+    ? new ShopeeClient(env.shopeeAppId, env.shopeeSecret, fetcher, () => nowFn().getTime(), sleep)
+    : null;
   const tg = env.telegramToken ? new TelegramClient(env.telegramToken, fetcher) : null;
 
   // 1) Telegram: identidade do bot e comandos recebidos
@@ -51,7 +55,13 @@ export async function runOnce(deps: RunDeps): Promise<State> {
       state.telegram.botUsername = me.username;
       const updates = await tg.getUpdates(state.telegram.offset);
       await handleUpdates(updates, state, config, env, tg, now);
-      state.health.telegram = health(true, state.telegram.channelId ? `Conectado a ${state.telegram.channelTitle}` : 'Bot ok — falta adicioná-lo como administrador de um canal', now);
+      state.health.telegram = health(
+        true,
+        state.telegram.channelId
+          ? `Conectado a ${state.telegram.channelTitle}`
+          : 'Bot ok — falta adicioná-lo como administrador de um canal',
+        now,
+      );
     } catch (e) {
       state.health.telegram = health(false, (e as Error).message, now);
       log(state, 'erro', (e as Error).message, now);
@@ -64,20 +74,32 @@ export async function runOnce(deps: RunDeps): Promise<State> {
   if (shopee) {
     if (hoursSince(state.catalog.updatedAt, now) >= config.catalogo.atualizarACadaHoras || state.catalog.products.length === 0) {
       const r = await refreshCatalog(shopee, config, now, sleep);
+
       if (r.products.length > 0 || r.errors.length === 0) {
         state.catalog = { updatedAt: now.toISOString(), products: r.products };
       }
+
       const msg = `Catálogo: ${r.products.length} produtos aprovados de ${r.found} encontrados em ${r.queries} buscas`;
+
       if (r.errors.length === r.queries) {
         state.health.shopee = health(false, r.errors[0] ?? 'Falha ao consultar a Shopee', now);
         log(state, 'erro', `Shopee: ${r.errors[0]}`, now);
       } else {
         state.health.shopee = health(true, msg, now);
-        log(state, r.errors.length ? 'aviso' : 'info', r.errors.length ? `${msg} (${r.errors.length} buscas falharam)` : msg, now);
+        log(
+          state,
+          r.errors.length ? 'aviso' : 'info',
+          r.errors.length ? `${msg} (${r.errors.length} buscas falharam)` : msg,
+          now,
+        );
       }
     }
   } else {
-    state.health.shopee = health(false, 'Modo manual: mande seus links de afiliado para o bot. O modo automático liga quando você cadastrar SHOPEE_APP_ID e SHOPEE_SECRET (Open API).', now);
+    state.health.shopee = health(
+      false,
+      'Modo manual: mande seus links de afiliado para o bot. O modo automático liga quando você cadastrar SHOPEE_APP_ID e SHOPEE_SECRET (Open API).',
+      now,
+    );
   }
 
   // 3) Relatórios de comissão
@@ -96,16 +118,25 @@ export async function runOnce(deps: RunDeps): Promise<State> {
   // 4) Postagem
   if (tg) {
     const decision = shouldPost(state, config, now);
+
     if (decision.post) {
       const candidates = pickCandidates(state, config, now, decision.slots);
+
       if (candidates.length === 0) {
         log(state, 'aviso', 'Nada para postar: catálogo vazio ou todos os produtos já postados recentemente', now);
       }
+
       let posted = 0;
+
       for (const c of candidates) {
-        const rec = c.kind === 'manual' ? await postManual(c.item, state, config, tg, fetcher, now) : await postShopee(c.product, state, config, env, shopee, tg, fetcher, now, random);
-        if (!rec) continue; // produto descartado na revalidação
+        const rec = c.kind === 'manual'
+          ? await postManual(c.item, state, config, tg, fetcher, now)
+          : await postShopee(c.product, state, config, env, shopee, tg, fetcher, now, random);
+
+        if (!rec) continue;
+
         state.posts.push(rec);
+
         if (rec.ok) {
           posted++;
           state.consecutiveFailures = 0;
@@ -113,15 +144,29 @@ export async function runOnce(deps: RunDeps): Promise<State> {
         } else {
           state.consecutiveFailures++;
           log(state, 'erro', `Falha ao postar "${rec.name}": ${rec.error}`, now);
+
           if (state.consecutiveFailures >= config.disparo.pausarAposFalhasSeguidas) {
-            state.paused = { telegram: true, reason: `${state.consecutiveFailures} falhas seguidas` };
+            state.paused = {
+              telegram: true,
+              reason: `${state.consecutiveFailures} falhas seguidas`,
+            };
+
             log(state, 'erro', 'Postagem pausada automaticamente por falhas seguidas', now);
+
             const owner = ownerOf(state, env);
-            if (owner) await tg.sendMessage(owner, `⚠️ Pausei a postagem depois de ${state.consecutiveFailures} falhas seguidas.\nÚltimo erro: ${escapeHtml(rec.error ?? '')}\n\nMande /retomar quando quiser tentar de novo.`).catch(() => {});
+
+            if (owner) {
+              await tg.sendMessage(
+                owner,
+                `⚠️ Pausei a postagem depois de ${state.consecutiveFailures} falhas seguidas.\nÚltimo erro: ${escapeHtml(rec.error ?? '')}\n\nMande /retomar quando quiser tentar de novo.`,
+              ).catch(() => {});
+            }
+
             break;
           }
         }
       }
+
       if (posted) log(state, 'info', `${posted} post(s) publicado(s)`, now);
     }
   }
@@ -129,10 +174,22 @@ export async function runOnce(deps: RunDeps): Promise<State> {
   // 5) Resumo diário para você
   const owner = ownerOf(state, env);
   const today = localDay(now, config.fusoHorario);
-  if (tg && owner && localParts(now, config.fusoHorario).hour >= config.relatorios.horaDoResumoDiario && state.reports.lastSummaryDay !== today) {
-    const postsToday = state.posts.filter((p) => p.ok && localDay(new Date(p.at), config.fusoHorario) === today).length;
+
+  if (
+    tg &&
+    owner &&
+    localParts(now, config.fusoHorario).hour >= config.relatorios.horaDoResumoDiario &&
+    state.reports.lastSummaryDay !== today
+  ) {
+    const postsToday = state.posts.filter(
+      (p) => p.ok && localDay(new Date(p.at), config.fusoHorario) === today,
+    ).length;
+
     await tg
-      .sendMessage(owner, `🌙 <b>Resumo do dia</b>\n\nPosts publicados hoje: ${postsToday}\n\n${reportText(state, config, now)}`)
+      .sendMessage(
+        owner,
+        `🌙 <b>Resumo do dia</b>\n\nPosts publicados hoje: ${postsToday}\n\n${reportText(state, config, now)}`,
+      )
       .then(() => {
         state.reports.lastSummaryDay = today;
       })
@@ -144,17 +201,27 @@ export async function runOnce(deps: RunDeps): Promise<State> {
   return state;
 }
 
-async function revalidate(p: Product, config: Config, shopee: ShopeeClient | null, now: Date): Promise<Product | null> {
+async function revalidate(
+  p: Product,
+  config: Config,
+  shopee: ShopeeClient | null,
+  now: Date,
+): Promise<Product | null> {
   if (!shopee) return p;
+
   try {
     const nodes = await shopee.productOffers({ itemId: p.itemId, limit: 1 });
-    const fresh = nodes[0] ? normalizeOffer(nodes[0], p.niche, now.toISOString()) : null;
-    if (!fresh) return null; // saiu da Shopee ou do programa
+    const fresh = nodes[0]
+      ? normalizeOffer(nodes[0], p.niche, now.toISOString())
+      : null;
+
+    if (!fresh) return null;
     if (!passesFilters(fresh, config.filtros)) return null;
+
     fresh.index = scoreProduct(fresh, config.pesosDoIndice);
     return fresh;
   } catch {
-    return p; // falha temporária: segue com os dados de até poucas horas atrás
+    return p;
   }
 }
 
@@ -170,37 +237,75 @@ async function postShopee(
   random: () => number,
 ): Promise<PostRecord | null> {
   const p = await revalidate(product, config, shopee, now);
+
   if (!p) {
     state.catalog.products = state.catalog.products.filter((x) => x.id !== product.id);
     log(state, 'info', `Descartado na revalidação (preço, estoque ou filtros mudaram): ${product.name}`, now);
     return null;
   }
+
   const postId = `p${now.getTime().toString(36)}${state.posts.length}`;
-  const base: PostRecord = { id: postId, at: now.toISOString(), channel: 'telegram', marketplace: 'shopee', productId: p.id, name: p.name, price: p.price, link: '', niche: p.niche, index: p.index, ok: false };
+  const base: PostRecord = {
+    id: postId,
+    at: now.toISOString(),
+    channel: 'telegram',
+    marketplace: 'shopee',
+    productId: p.id,
+    name: p.name,
+    price: p.price,
+    link: '',
+    niche: p.niche,
+    index: p.index,
+    ok: false,
+  };
+
   try {
     let link: string;
+
     try {
-      link = shopee ? await shopee.shortLink(p.productLink, [APP_TAG, 'tg', p.niche, postId]) : p.offerLink ?? p.productLink;
+      link = shopee
+        ? await shopee.shortLink(p.productLink, [APP_TAG, 'tg', p.niche, postId])
+        : p.offerLink ?? p.productLink;
     } catch (e) {
       if (!p.offerLink) throw e;
       link = p.offerLink;
       log(state, 'aviso', `Link curto falhou, usando o link de oferta da Shopee: ${(e as Error).message}`, now);
     }
+
     base.link = link;
-    const hook = await aiHook(env.anthropicKey, p.name, pickHook(p.niche, Math.floor(random() * 1000)), fetcher);
-        const caption = buildCaption({
-      hook: pickHook('manual', now.getMinutes()),
-      name,
-      price: item.price,
-      originalPrice: item.originalPrice,
-      coupon: item.coupon,
-      couponLink: item.couponLink,
-      link: item.link,
+
+    const hook = await aiHook(
+      env.anthropicKey,
+      p.name,
+      pickHook(p.niche, Math.floor(random() * 1000)),
+      fetcher,
+    );
+
+    const caption = buildCaption({
+      hook,
+      name: p.name,
+      price: p.price,
+      discount: p.discount,
+      rating: p.rating,
+      sales: p.sales,
+      link,
     });
-    const photo = await buildPhoto(config, { name: p.name, price: p.price, discount: p.discount, rating: p.rating, sales: p.sales, image: p.image }, fetcher);
+
+    const photo = await buildPhoto(
+      config,
+      {
+        name: p.name,
+        price: p.price,
+        discount: p.discount,
+        rating: p.rating,
+        sales: p.sales,
+        image: p.image,
+      },
+      fetcher,
+    );
+
     if (photo) {
       await tg.sendOffer(state.telegram.channelId!, caption, link, 'Ver na Shopee', photo).catch((e) => {
-        // se o envio da arte falhar, tenta a foto original por URL
         if (!p.image) throw e;
         return tg.sendOffer(state.telegram.channelId!, caption, link, 'Ver na Shopee', p.image);
       });
@@ -209,6 +314,7 @@ async function postShopee(
     } else {
       await tg.sendText(state.telegram.channelId!, caption, link, 'Ver na Shopee');
     }
+
     return { ...base, ok: true };
   } catch (e) {
     return { ...base, ok: false, error: (e as Error).message };
@@ -216,21 +322,62 @@ async function postShopee(
 }
 
 /** Posta um link de afiliado que você mandou para o bot, exatamente como veio. */
-async function postManual(item: QueueItem, state: State, config: Config, tg: TelegramClient, fetcher: FetchLike, now: Date): Promise<PostRecord> {
+async function postManual(
+  item: QueueItem,
+  state: State,
+  config: Config,
+  tg: TelegramClient,
+  fetcher: FetchLike,
+  now: Date,
+): Promise<PostRecord> {
   if (!item.title || item.price === null || !item.image) {
     const info = await enrichShopee(item.link, fetcher);
     item.title = item.title ?? info.title;
     item.price = item.price ?? info.price;
     item.image = item.image ?? info.image;
   }
+
   const name = item.title ?? 'Achado na Shopee';
-  const base: PostRecord = { id: item.id, at: now.toISOString(), channel: 'telegram', marketplace: 'shopee', productId: `manual:${item.link}`, name, price: item.price, link: item.link, niche: 'manual', index: null, ok: false };
+
+  const base: PostRecord = {
+    id: item.id,
+    at: now.toISOString(),
+    channel: 'telegram',
+    marketplace: 'shopee',
+    productId: `manual:${item.link}`,
+    name,
+    price: item.price,
+    link: item.link,
+    niche: 'manual',
+    index: null,
+    ok: false,
+  };
+
   try {
-    const caption = buildCaption({ hook: pickHook('manual', now.getMinutes()), name, price: item.price, link: item.link });
-    const photo = await buildPhoto(config, { name, price: item.price, image: item.image }, fetcher);
-    if (photo) await tg.sendOffer(state.telegram.channelId!, caption, item.link, 'Ver na Shopee', photo);
-    else if (item.image) await tg.sendOffer(state.telegram.channelId!, caption, item.link, 'Ver na Shopee', item.image);
-    else await tg.sendText(state.telegram.channelId!, caption, item.link, 'Ver na Shopee');
+    const caption = buildCaption({
+      hook: pickHook('manual', now.getMinutes()),
+      name,
+      price: item.price,
+      originalPrice: item.originalPrice,
+      coupon: item.coupon,
+      couponLink: item.couponLink,
+      link: item.link,
+    });
+
+    const photo = await buildPhoto(
+      config,
+      { name, price: item.price, image: item.image },
+      fetcher,
+    );
+
+    if (photo) {
+      await tg.sendOffer(state.telegram.channelId!, caption, item.link, 'Ver na Shopee', photo);
+    } else if (item.image) {
+      await tg.sendOffer(state.telegram.channelId!, caption, item.link, 'Ver na Shopee', item.image);
+    } else {
+      await tg.sendText(state.telegram.channelId!, caption, item.link, 'Ver na Shopee');
+    }
+
     item.status = 'postado';
     return { ...base, ok: true };
   } catch (e) {
@@ -242,13 +389,25 @@ async function postManual(item: QueueItem, state: State, config: Config, tg: Tel
 
 async function buildPhoto(
   config: Config,
-  i: { name: string; price: number | null; discount?: number; rating?: number | null; sales?: number; image: string | null },
+  i: {
+    name: string;
+    price: number | null;
+    discount?: number;
+    rating?: number | null;
+    sales?: number;
+    image: string | null;
+  },
   fetcher: FetchLike,
 ): Promise<Buffer | null> {
   try {
     const img = await downloadImage(i.image, fetcher);
-    if (!img) return null; // sem foto real, não monta arte com caixa vazia
-    return await renderCard({ brand: config.marca, brandColor: config.corDaMarca, ...i, image: img });
+    if (!img) return null;
+    return await renderCard({
+      brand: config.marca,
+      brandColor: config.corDaMarca,
+      ...i,
+      image: img,
+    });
   } catch {
     return null;
   }
@@ -258,9 +417,13 @@ async function buildPhoto(
 if (import.meta.url === pathToFileURL(process.argv[1] ?? '').href) {
   const env = loadEnv();
   const config = loadConfig();
-  const dataPath = resolve(process.env.ACHA_DATA_PATH ?? (env.demo ? 'publish-demo/data.enc.json' : 'publish/data.enc.json'));
+  const dataPath = resolve(
+    process.env.ACHA_DATA_PATH ?? (env.demo ? 'publish-demo/data.enc.json' : 'publish/data.enc.json'),
+  );
+
   const run = async () => {
     let fetcher: FetchLike | undefined;
+
     if (env.demo) {
       const { createDemoFetch } = await import('./demo.ts');
       fetcher = createDemoFetch();
@@ -268,9 +431,18 @@ if (import.meta.url === pathToFileURL(process.argv[1] ?? '').href) {
       env.shopeeSecret = 'demo';
       env.telegramToken = 'demo';
     }
-    const state = await runOnce({ config, env, dataPath, fetcher, sleep: env.demo ? async () => {} : undefined });
+
+    const state = await runOnce({
+      config,
+      env,
+      dataPath,
+      fetcher,
+      sleep: env.demo ? async () => {} : undefined,
+    });
+
     console.log(`Rodada concluída. Catálogo: ${state.catalog.products.length} · posts registrados: ${state.posts.length}`);
   };
+
   run().catch((e) => {
     console.error(`✖ ${(e as Error).message}`);
     process.exit(1);
