@@ -188,7 +188,15 @@ async function postShopee(
     }
     base.link = link;
     const hook = await aiHook(env.anthropicKey, p.name, pickHook(p.niche, Math.floor(random() * 1000)), fetcher);
-    const caption = buildCaption({ hook, name: p.name, price: p.price, discount: p.discount, rating: p.rating, sales: p.sales, link });
+        const caption = buildCaption({
+      hook: pickHook('manual', now.getMinutes()),
+      name,
+      price: item.price,
+      originalPrice: item.originalPrice,
+      coupon: item.coupon,
+      couponLink: item.couponLink,
+      link: item.link,
+    });
     const photo = await buildPhoto(config, { name: p.name, price: p.price, discount: p.discount, rating: p.rating, sales: p.sales, image: p.image }, fetcher);
     if (photo) {
       await tg.sendOffer(state.telegram.channelId!, caption, link, 'Ver na Shopee', photo).catch((e) => {
