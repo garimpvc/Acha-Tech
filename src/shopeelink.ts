@@ -1,9 +1,9 @@
+
 import type { FetchLike } from './shopee.ts';
 
 /**
- * Modo manual (enquanto a Open API não é liberada): você gera o link de afiliado no app ou no
- * portal da Shopee e manda para o bot. O link é postado EXATAMENTE como você mandou, para a
- * comissão cair na sua conta. O Acha Tech só tenta descobrir nome, foto e preço para montar o post.
+ * Modo manual: você gera o link de afiliado na Shopee e manda para o bot.
+ * O link é publicado exatamente como foi enviado.
  */
 
 const SHOPEE_HOSTS = /(^|\.)(shopee\.com\.br|shope\.ee|shp\.ee)$/i;
@@ -25,7 +25,6 @@ export interface ParsedLink {
   coupon: string | null;
   couponLink: string | null;
 }
-}
 
 export function parsePrice(raw: string | undefined): number | null {
   if (!raw) return null;
@@ -33,10 +32,6 @@ export function parsePrice(raw: string | undefined): number | null {
   return Number.isFinite(n) && n > 0 ? Math.round(n * 100) / 100 : null;
 }
 
-/**
- * Lê uma mensagem com um ou vários links (um por linha). Cada linha pode ter
- * "LINK | nome do produto | 129,90". Aceita com ou sem o comando /add.
- */
 export function parseLinks(text: string): { items: ParsedLink[]; invalid: string[] } {
   const body = text.replace(/^\/add(@\w+)?\s*/i, '');
   const items: ParsedLink[] = [];
@@ -46,7 +41,7 @@ export function parseLinks(text: string): { items: ParsedLink[]; invalid: string
     const [first, titlePart, pricePart, originalPricePart, couponPart, couponLinkPart] =
       line.split('|').map((s) => s.trim());
 
-    const url = first.match(/https?:\/\/\S+/)?.[0];
+    const url = first?.match(/https?:\/\/\S+/)?.[0];
     if (!url) continue;
 
     if (!isShopeeUrl(url)) {
@@ -68,21 +63,6 @@ export function parseLinks(text: string): { items: ParsedLink[]; invalid: string
 
   return { items, invalid };
 }
-  const body = text.replace(/^\/add(@\w+)?\s*/i, '');
-  const items: ParsedLink[] = [];
-  const invalid: string[] = [];
-  for (const line of body.split('\n').map((l) => l.trim()).filter(Boolean)) {
-    const [first, titlePart, pricePart] = line.split('|').map((s) => s.trim());
-    const url = first.match(/https?:\/\/\S+/)?.[0];
-    if (!url) continue;
-    if (!isShopeeUrl(url)) {
-      invalid.push(url);
-      continue;
-    }
-    items.push({ link: url, title: titlePart || null, price: parsePrice(pricePart) });
-  }
-  return { items, invalid };
-}
 
 const decode = (s: string) =>
   s.replace(/&amp;/g, '&').replace(/&quot;/g, '"').replace(/&#39;/g, "'").replace(/&lt;/g, '<').replace(/&gt;/g, '>');
@@ -94,7 +74,6 @@ function meta(html: string, prop: string): string | null {
   return m ? decode(m[1]).trim() : null;
 }
 
-/** Nome a partir do endereço da Shopee: /Nome-Do-Produto-i.123.456 → "Nome Do Produto". */
 export function nameFromShopeeUrl(raw: string): string | null {
   try {
     const path = decodeURIComponent(new URL(raw).pathname);
