@@ -27,7 +27,7 @@ export const HELP = [
   'Também aceita preço anterior, cupom e link do cupom.',
   '<code>LINK | nome | preço atual | preço anterior | cupom | link do cupom</code>',
   '',
-  'O robô lê seus comandos a cada rodada (até 15 minutos).',
+  'O robô lê seus comandos a cada rodada (até 5 minutos).',
 ].join('\n');
 
 export function ownerOf(state: State, env: Env): number | null {
