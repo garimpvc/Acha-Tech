@@ -329,7 +329,7 @@ async function postManual(
   tg: TelegramClient,
   fetcher: FetchLike,
   now: Date,
-): Promise<PostRecord> {
+): Promise<PostRecord | null> {
   if (!item.title || item.price === null || !item.image) {
     const info = await enrichShopee(item.link, fetcher);
     item.title = item.title ?? info.title;
@@ -337,7 +337,27 @@ async function postManual(
     item.image = item.image ?? info.image;
   }
 
-  const name = item.title ?? 'Achado na Shopee';
+  if (!item.title) {
+    item.status = 'falhou';
+    item.note = 'Não foi possível identificar o nome do produto pelo link.';
+    log(state, 'aviso', `Link não identificado; publicação bloqueada: ${item.link}`, now);
+    if (state.telegram.ownerId) {
+      await tg.sendMessage(
+        state.telegram.ownerId,
+        [
+          '⚠️ Não consegui identificar o produto desse link da Shopee Vídeo, então não publiquei uma oferta genérica.',
+          '',
+          'Reenvie o link com o nome do produto e, se souber, o preço:',
+          '<code>LINK | nome do produto | preço atual</code>',
+          '',
+          `Link recebido: ${escapeHtml(item.link)}`,
+        ].join('\\n'),
+      ).catch(() => {});
+    }
+    return null;
+  }
+
+  const name = item.title;
 
   const base: PostRecord = {
     id: item.id,
