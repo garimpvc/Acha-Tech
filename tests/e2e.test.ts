@@ -8,11 +8,25 @@ import { loadConfig } from '../src/config.ts';
 import { open } from '../src/crypto.ts';
 import type { Env, State } from '../src/types.ts';
 import { localDay } from '../src/time.ts';
+import { parseLinks } from '../src/shopeelink.ts';
 
 const config = loadConfig();
 const env: Env = { shopeeAppId: 'demo', shopeeSecret: 'demo', telegramToken: 'demo', telegramOwnerId: null, dashboardPassword: 'teste', anthropicKey: null, demo: true };
 
 describe('Um dia inteiro do robô (simulado)', () => {
+  it('aceita link de afiliado sem nome, preço ou imagem informados', () => {
+    const parsed = parseLinks('https://s.shopee.com.br/meuLinkAfiliado');
+    expect(parsed.invalid).toHaveLength(0);
+    expect(parsed.items).toHaveLength(1);
+    expect(parsed.items[0]).toMatchObject({
+      link: 'https://s.shopee.com.br/meuLinkAfiliado',
+      title: null,
+      price: null,
+      originalPrice: null,
+      coupon: null,
+      couponLink: null,
+    });
+  });
   it('conecta, monta catálogo, posta dentro das regras e salva tudo criptografado', async () => {
     const dir = mkdtempSync(join(tmpdir(), 'acha-'));
     const dataPath = join(dir, 'data.enc.json');
