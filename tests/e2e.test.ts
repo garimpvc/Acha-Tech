@@ -36,7 +36,7 @@ describe('Um dia inteiro do robô (simulado)', () => {
     const random = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
 
     let state: State | null = null;
-    // de 06:00 às 23:45 (Brasília), uma rodada a cada 15 min, como no GitHub Actions
+    // Simula o dia do robô; o agendamento real do GitHub Actions roda a cada 5 min.
     const start = new Date('2026-11-08T09:00:00Z').getTime();
     for (let t = start; t <= start + 17.75 * 3600_000; t += 15 * 60_000) {
       state = await runOnce({ config, env, dataPath, fetcher, now: () => new Date(t), random, sleep: async () => {} });
