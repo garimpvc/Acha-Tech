@@ -22,12 +22,14 @@ export const HELP = [
   'Envie um link de afiliado da Shopee por linha. Só o link já basta:',
   '<code>LINK</code>',
   '',
-  'Se quiser, você também pode informar os dados do produto:',
+  'Se o link não mostrar o nome do produto automaticamente, envie assim:',
   '<code>LINK | nome do produto | preço atual</code>',
   'Também aceita preço anterior, cupom e link do cupom.',
   '<code>LINK | nome | preço atual | preço anterior | cupom | link do cupom</code>',
   '',
-  'O robô lê seus comandos a cada rodada (até 5 minutos).',
+  'Links da Shopee Vídeo também podem ser enviados. Se o bot não conseguir identificar o produto, ele vai pedir o nome em vez de publicar uma oferta genérica.',
+  '',
+  'O robô lê seus comandos periodicamente; a resposta pode levar alguns minutos.',
 ].join('\n');
 
 export function ownerOf(state: State, env: Env): number | null {
