@@ -178,7 +178,6 @@ async function addLinks(text: string, state: State, tg: TelegramClient, chatId: 
   const { items, invalid } = parseLinks(text);
   let added = 0;
   let dup = 0;
-  let incomplete = 0;
 
   for (const it of items) {
     if (state.queue.some((m) => m.link === it.link && m.status === 'pendente')) {
@@ -203,7 +202,6 @@ async function addLinks(text: string, state: State, tg: TelegramClient, chatId: 
   if (added) log(state, 'info', `${added} link(s) seu(s) adicionado(s) à fila`, now);
   const parts: string[] = [];
   if (added) parts.push(`✅ ${added} produto(s) na fila. Eles saem respeitando o intervalo e o limite diário.`);
-  if (incomplete) parts.push(`⚠️ ${incomplete} link(s) não puderam ser processados. Confira se são links válidos da Shopee.`);
   if (dup) parts.push(`${dup} já estava(m) na fila.`);
   if (invalid.length) parts.push(`⚠️ ${invalid.length} link(s) não são da Shopee e foram ignorados.`);
   if (!parts.length) parts.push('Não encontrei nenhum link da Shopee nessa mensagem.');
