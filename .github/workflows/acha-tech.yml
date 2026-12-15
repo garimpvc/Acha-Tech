@@ -8,7 +8,7 @@ on:
   workflow_dispatch:
   push:
     branches: [main]
-    paths: ['config/**', 'site/**', 'src/**', 'package.json']
+    paths: ['config/**', 'site/**', 'src/**', 'package.json', '.github/workflows/**']
 
 permissions:
   contents: write
@@ -43,6 +43,24 @@ jobs:
             git show origin/gh-pages:data.enc.json > publish/data.enc.json 2>/dev/null || rm -f publish/data.enc.json
           fi
           if [ -f publish/data.enc.json ]; then echo "Dados anteriores encontrados."; else echo "Primeira rodada: começando do zero."; fi
+
+      - name: Validar credenciais obrigatórias
+        env:
+          SHOPEE_APP_ID: ${{ secrets.SHOPEE_APP_ID }}
+          SHOPEE_SECRET: ${{ secrets.SHOPEE_SECRET }}
+          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+          DASHBOARD_PASSWORD: ${{ secrets.DASHBOARD_PASSWORD }}
+        run: |
+          missing=0
+          for name in SHOPEE_APP_ID SHOPEE_SECRET TELEGRAM_BOT_TOKEN DASHBOARD_PASSWORD; do
+            if [ -z "${!name}" ]; then
+              echo "::error::Segredo obrigatório ausente: $name"
+              missing=1
+            else
+              echo "OK: $name configurado"
+            fi
+          done
+          exit "$missing"
 
       - name: Executar automação (Telegram, Shopee e relatórios)
         env:
