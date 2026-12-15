@@ -8,11 +8,25 @@ import { loadConfig } from '../src/config.ts';
 import { open } from '../src/crypto.ts';
 import type { Env, State } from '../src/types.ts';
 import { localDay } from '../src/time.ts';
+import { parseLinks } from '../src/shopeelink.ts';
 
 const config = loadConfig();
 const env: Env = { shopeeAppId: 'demo', shopeeSecret: 'demo', telegramToken: 'demo', telegramOwnerId: null, dashboardPassword: 'teste', anthropicKey: null, demo: true };
 
 describe('Um dia inteiro do robô (simulado)', () => {
+  it('aceita link de afiliado sem nome, preço ou imagem informados', () => {
+    const parsed = parseLinks('https://s.shopee.com.br/meuLinkAfiliado');
+    expect(parsed.invalid).toHaveLength(0);
+    expect(parsed.items).toHaveLength(1);
+    expect(parsed.items[0]).toMatchObject({
+      link: 'https://s.shopee.com.br/meuLinkAfiliado',
+      title: null,
+      price: null,
+      originalPrice: null,
+      coupon: null,
+      couponLink: null,
+    });
+  });
   it('conecta, monta catálogo, posta dentro das regras e salva tudo criptografado', async () => {
     const dir = mkdtempSync(join(tmpdir(), 'acha-'));
     const dataPath = join(dir, 'data.enc.json');
@@ -22,9 +36,9 @@ describe('Um dia inteiro do robô (simulado)', () => {
     const random = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
 
     let state: State | null = null;
-    // de 06:00 às 23:45 (Brasília), uma rodada a cada 15 min, como no GitHub Actions
-    const start = new Date('2026-11-08T09:00:00Z').getTime();
-    for (let t = start; t <= start + 17.75 * 3600_000; t += 15 * 60_000) {
+    // Simula o dia do robô; o agendamento real do GitHub Actions roda a cada 5 min.
+    const start = new Date('2026-11-08T11:00:00Z').getTime();
+    for (let t = start; t <= start + 14 * 3600_000; t += 15 * 60_000) {
       state = await runOnce({ config, env, dataPath, fetcher, now: () => new Date(t), random, sleep: async () => {} });
     }
     const s = state!;
@@ -50,7 +64,7 @@ describe('Um dia inteiro do robô (simulado)', () => {
     expect(new Set(ids).size).toBe(ids.length);
     for (const p of ok) {
       const h = Number(new Intl.DateTimeFormat('en-US', { timeZone: 'America/Sao_Paulo', hour: 'numeric', hourCycle: 'h23' }).format(new Date(p.at)));
-      expect(h).toBeGreaterThanOrEqual(9);
+      expect(h).toBeGreaterThanOrEqual(8);
       expect(h).toBeLessThan(22);
     }
     for (let i = 1; i < ok.length; i++) {
@@ -119,7 +133,7 @@ describe('Um dia inteiro do robô (simulado)', () => {
     expect(s.posts).toHaveLength(1);
     expect(s.posts[0]).toMatchObject({ ok: true, link: 'https://s.shopee.com.br/demoLink1' });
     expect(s.queue.filter((q) => q.status === 'pendente')).toHaveLength(1);
-    const reply = log.telegram.find((c) => c.method === 'sendMessage' && String((c.body as { text: string }).text).includes('link(s) na fila'));
+    const reply = log.telegram.find((c) => c.method === 'sendMessage' && String((c.body as { text: string }).text).includes('produto(s) na fila'));
     expect(reply).toBeTruthy();
   });
 

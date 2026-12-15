@@ -6,7 +6,7 @@ import { inWindow, localDay } from '../src/time.ts';
 import { open, seal } from '../src/crypto.ts';
 import { buildCaption } from '../src/copy.ts';
 import { parseLinks, isShopeeUrl, nameFromShopeeUrl, parsePrice } from '../src/shopeelink.ts';
-import { aggregate } from '../src/reports.ts';
+import { aggregate, APP_TAG } from '../src/reports.ts';
 import { shouldPost, pickCandidates, registerPost } from '../src/scheduler.ts';
 import { emptyState } from '../src/store.ts';
 import { loadConfig, validateConfig, loadEnv } from '../src/config.ts';
@@ -118,7 +118,7 @@ describe('Catálogo e índice', () => {
     const f = config.filtros;
     expect(passesFilters(product(), f)).toBe(true);
     expect(passesFilters(product({ rating: 4.2 }), f)).toBe(false);
-    expect(passesFilters(product({ price: 20 }), f)).toBe(false);
+    expect(passesFilters(product({ price: 10 }), f)).toBe(false);
     expect(passesFilters(product({ commissionRate: 0.01 }), f)).toBe(false);
     expect(passesFilters(product({ sales: 3 }), f)).toBe(false);
     expect(passesFilters(product({ price: null }), f)).toBe(false);
@@ -150,7 +150,7 @@ describe('Legenda', () => {
     const c = buildCaption({ hook: 'Achado', name: 'Fone <b>TWS</b> & case', price: 89.9, discount: 30, rating: 4.8, sales: 2300, link: 'https://s.shopee.com.br/x' });
     expect(c).toContain('Fone &lt;b&gt;TWS&lt;/b&gt; &amp; case');
     expect(c).toContain('R$ 89,90');
-    expect(c).toContain('(-30%)');
+    expect(c).toContain('30% de desconto');
     expect(c).toContain('⭐ 4,8');
     expect(c).toContain('#publi');
     expect(c.length).toBeLessThanOrEqual(1024);
@@ -174,8 +174,8 @@ describe('Links manuais da Shopee', () => {
   it('lê vários links, com nome e preço opcionais', () => {
     const r = parseLinks('/add https://s.shopee.com.br/a | Ventilador | 1.299,90\nhttps://s.shopee.com.br/b\nhttps://golpe.com/x\ntexto solto');
     expect(r.items).toEqual([
-      { link: 'https://s.shopee.com.br/a', title: 'Ventilador', price: 1299.9 },
-      { link: 'https://s.shopee.com.br/b', title: null, price: null },
+      { link: 'https://s.shopee.com.br/a', title: 'Ventilador', price: 1299.9, originalPrice: null, coupon: null, couponLink: null },
+      { link: 'https://s.shopee.com.br/b', title: null, price: null, originalPrice: null, coupon: null, couponLink: null },
     ]);
     expect(r.invalid).toEqual(['https://golpe.com/x']);
   });
@@ -195,9 +195,9 @@ describe('Relatórios', () => {
     const t = Date.UTC(2026, 10, 8, 15) / 1000; // 12:00 em Brasília
     const days = aggregate(
       [
-        { purchaseTime: t, utmContent: 'achatech-tg-casa', orders: [{ orderStatus: 'COMPLETED', items: [{ itemTotalCommission: '5.50' }] }] },
+        { purchaseTime: t, utmContent: `${APP_TAG}-tg-casa`, orders: [{ orderStatus: 'COMPLETED', items: [{ itemTotalCommission: '5.50' }] }] },
         { purchaseTime: t, utmContent: 'outro', orders: [{ orderStatus: 'PENDING', items: [{ itemTotalCommission: '2' }] }] },
-        { purchaseTime: t, utmContent: 'achatech', orders: [{ orderStatus: 'CANCELLED', items: [{ itemTotalCommission: '9' }] }] },
+        { purchaseTime: t, utmContent: APP_TAG, orders: [{ orderStatus: 'CANCELLED', items: [{ itemTotalCommission: '9' }] }] },
       ],
       'America/Sao_Paulo',
     );
@@ -244,17 +244,17 @@ describe('Agendador', () => {
     const s = ready();
     const now = at('2026-11-08T15:00:00Z');
     s.catalog.products = [
-      product({ id: 'shopee:a', niche: 'audio', index: 90 }),
-      product({ id: 'shopee:b', niche: 'audio', index: 85 }),
-      product({ id: 'shopee:c', niche: 'casa', index: 60 }),
+      product({ id: 'shopee:a', niche: config.nichos[0].id, index: 90 }),
+      product({ id: 'shopee:b', niche: config.nichos[0].id, index: 85 }),
+      product({ id: 'shopee:c', niche: config.nichos[1].id, index: 60 }),
     ];
-    s.posts = [{ id: 'x', at: at('2026-11-08T14:00:00Z').toISOString(), channel: 'telegram', marketplace: 'shopee', productId: 'shopee:a', name: 'a', price: 1, link: '', niche: 'audio', index: 90, ok: true }];
+    s.posts = [{ id: 'x', at: at('2026-11-08T14:00:00Z').toISOString(), channel: 'telegram', marketplace: 'shopee', productId: 'shopee:a', name: 'a', price: 1, link: '', niche: config.nichos[0].id, index: 90, ok: true }];
     s.queue = [{ id: 'm1', link: 'https://s.shopee.com.br/1', title: null, price: null, image: null, addedAt: now.toISOString(), status: 'pendente' }];
     const picks = pickCandidates(s, config, now, 3);
     expect(picks[0].kind).toBe('manual');
     const ids = picks.filter((p) => p.kind === 'shopee').map((p) => (p as { product: Product }).product.id);
     expect(ids).not.toContain('shopee:a'); // postado há 1 h
-    expect(ids[0]).toBe('shopee:c'); // nicho "casa" está há mais tempo sem post
+    expect(ids[0]).toBe('shopee:c'); // segundo nicho ativo está há mais tempo sem post
     expect(ids).toContain('shopee:b');
   });
 });
