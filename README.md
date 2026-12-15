@@ -1,6 +1,6 @@
-# Acha Tech
+# Garimpei pra Você
 
-Robô de afiliado que trabalha sozinho, 24 horas por dia, de graça, no GitHub:
+Robô de afiliados que automatiza as publicações no Telegram usando seus links da Shopee. A busca automática de produtos depende da liberação da Open API:
 
 1. Busca na **Shopee** (Open API oficial de afiliados) os produtos mais vendidos e de maior comissão dos seus nichos.
 2. Dá um **índice de 0 a 100** a cada produto (comissão, vendas, nota e desconto) e guarda os melhores.
@@ -32,7 +32,7 @@ O código é público, mas os seus números não: sem a senha do painel, o arqui
 ### 1. Telegram (no seu celular)
 1. Instale o Telegram e crie sua conta com o seu número (chega um código por SMS).
 2. Abra a conversa com **@BotFather** → mande `/newbot`.
-3. Nome do bot: `Achadinhos Tech Ofertas`. Usuário: algo terminado em `bot`, ex.: `achadinhostech_ofertas_bot`.
+3. Nome do bot: `Garimpei pra Você`. Usuário: mantenha o usuário que você já criou, `@Garimpvc_bot`.
 4. O BotFather responde com um **token** (parece `123456789:AAH...`). Guarde — é o `TELEGRAM_BOT_TOKEN`.
 
 ### 2. Shopee (no computador ou celular)
@@ -59,7 +59,7 @@ No repositório `acha-tech`: **Settings → Secrets and variables → Actions �
 
 ### 5. Ligar o bot ao seu canal
 1. No Telegram, mande `/start` para o seu bot. Na rodada seguinte (até 15 min), ele responde e passa a obedecer só você.
-2. Crie um **canal** (ex.: "Achadinhos Tech"), coloque a logo como foto.
+2. Use o canal que você já criou para o **Garimpei pra Você** e coloque a logo como foto.
 3. No canal: **Administradores → Adicionar administrador → seu bot**, com permissão de **publicar mensagens**.
 4. Pronto: o bot avisa que o canal foi conectado e começa a postar na janela de horário.
 
@@ -88,9 +88,9 @@ O robô lê os comandos a cada rodada, então a resposta chega em até ~15 minut
 Tudo fica em `config/acha-tech.json` (o painel tem um botão "Editar configurações"):
 
 - **nichos** e **palavras-chave** que o robô pesquisa;
-- **filtros**: nota mínima (4,6), preço entre R$ 79 e R$ 600, comissão mínima, vendas mínimas;
+- **filtros**: nota mínima (4,6), preço entre R$ 15 e R$ 600, comissão mínima, vendas mínimas;
 - **pesos do índice**;
-- **disparo**: janela (09:00–22:00), intervalo sorteado (25–45 min), produtos por rodada, limite diário (20), dias sem repetir produto;
+- **disparo**: janela (08:00–22:00), intervalo sorteado (35–60 min), produtos por rodada, limite diário (15), dias sem repetir produto;
 - hora do resumo diário.
 
 Salve o arquivo e a próxima rodada já usa os novos valores. Se algo estiver inválido, a rodada falha com uma mensagem dizendo o que corrigir.
