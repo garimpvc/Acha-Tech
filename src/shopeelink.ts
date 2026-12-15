@@ -86,7 +86,17 @@ export function nameFromShopeeUrl(raw: string): string | null {
   }
 }
 
-export async function enrichShopee(link: string, fetcher: FetchLike = fetch): Promise<{ title: string | null; image: string | null; price: number | null }> {
+export function itemIdFromShopee(raw: string, html = ''): string | null {
+  for (const source of [raw, html]) {
+    for (const pattern of [/-i\.\d+\.(\d+)/i, /\/product\/\d+\/(\d+)/i, /(?:item_id|itemId|itemid)\s*[=:]\s*["']?(\d{6,})/i]) {
+      const match = source.match(pattern);
+      if (match?.[1]) return match[1];
+    }
+  }
+  return null;
+}
+
+export async function enrichShopee(link: string, fetcher: FetchLike = fetch): Promise<{ title: string | null; image: string | null; price: number | null; itemId: string | null }> {
   try {
     const res = await fetcher(link, {
       redirect: 'follow',
@@ -99,11 +109,12 @@ export async function enrichShopee(link: string, fetcher: FetchLike = fetch): Pr
     const html = res.ok ? (await res.text()).slice(0, 600_000) : '';
     const og = meta(html, 'og:title')?.replace(/\s*\|\s*Shopee Brasil.*$/i, '').trim() || null;
     const title = og && !/^shopee/i.test(og) ? og : nameFromShopeeUrl(finalUrl);
+    const itemId = itemIdFromShopee(finalUrl, html);
     const image = meta(html, 'og:image');
     const priceRaw = meta(html, 'product:price:amount') ?? meta(html, 'price');
     const price = priceRaw && Number.isFinite(Number(priceRaw)) && Number(priceRaw) > 0 ? Number(priceRaw) : null;
-    return { title, image, price };
+    return { title, image, price, itemId };
   } catch {
-    return { title: null, image: null, price: null };
+    return { title: null, image: null, price: null, itemId: itemIdFromShopee(link) };
   }
 }
