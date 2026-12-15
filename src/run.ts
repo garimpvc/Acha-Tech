@@ -130,7 +130,7 @@ export async function runOnce(deps: RunDeps): Promise<State> {
 
       for (const c of candidates) {
         const rec = c.kind === 'manual'
-          ? await postManual(c.item, state, config, tg, fetcher, now)
+          ? await postManual(c.item, state, config, tg, shopee, fetcher, now)
           : await postShopee(c.product, state, config, env, shopee, tg, fetcher, now, random);
 
         if (!rec) continue;
@@ -327,6 +327,7 @@ async function postManual(
   state: State,
   config: Config,
   tg: TelegramClient,
+  shopee: ShopeeClient | null,
   fetcher: FetchLike,
   now: Date,
 ): Promise<PostRecord | null> {
@@ -335,6 +336,20 @@ async function postManual(
     item.title = item.title ?? info.title;
     item.price = item.price ?? info.price;
     item.image = item.image ?? info.image;
+    if (info.itemId && shopee && (!item.title || item.price === null || !item.image)) {
+      try {
+        const offers = await shopee.productOffers({ itemId: info.itemId, limit: 1 });
+        const offer = offers[0];
+        if (offer) {
+          item.title = item.title ?? offer.productName ?? null;
+          item.image = item.image ?? offer.imageUrl ?? null;
+          const apiPrice = Number(offer.priceMin);
+          if (item.price === null && Number.isFinite(apiPrice) && apiPrice > 0) item.price = apiPrice;
+        }
+      } catch (e) {
+        log(state, 'aviso', `Consulta do item ${info.itemId} na API de afiliados falhou: ${(e as Error).message}`, now);
+      }
+    }
   }
 
   if (!item.title) {
