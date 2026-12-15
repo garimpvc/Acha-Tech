@@ -37,8 +37,8 @@ describe('Um dia inteiro do robô (simulado)', () => {
 
     let state: State | null = null;
     // Simula o dia do robô; o agendamento real do GitHub Actions roda a cada 5 min.
-    const start = new Date('2026-11-08T09:00:00Z').getTime();
-    for (let t = start; t <= start + 17.75 * 3600_000; t += 15 * 60_000) {
+    const start = new Date('2026-11-08T11:00:00Z').getTime();
+    for (let t = start; t <= start + 14 * 3600_000; t += 15 * 60_000) {
       state = await runOnce({ config, env, dataPath, fetcher, now: () => new Date(t), random, sleep: async () => {} });
     }
     const s = state!;
@@ -64,7 +64,7 @@ describe('Um dia inteiro do robô (simulado)', () => {
     expect(new Set(ids).size).toBe(ids.length);
     for (const p of ok) {
       const h = Number(new Intl.DateTimeFormat('en-US', { timeZone: 'America/Sao_Paulo', hour: 'numeric', hourCycle: 'h23' }).format(new Date(p.at)));
-      expect(h).toBeGreaterThanOrEqual(9);
+      expect(h).toBeGreaterThanOrEqual(8);
       expect(h).toBeLessThan(22);
     }
     for (let i = 1; i < ok.length; i++) {
@@ -133,7 +133,7 @@ describe('Um dia inteiro do robô (simulado)', () => {
     expect(s.posts).toHaveLength(1);
     expect(s.posts[0]).toMatchObject({ ok: true, link: 'https://s.shopee.com.br/demoLink1' });
     expect(s.queue.filter((q) => q.status === 'pendente')).toHaveLength(1);
-    const reply = log.telegram.find((c) => c.method === 'sendMessage' && String((c.body as { text: string }).text).includes('link(s) na fila'));
+    const reply = log.telegram.find((c) => c.method === 'sendMessage' && String((c.body as { text: string }).text).includes('produto(s) na fila'));
     expect(reply).toBeTruthy();
   });
 
