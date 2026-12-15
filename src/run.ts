@@ -351,7 +351,7 @@ async function postManual(
           '<code>LINK | nome do produto | preço atual</code>',
           '',
           `Link recebido: ${escapeHtml(item.link)}`,
-        ].join('\\n'),
+        ].join('\n'),
       ).catch(() => {});
     }
     return null;
