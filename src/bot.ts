@@ -93,7 +93,7 @@ export async function handleUpdates(updates: TgUpdate[], state: State, config: C
         state.telegram.channelTitle = m.chat.title ?? 'canal';
         if (!owner) state.telegram.ownerId = m.from.id;
         log(state, 'info', `Canal conectado: ${m.chat.title}`, now);
-        await tg.sendMessage(m.from.id, `✅ Canal <b>${escapeHtml(m.chat.title ?? '')}</b> conectado. O Acha Tech vai começar a postar dentro da janela de horário.`).catch(() => {});
+        await tg.sendMessage(m.from.id, `✅ Canal <b>${escapeHtml(m.chat.title ?? '')}</b> conectado. O Garimpei pra Você vai começar a postar dentro da janela de horário.`).catch(() => {});
       } else if ((m.new_chat_member.status === 'left' || m.new_chat_member.status === 'kicked' || m.new_chat_member.status === 'member') && m.chat.id === state.telegram.channelId) {
         state.telegram.channelId = null;
         state.telegram.channelTitle = null;
