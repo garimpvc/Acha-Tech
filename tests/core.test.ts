@@ -150,7 +150,7 @@ describe('Legenda', () => {
     const c = buildCaption({ hook: 'Achado', name: 'Fone <b>TWS</b> & case', price: 89.9, discount: 30, rating: 4.8, sales: 2300, link: 'https://s.shopee.com.br/x' });
     expect(c).toContain('Fone &lt;b&gt;TWS&lt;/b&gt; &amp; case');
     expect(c).toContain('R$ 89,90');
-    expect(c).toContain('(-30%)');
+    expect(c).toContain('30% de desconto');
     expect(c).toContain('⭐ 4,8');
     expect(c).toContain('#publi');
     expect(c.length).toBeLessThanOrEqual(1024);
