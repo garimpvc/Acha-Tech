@@ -71,9 +71,10 @@ export function buildCaption(i: CaptionInput): string {
 
   if (i.price !== null) {
     if (i.originalPrice && i.originalPrice > i.price) {
-      lines.push(`💰 De <s>${brl(i.originalPrice)}</s> por <b>${brl(i.price)}</b>`);
+      lines.push(`💰 Era: <s>${brl(i.originalPrice)}</s>`);
+      lines.push(`🔥 Agora: <b>${brl(i.price)}</b>`);
     } else {
-      lines.push(`💰 <b>${brl(i.price)}</b>`);
+      lines.push(`🔥 Agora: <b>${brl(i.price)}</b>`);
     }
 
     if (i.discount && i.discount >= 5) {
