@@ -39,6 +39,6 @@
     { "id": "organizacao", "nome": "Organização", "ativo": true, "palavrasChave": ["organizador", "organização", "armazenamento", "caixa organizadora"] },
     { "id": "cozinha", "nome": "Cozinha", "ativo": true, "palavrasChave": ["cozinha", "utensílios", "potes", "organizador de cozinha"] },
     { "id": "infantil", "nome": "Infantil", "ativo": true, "palavrasChave": ["bebê", "infantil", "brinquedo educativo", "maternidade"] },
-    { "id": "decoracao", "nome": "Decoração", "ativo": true, "palavrasChave": ["decoração", "casa", " decoração", "luminária"] }
+    { "id": "decoracao", "nome": "Decoração", "ativo": true, "palavrasChave": ["decoração", "casa", "luminária"] }
   ]
 }
