@@ -8,7 +8,7 @@
     "intervaloMinMinutos": 10,
     "intervaloMaxMinutos": 10,
     "produtosPorRodada": 1,
-    "tetoDiarioPorCanal": 60,
+    "tetoDiarioPorCanal": 40,
     "naoRepetirProdutoPorDias": 5,
     "pausarAposFalhasSeguidas": 3
   },
