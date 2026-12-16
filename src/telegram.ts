@@ -74,7 +74,7 @@ export class TelegramClient {
   }
 
   /** Posta a arte (ou a foto por URL, se a arte falhar) com legenda e botão de compra. */
-  async sendOffer(chatId: number, caption: string, buttonUrl: string, buttonText: string, photo: Buffer | string) {
+  async sendOffer(chatId: number, caption: string, buttonUrl: string, buttonText: string, photo: Uint8Array | string) {
     const markup = { inline_keyboard: [[{ text: buttonText, url: buttonUrl }]] };
     if (typeof photo === 'string') {
       return this.call<{ message_id: number }>('sendPhoto', {
@@ -90,7 +90,7 @@ export class TelegramClient {
     form.append('caption', caption);
     form.append('parse_mode', 'HTML');
     form.append('reply_markup', JSON.stringify(markup));
-    form.append('photo', new Blob([new Uint8Array(photo)], { type: 'image/jpeg' }), 'oferta.jpg');
+    form.append('photo', new Blob([new Uint8Array(photo).buffer], { type: 'image/jpeg' }), 'oferta.jpg');
     return this.call<{ message_id: number }>('sendPhoto', form);
   }
 
