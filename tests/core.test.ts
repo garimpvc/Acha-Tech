@@ -194,8 +194,10 @@ describe('Links manuais da Shopee', () => {
     expect(nameFromShopeeUrl('https://shopee.com.br/Fone-Bluetooth-TWS-com-Case-i.123.456?x=1')).toBe('Fone Bluetooth TWS com Case');
     expect(nameFromShopeeUrl('https://shopee.com.br/')).toBeNull();
   });
-  it('extrai o preço anterior real dos dados da página Shopee e valida a escala', () => {
+  it('extrai o preço anterior real em JSON normal, escapado e com entidades HTML', () => {
     expect(originalPriceFromShopeeHtml('{"price_before_discount":10000000}', 29.90, 70)).toBe(100);
+    expect(originalPriceFromShopeeHtml('{\"priceBeforeDiscount\":\"10000000\"}', 29.90, 70)).toBe(100);
+    expect(originalPriceFromShopeeHtml('<script>var p = &quot;original_price&quot;: 10000000;</script>', 29.90, 70)).toBe(100);
     expect(originalPriceFromShopeeHtml('{"price_before_discount":10000000}', 29.90, 60)).toBeNull();
     expect(originalPriceFromShopeeHtml('<html>sem preço anterior</html>', 29.90, 70)).toBeNull();
   });
