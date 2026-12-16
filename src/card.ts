@@ -68,7 +68,7 @@ export async function renderCard(i: CardInput): Promise<Buffer> {
   layers.push({ input: photo, top: boxTop, left: boxLeft });
 
   // Selo de desconto
-  if (i.discount && i.discount >= 5) {
+  if (i.originalPrice && i.price !== null && i.originalPrice > i.price && i.discount && i.discount >= 5) {
     const pill = Buffer.from(
       `<svg width="190" height="76"><rect width="190" height="76" rx="38" fill="${i.brandColor}"/></svg>`,
     );
