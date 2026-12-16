@@ -102,14 +102,23 @@ export function itemIdFromShopee(raw: string, html = ''): string | null {
  * a escala é validada contra o preço atual e o desconto informado pela oferta.
  */
 export function originalPriceFromShopeeHtml(html: string, currentPrice: number, discountRate?: number): number | null {
-  const patterns = [
-    /["']price_before_discount["']\s*:\s*["']?(\d+(?:\.\d+)?)/gi,
-    /["']priceBeforeDiscount["']\s*:\s*["']?(\d+(?:\.\d+)?)/gi,
-    /["']original_price["']\s*:\s*["']?(\d+(?:\.\d+)?)/gi,
+  // A página pode trazer o JSON normal, escapado dentro de um script ou com entidades HTML.
+  const searchable = decode(html)
+    .replace(/\\\\(["'])/g, '$1')
+    .replace(/\\\\\\\\/g, '\\\\');
+
+  const keys = [
+    'price_before_discount',
+    'priceBeforeDiscount',
+    'original_price',
+    'originalPrice',
   ];
   const candidates = new Set<number>();
-  for (const pattern of patterns) {
-    for (const match of html.matchAll(pattern)) {
+
+  for (const key of keys) {
+    const escapedKey = key.replace(/[.*+?^${}()|[\\]\\\\]/g, '\\\\$&');
+    const pattern = new RegExp('["\\\\\\\\\\\\']?' + escapedKey + '["\\\\\\\\\\\\']?\\\\s*:\\\\s*["\\\\\\\\\\\\']?(\\\\d+(?:\\\\.\\\\d+)?)', 'gi');
+    for (const match of searchable.matchAll(pattern)) {
       const raw = Number(match[1]);
       if (!Number.isFinite(raw) || raw <= 0) continue;
       for (const scale of [1, 100, 100000]) {
@@ -118,14 +127,18 @@ export function originalPriceFromShopeeHtml(html: string, currentPrice: number, 
       }
     }
   }
+
   if (!candidates.size) return null;
   const expected = discountRate && discountRate > 0 && discountRate < 100 ? discountRate : null;
   const ranked = [...candidates].map(value => ({
     value,
     difference: expected === null ? 0 : Math.abs((1 - currentPrice / value) * 100 - expected),
-  })).sort((a,b) => a.difference - b.difference);
+  })).sort((a, b) => a.difference - b.difference);
+
+  // O percentual da API pode estar arredondado; aceitamos pequena diferença,
+  // mas nunca mostramos um preço que não foi lido da página oficial.
   const best = ranked[0];
-  if (!best || (expected !== null && best.difference > 2)) return null;
+  if (!best || (expected !== null && best.difference > 5)) return null;
   return best.value;
 }
 
