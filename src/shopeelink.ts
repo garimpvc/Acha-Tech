@@ -102,22 +102,13 @@ export function itemIdFromShopee(raw: string, html = ''): string | null {
  * a escala é validada contra o preço atual e o desconto informado pela oferta.
  */
 export function originalPriceFromShopeeHtml(html: string, currentPrice: number, discountRate?: number): number | null {
-  // A página pode trazer o JSON normal, escapado dentro de um script ou com entidades HTML.
-  const searchable = decode(html)
-    .replace(/\\\\(["'])/g, '$1')
-    .replace(/\\\\\\\\/g, '\\\\');
-
-  const keys = [
-    'price_before_discount',
-    'priceBeforeDiscount',
-    'original_price',
-    'originalPrice',
-  ];
+  // A página pode trazer JSON normal, escapado em scripts ou com entidades HTML.
+  const searchable = decode(html).replace(/\\(["'])/g, '$1');
+  const keys = ['price_before_discount', 'priceBeforeDiscount', 'original_price', 'originalPrice'];
   const candidates = new Set<number>();
 
   for (const key of keys) {
-    const escapedKey = key.replace(/[.*+?^${}()|[\\]\\\\]/g, '\\\\$&');
-    const pattern = new RegExp('["\\\\\\\\\\\\']?' + escapedKey + '["\\\\\\\\\\\\']?\\\\s*:\\\\s*["\\\\\\\\\\\\']?(\\\\d+(?:\\\\.\\\\d+)?)', 'gi');
+    const pattern = new RegExp(String.raw\`["']?\${key}["']?\\s*:\\s*["']?(\\d+(?:\\.\\d+)?)\`, 'gi');
     for (const match of searchable.matchAll(pattern)) {
       const raw = Number(match[1]);
       if (!Number.isFinite(raw) || raw <= 0) continue;
@@ -133,10 +124,9 @@ export function originalPriceFromShopeeHtml(html: string, currentPrice: number, 
   const ranked = [...candidates].map(value => ({
     value,
     difference: expected === null ? 0 : Math.abs((1 - currentPrice / value) * 100 - expected),
-  })).sort((a, b) => a.difference - b.difference);
+  })).sort((x, y) => x.difference - y.difference);
 
-  // O percentual da API pode estar arredondado; aceitamos pequena diferença,
-  // mas nunca mostramos um preço que não foi lido da página oficial.
+  // O percentual da API pode vir arredondado; o preço continua tendo de vir do HTML.
   const best = ranked[0];
   if (!best || (expected !== null && best.difference > 5)) return null;
   return best.value;
