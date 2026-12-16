@@ -8,7 +8,7 @@ import { buildCaption, pickHook } from '../src/copy.ts';
 import { parseLinks, isShopeeUrl, nameFromShopeeUrl, parsePrice, originalPriceFromShopeeHtml } from '../src/shopeelink.ts';
 import { aggregate, APP_TAG } from '../src/reports.ts';
 import { shouldPost, pickCandidates, registerPost } from '../src/scheduler.ts';
-import { emptyState } from '../src/store.ts';
+import { emptyState, normalizeState } from '../src/state.ts';
 import { loadConfig, validateConfig, loadEnv } from '../src/config.ts';
 import type { Config, Product } from '../src/types.ts';
 
@@ -152,6 +152,19 @@ describe('Horário', () => {
     expect(inWindow(new Date('2026-11-08T11:59:00Z'), 'America/Sao_Paulo', '09:00', '22:00')).toBe(false); // 08:59
     expect(inWindow(new Date('2026-11-09T01:00:00Z'), 'America/Sao_Paulo', '09:00', '22:00')).toBe(false); // 22:00
     expect(inWindow(new Date('2026-11-09T02:00:00Z'), 'America/Sao_Paulo', '22:00', '02:00')).toBe(true); // 23:00
+  });
+});
+
+describe('Estado independente do armazenamento', () => {
+  it('normaliza campos novos sem apagar dados persistidos', () => {
+    const now = new Date('2026-12-16T12:00:00Z');
+    const old = emptyState(now);
+    old.telegram.channelId = -100;
+    old.queue.push({ id: 'q1', link: 'https://s.shopee.com.br/x', title: 'Produto', price: 10, image: null, addedAt: now.toISOString(), status: 'pendente' });
+    const restored = normalizeState(old, now);
+    expect(restored.telegram.channelId).toBe(-100);
+    expect(restored.queue).toHaveLength(1);
+    expect(restored.health).toEqual({ shopee: null, telegram: null, reports: null });
   });
 });
 
