@@ -96,7 +96,40 @@ export function itemIdFromShopee(raw: string, html = ''): string | null {
   return null;
 }
 
-export async function enrichShopee(link: string, fetcher: FetchLike = fetch): Promise<{ title: string | null; image: string | null; price: number | null; itemId: string | null }> {
+/**
+ * Lê o preço "antes" diretamente dos dados incorporados na página oficial.
+ * A Shopee pode serializar preços em reais, centavos ou unidades de 1e-5;
+ * a escala é validada contra o preço atual e o desconto informado pela oferta.
+ */
+export function originalPriceFromShopeeHtml(html: string, currentPrice: number, discountRate?: number): number | null {
+  const patterns = [
+    /["']price_before_discount["']\\s*:\\s*["']?(\\d+(?:\\.\\d+)?)/gi,
+    /["']priceBeforeDiscount["']\\s*:\\s*["']?(\\d+(?:\\.\\d+)?)/gi,
+    /["']original_price["']\\s*:\\s*["']?(\\d+(?:\\.\\d+)?)/gi,
+  ];
+  const candidates = new Set<number>();
+  for (const pattern of patterns) {
+    for (const match of html.matchAll(pattern)) {
+      const raw = Number(match[1]);
+      if (!Number.isFinite(raw) || raw <= 0) continue;
+      for (const scale of [1, 100, 100000]) {
+        const value = Math.round((raw / scale) * 100) / 100;
+        if (value > currentPrice && value <= currentPrice * 20) candidates.add(value);
+      }
+    }
+  }
+  if (!candidates.size) return null;
+  const expected = discountRate && discountRate > 0 && discountRate < 100 ? discountRate : null;
+  const ranked = [...candidates].map(value => ({
+    value,
+    difference: expected === null ? 0 : Math.abs((1 - currentPrice / value) * 100 - expected),
+  })).sort((a,b) => a.difference - b.difference);
+  const best = ranked[0];
+  if (!best || (expected !== null && best.difference > 2)) return null;
+  return best.value;
+}
+
+export async function enrichShopee(link: string, fetcher: FetchLike = fetch, currentPrice?: number | null, discountRate?: number): Promise<{ title: string | null; image: string | null; price: number | null; originalPrice: number | null; itemId: string | null }> {
   try {
     const res = await fetcher(link, {
       redirect: 'follow',
@@ -113,8 +146,10 @@ export async function enrichShopee(link: string, fetcher: FetchLike = fetch): Pr
     const image = meta(html, 'og:image');
     const priceRaw = meta(html, 'product:price:amount') ?? meta(html, 'price');
     const price = priceRaw && Number.isFinite(Number(priceRaw)) && Number(priceRaw) > 0 ? Number(priceRaw) : null;
-    return { title, image, price, itemId };
+    const basePrice = currentPrice ?? price;
+    const originalPrice = basePrice !== null ? originalPriceFromShopeeHtml(html, basePrice, discountRate) : null;
+    return { title, image, price, originalPrice, itemId };
   } catch {
-    return { title: null, image: null, price: null, itemId: itemIdFromShopee(link) };
+    return { title: null, image: null, price: null, originalPrice: null, itemId: itemIdFromShopee(link) };
   }
 }
