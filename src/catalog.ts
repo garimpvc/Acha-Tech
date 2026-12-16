@@ -2,9 +2,9 @@ import type { Config, Niche, Product } from './types.ts';
 import type { RawOffer, ShopeeClient } from './shopee.ts';
 
 
-const normalizeText = (s: string) => s.normalize('NFD').replace(/[\\u0300-\\u036f]/g, '').toLowerCase();
+const normalizeText = (s: string) => s.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
 
-const NON_TARGET_RE = /\\b(chave de fenda|chave phillips|chave allen|chave inglesa|parafusadeira|furadeira|broca|soquete|catraca|alicate|serra|serrote|martelo|marreta|torquimetro|esmerilhadeira|lixadeira|solda|soldador|compressor|ferramenta|kit ferramentas|jogo de ferramentas|porca sextavada|parafuso|arruela|bits|bits+phillips)\\b/i;
+const NON_TARGET_RE = /\b(chave de fenda|chave phillips|chave allen|chave inglesa|parafusadeira|furadeira|broca|soquete|catraca|alicate|serra|serrote|martelo|marreta|torquimetro|esmerilhadeira|lixadeira|solda|soldador|compressor|ferramenta|kit ferramentas|jogo de ferramentas|porca sextavada|parafuso|arruela|bits|bit phillips)\b/i;
 
 /** Impede que a busca ampla da Shopee classifique qualquer produto como decoração/casa. */
 export function matchesNiche(name: string, niche: Niche): boolean {
