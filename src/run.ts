@@ -285,6 +285,7 @@ async function postShopee(
       hook,
       name: p.name,
       price: p.price,
+      originalPrice: p.originalPrice,
       discount: p.discount,
       rating: p.rating,
       sales: p.sales,
