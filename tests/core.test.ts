@@ -4,7 +4,7 @@ import { signShopee, ShopeeClient } from '../src/shopee.ts';
 import { normalizeOffer, passesFilters, scoreProduct, matchesNiche } from '../src/catalog.ts';
 import { inWindow, localDay } from '../src/time.ts';
 import { open, seal } from '../src/crypto.ts';
-import { buildCaption } from '../src/copy.ts';
+import { buildCaption, pickHook } from '../src/copy.ts';
 import { parseLinks, isShopeeUrl, nameFromShopeeUrl, parsePrice, originalPriceFromShopeeHtml } from '../src/shopeelink.ts';
 import { aggregate, APP_TAG } from '../src/reports.ts';
 import { shouldPost, pickCandidates, registerPost } from '../src/scheduler.ts';
@@ -162,6 +162,14 @@ describe('Criptografia', () => {
     expect(JSON.stringify(s)).not.toContain('Ação');
     expect(await open(s, 'senha')).toEqual(data);
     await expect(open(s, 'errada')).rejects.toThrow(/Senha/);
+  });
+});
+
+describe('Chamadas por nicho', () => {
+  it('não usa chamada de rotina para produtos infantis', () => {
+    const hooks = Array.from({ length: 20 }, (_, seed) => pickHook('infantil', seed));
+    expect(hooks).not.toContain('💛 Uma ideia para facilitar a rotina!');
+    expect(hooks).toContain('💛 Um achadinho especial para os pequenos!');
   });
 });
 
