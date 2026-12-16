@@ -41,7 +41,7 @@ export interface Product {
   name: string;
   price: number | null;
   priceMax: number | null;
-  originalPrice?: number | null; // estimado a partir do desconto informado pela Shopee
+  originalPrice?: number | null; // lido da página oficial da Shopee; null quando não confirmado
   discount: number; // 0..100
   sales: number;
   rating: number | null;
