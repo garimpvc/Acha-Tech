@@ -5,7 +5,7 @@ import { loadConfig, loadEnv } from './config.ts';
 import type { Config, Env, QueueItem, PostRecord, Product, State } from './types.ts';
 import { ShopeeClient, type FetchLike } from './shopee.ts';
 import { TelegramClient } from './telegram.ts';
-import { refreshCatalog, normalizeOffer, scoreProduct, passesFilters } from './catalog.ts';
+import { refreshCatalog, normalizeOffer, scoreProduct, passesFilters, matchesNiche } from './catalog.ts';
 import { shouldPost, pickCandidates, registerPost } from './scheduler.ts';
 import { aiHook, buildCaption, escapeHtml, pickHook } from './copy.ts';
 import { downloadImage, renderCard } from './card.ts';
@@ -216,7 +216,8 @@ async function revalidate(
       : null;
 
     if (!fresh) return null;
-    if (!passesFilters(fresh, config.filtros)) return null;
+    const niche = config.nichos.find((n) => n.id === p.niche);
+    if (!niche || !matchesNiche(fresh.name, niche) || !passesFilters(fresh, config.filtros)) return null;
 
     fresh.index = scoreProduct(fresh, config.pesosDoIndice);
     return fresh;
