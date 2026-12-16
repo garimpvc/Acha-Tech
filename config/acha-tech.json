@@ -8,13 +8,13 @@
     "intervaloMinMinutos": 15,
     "intervaloMaxMinutos": 15,
     "produtosPorRodada": 1,
-    "tetoDiarioPorCanal": 20,
+    "tetoDiarioPorCanal": 67,
     "naoRepetirProdutoPorDias": 5,
     "pausarAposFalhasSeguidas": 3
   },
   "filtros": {
     "notaMinima": 4.6,
-    "precoMinimo": 79,
+    "precoMinimo": 15,
     "precoMaximo": 600,
     "comissaoMinimaPercentual": 3,
     "vendasMinimas": 50
