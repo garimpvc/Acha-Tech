@@ -244,6 +244,15 @@ async function postShopee(
     return null;
   }
 
+  // Consulta a página oficial para obter o preço anterior real; se não estiver disponível, não inventa.
+  const pageInfo = await enrichShopee(p.productLink, fetcher, p.price, p.discount);
+  if (pageInfo.originalPrice && p.price !== null && pageInfo.originalPrice > p.price) {
+    p.originalPrice = pageInfo.originalPrice;
+    p.discount = Math.round((1 - p.price / pageInfo.originalPrice) * 100);
+  } else {
+    p.originalPrice = null;
+  }
+
   const postId = `p${now.getTime().toString(36)}${state.posts.length}`;
   const base: PostRecord = {
     id: postId,
@@ -297,6 +306,7 @@ async function postShopee(
       {
         name: p.name,
         price: p.price,
+        originalPrice: p.originalPrice,
         discount: p.discount,
         rating: p.rating,
         sales: p.sales,
