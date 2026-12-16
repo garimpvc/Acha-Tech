@@ -178,7 +178,8 @@ describe('Legenda', () => {
     const c = buildCaption({ hook: 'Achado', name: 'Fone <b>TWS</b> & case', price: 89.9, discount: 30, rating: 4.8, sales: 2300, link: 'https://s.shopee.com.br/x' });
     expect(c).toContain('Fone &lt;b&gt;TWS&lt;/b&gt; &amp; case');
     expect(c).toContain('R$ 89,90');
-    expect(c).toContain('30% de desconto');
+    // O percentual da oferta não comprova o preço anterior; não anunciar desconto sem confirmação.
+    expect(c).not.toContain('30% de desconto');
     expect(c).toContain('⭐ 4,8');
     expect(c).toContain('#publi');
     expect(c.length).toBeLessThanOrEqual(1024);
@@ -286,7 +287,7 @@ describe('Agendador', () => {
     s.posts = [{ id: 'x', at: at('2026-11-08T14:00:00Z').toISOString(), channel: 'telegram', marketplace: 'shopee', productId: 'shopee:a', name: 'a', price: 1, link: '', niche: config.nichos[0].id, index: 90, ok: true }];
     s.queue = [{ id: 'm1', link: 'https://s.shopee.com.br/1', title: null, price: null, image: null, addedAt: now.toISOString(), status: 'pendente' }];
     const picks = pickCandidates(s, config, now, 3);
-    expect(picks.some(p => p.kind === 'manual')).toBe(false);
+    expect(picks[0]?.kind).toBe('manual'); // links enviados pela dona do canal têm prioridade
     const ids = picks.filter((p) => p.kind === 'shopee').map((p) => (p as { product: Product }).product.id);
     expect(ids).not.toContain('shopee:a'); // postado há 1 h
     expect(ids[0]).toBe('shopee:c'); // segundo nicho ativo está há mais tempo sem post
