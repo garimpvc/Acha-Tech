@@ -9,7 +9,7 @@
   },
   "scripts": {
     "start": "tsx src/cli.ts",
-    "demo": "ACHA_DEMO=1 DASHBOARD_PASSWORD=demo tsx src/run.ts",
+    "demo": "ACHA_DEMO=1 DASHBOARD_PASSWORD=demo tsx src/cli.ts",
     "test": "vitest run",
     "typecheck": "tsc --noEmit",
     "preview": "node scripts/preview.mjs",
