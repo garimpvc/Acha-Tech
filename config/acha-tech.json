@@ -5,8 +5,8 @@
   "disparo": {
     "janelaInicio": "08:00",
     "janelaFim": "22:00",
-    "intervaloMinMinutos": 25,
-    "intervaloMaxMinutos": 45,
+    "intervaloMinMinutos": 15,
+    "intervaloMaxMinutos": 15,
     "produtosPorRodada": 1,
     "tetoDiarioPorCanal": 20,
     "naoRepetirProdutoPorDias": 5,
