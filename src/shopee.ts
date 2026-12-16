@@ -1,12 +1,12 @@
-import { createHash } from 'node:crypto';
-
 export const SHOPEE_ENDPOINT = 'https://open-api.affiliate.shopee.com.br/graphql';
 
 export type FetchLike = (url: string, init?: RequestInit) => Promise<Response>;
 
-/** Assinatura oficial: SHA256(AppId + Timestamp + Payload + Secret), em hexadecimal. */
-export function signShopee(appId: string, timestamp: number, payload: string, secret: string): string {
-  return createHash('sha256').update(`${appId}${timestamp}${payload}${secret}`).digest('hex');
+/** Assinatura oficial via Web Crypto: SHA256(AppId + Timestamp + Payload + Secret). */
+export async function signShopee(appId: string, timestamp: number, payload: string, secret: string): Promise<string> {
+  const data = new TextEncoder().encode(`${appId}${timestamp}${payload}${secret}`);
+  const digest = new Uint8Array(await crypto.subtle.digest('SHA-256', data));
+  return Array.from(digest, (byte) => byte.toString(16).padStart(2, '0')).join('');
 }
 
 export class ShopeeError extends Error {
@@ -71,7 +71,7 @@ export class ShopeeClient {
   private async once<T>(query: string, variables?: Record<string, unknown>): Promise<T> {
     const payload = JSON.stringify(variables ? { query, variables } : { query });
     const ts = Math.floor(this.now() / 1000);
-    const signature = signShopee(this.appId, ts, payload, this.secret);
+    const signature = await signShopee(this.appId, ts, payload, this.secret);
     const res = await this.fetcher(SHOPEE_ENDPOINT, {
       method: 'POST',
       headers: {
