@@ -16,7 +16,7 @@ export function validateConfig(c: Config): void {
   if (!(c.disparo.intervaloMinMinutos > 0)) errs.push('disparo.intervaloMinMinutos deve ser maior que 0');
   if (c.disparo.intervaloMaxMinutos < c.disparo.intervaloMinMinutos) errs.push('intervaloMax deve ser >= intervaloMin');
   if (!(c.disparo.produtosPorRodada >= 1 && c.disparo.produtosPorRodada <= 5)) errs.push('produtosPorRodada entre 1 e 5');
-  if (!(c.disparo.tetoDiarioPorCanal >= 1 && c.disparo.tetoDiarioPorCanal <= 60)) errs.push('tetoDiarioPorCanal entre 1 e 60');
+  if (!(Number.isInteger(c.disparo.tetoDiarioPorCanal) && c.disparo.tetoDiarioPorCanal >= 1 && c.disparo.tetoDiarioPorCanal <= 67)) errs.push('tetoDiarioPorCanal deve ser um inteiro entre 1 e 67');
   if (c.filtros.precoMaximo < c.filtros.precoMinimo) errs.push('precoMaximo deve ser >= precoMinimo');
   if (!Array.isArray(c.nichos) || c.nichos.length === 0) errs.push('cadastre pelo menos um nicho');
   for (const n of c.nichos ?? []) {
