@@ -1,6 +1,19 @@
 import type { Config, Niche, Product } from './types.ts';
 import type { RawOffer, ShopeeClient } from './shopee.ts';
 
+
+const normalizeText = (s: string) => s.normalize('NFD').replace(/[\\u0300-\\u036f]/g, '').toLowerCase();
+
+const NON_TARGET_RE = /\\b(chave de fenda|chave phillips|chave allen|chave inglesa|parafusadeira|furadeira|broca|soquete|catraca|alicate|serra|serrote|martelo|marreta|torquimetro|esmerilhadeira|lixadeira|solda|soldador|compressor|ferramenta|kit ferramentas|jogo de ferramentas|porca sextavada|parafuso|arruela|bits|bits+phillips)\\b/i;
+
+/** Impede que a busca ampla da Shopee classifique qualquer produto como decoração/casa. */
+export function matchesNiche(name: string, niche: Niche): boolean {
+  const title = normalizeText(name);
+  if (NON_TARGET_RE.test(title)) return false;
+  const keys = niche.palavrasChave.map(normalizeText).filter((k) => k.length >= 4);
+  return keys.some((keyword) => title.includes(keyword));
+}
+
 const num = (v: unknown): number | null => {
   if (v === null || v === undefined || v === '') return null;
   const n = typeof v === 'number' ? v : Number(String(v).replace(',', '.'));
@@ -96,7 +109,7 @@ export async function refreshCatalog(
           found += offers.length;
           for (const o of offers) {
             const p = normalizeOffer(o, niche.id, nowIso);
-            if (!p || !passesFilters(p, config.filtros)) continue;
+            if (!p || !matchesNiche(p.name, niche) || !passesFilters(p, config.filtros)) continue;
             p.index = scoreProduct(p, config.pesosDoIndice);
             const prev = byId.get(p.id);
             if (!prev || prev.index < p.index) byId.set(p.id, p);
