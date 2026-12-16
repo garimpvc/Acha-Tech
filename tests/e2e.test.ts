@@ -96,7 +96,7 @@ describe('Um dia inteiro do robô (simulado)', () => {
     const first = photos[0].body as Record<string, unknown>;
     expect(first.chat_id).toBe(-100123);
     expect(first.caption).toContain('#publi');
-    expect(String(first.photo)).toMatch(/^data:image\\//); // Worker usa a imagem do produto; CLI pode renderizar arte
+    expect(String(first.photo)).toMatch(/^data:image\//); // Worker usa a imagem do produto; CLI pode renderizar arte
 
     // resumo diário enviado uma única vez
     const summaries = log.telegram.filter((c) => c.method === 'sendMessage' && String((c.body as { text: string }).text).includes('Resumo do dia'));
