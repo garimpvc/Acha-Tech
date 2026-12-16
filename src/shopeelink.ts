@@ -103,9 +103,9 @@ export function itemIdFromShopee(raw: string, html = ''): string | null {
  */
 export function originalPriceFromShopeeHtml(html: string, currentPrice: number, discountRate?: number): number | null {
   const patterns = [
-    /["']price_before_discount["']\\s*:\\s*["']?(\\d+(?:\\.\\d+)?)/gi,
-    /["']priceBeforeDiscount["']\\s*:\\s*["']?(\\d+(?:\\.\\d+)?)/gi,
-    /["']original_price["']\\s*:\\s*["']?(\\d+(?:\\.\\d+)?)/gi,
+    /["']price_before_discount["']\s*:\s*["']?(\d+(?:\.\d+)?)/gi,
+    /["']priceBeforeDiscount["']\s*:\s*["']?(\d+(?:\.\d+)?)/gi,
+    /["']original_price["']\s*:\s*["']?(\d+(?:\.\d+)?)/gi,
   ];
   const candidates = new Set<number>();
   for (const pattern of patterns) {
