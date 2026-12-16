@@ -22,8 +22,7 @@ interface ExecutionContext { waitUntil(promise: Promise<unknown>): void; }
 interface ScheduledController { cron: string; scheduledTime: number; }
 
 const config = configJson as Config;
-const LOCK_MS = 4 * 60 * 1000;
-const enc = (value: string) => value;
+const LOCK_MS = 15 * 60 * 1000;
 
 async function loadD1State(db: D1Database, password: string, now: Date): Promise<State> {
   const row = await db.prepare("SELECT sealed_json FROM bot_state WHERE id = 'main'").bind().first<{sealed_json:string}>();
