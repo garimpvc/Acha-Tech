@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { createHash } from 'node:crypto';
 import { signShopee, ShopeeClient } from '../src/shopee.ts';
-import { normalizeOffer, passesFilters, scoreProduct } from '../src/catalog.ts';
+import { normalizeOffer, passesFilters, scoreProduct, matchesNiche } from '../src/catalog.ts';
 import { inWindow, localDay } from '../src/time.ts';
 import { open, seal } from '../src/crypto.ts';
 import { buildCaption } from '../src/copy.ts';
@@ -91,6 +91,15 @@ describe('Shopee', () => {
 });
 
 describe('Catálogo e índice', () => {
+  it('aceita apenas produtos compatíveis com o nicho e bloqueia ferramentas', () => {
+    const org = config.nichos.find(n => n.id === 'organizacao')!;
+    const dec = config.nichos.find(n => n.id === 'decoracao')!;
+    expect(matchesNiche('Caixa Organizadora Multiuso', org)).toBe(true);
+    expect(matchesNiche('Chave de fenda kit profissional', dec)).toBe(false);
+    expect(matchesNiche('Ferramenta para casa', dec)).toBe(false);
+    expect(matchesNiche('Luminária de mesa decorativa', dec)).toBe(true);
+  });
+
   it('normaliza ofertas sem inventar campos', () => {
     const p = normalizeOffer({ itemId: 9, productName: 'Produto', productLink: 'https://s/p', priceMin: '49.90', commissionRate: '0.12', priceDiscountRate: 25, sales: '1200', ratingStar: '4.7' }, 'casa', 'now')!;
     expect(p.price).toBe(49.9);
@@ -269,7 +278,7 @@ describe('Agendador', () => {
     s.posts = [{ id: 'x', at: at('2026-11-08T14:00:00Z').toISOString(), channel: 'telegram', marketplace: 'shopee', productId: 'shopee:a', name: 'a', price: 1, link: '', niche: config.nichos[0].id, index: 90, ok: true }];
     s.queue = [{ id: 'm1', link: 'https://s.shopee.com.br/1', title: null, price: null, image: null, addedAt: now.toISOString(), status: 'pendente' }];
     const picks = pickCandidates(s, config, now, 3);
-    expect(picks[0].kind).toBe('manual');
+    expect(picks.some(p => p.kind === 'manual')).toBe(false);
     const ids = picks.filter((p) => p.kind === 'shopee').map((p) => (p as { product: Product }).product.id);
     expect(ids).not.toContain('shopee:a'); // postado há 1 h
     expect(ids[0]).toBe('shopee:c'); // segundo nicho ativo está há mais tempo sem post
