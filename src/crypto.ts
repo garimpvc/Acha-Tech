@@ -32,9 +32,10 @@ const unb64 = (value: string): Uint8Array<ArrayBuffer> => {
 };
 
 async function deriveKey(password: string, salt: Uint8Array, iter: number): Promise<CryptoKey> {
+  const saltBytes = new Uint8Array(salt);
   const base = await crypto.subtle.importKey('raw', enc.encode(password), 'PBKDF2', false, ['deriveKey']);
   return crypto.subtle.deriveKey(
-    { name: 'PBKDF2', salt, iterations: iter, hash: 'SHA-256' },
+    { name: 'PBKDF2', salt: saltBytes, iterations: iter, hash: 'SHA-256' },
     base,
     { name: 'AES-GCM', length: 256 },
     false,
