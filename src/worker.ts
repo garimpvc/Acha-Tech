@@ -2,7 +2,7 @@ import { runOnce } from './run.ts';
 import { seal, open, type Sealed } from './crypto.ts';
 import { emptyState, normalizeState, trim } from './state.ts';
 import type { Config, Env, State } from './types.ts';
-import configJson from '../config/acha-tech.json';
+import configJson from '../config/acha-tech.json' with { type: 'json' };
 
 interface D1Result<T = unknown> { results?: T[]; success: boolean; meta?: { changes?: number }; }
 interface D1Database {
