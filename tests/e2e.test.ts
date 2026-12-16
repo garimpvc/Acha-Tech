@@ -133,7 +133,7 @@ describe('Um dia inteiro do robô (simulado)', () => {
     const s = await runOnce({
       config,
       env: { ...env, shopeeAppId: null, shopeeSecret: null },
-      dataPath: join(dir, 'data.enc.json'),
+      ...memory,
       fetcher: createDemoFetch(log),
       now: () => new Date('2026-11-08T15:00:00Z'),
       sleep: async () => {},
@@ -147,7 +147,6 @@ describe('Um dia inteiro do robô (simulado)', () => {
   });
 
   it('pausa sozinho depois de falhas seguidas e avisa você', async () => {
-    const dir = mkdtempSync(join(tmpdir(), 'acha-'));
     const memory = makeMemoryStore();
     const log: DemoLog = { telegram: [] };
     const demo = createDemoFetch(log);
