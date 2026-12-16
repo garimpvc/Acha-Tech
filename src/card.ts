@@ -22,6 +22,7 @@ export interface CardInput {
   brandColor: string;
   name: string;
   price: number | null;
+  originalPrice?: number | null;
   discount?: number;
   rating?: number | null;
   sales?: number;
@@ -89,7 +90,11 @@ export async function renderCard(i: CardInput): Promise<Buffer> {
     .toBuffer();
   layers.push({ input: nameCropped, top: boxTop + box + 36, left: pad });
 
-  // Preço e prova social
+  // Preço anterior (somente quando confirmado na página) e preço atual
+  if (i.originalPrice && i.price !== null && i.originalPrice > i.price) {
+    const before = await textImage(`<span foreground="#6B7280"><s>${esc(brl(i.originalPrice))}</s></span>`, 'Inter SemiBold 30', 'Inter-SemiBold.otf', W - pad * 2);
+    layers.push({ input: before, top: H - 238, left: pad });
+  }
   const priceText = i.price !== null ? brl(i.price) : 'Veja o preço no link';
   const priceImg = await textImage(
     `<span foreground="#111827">${esc(priceText)}</span>`,
