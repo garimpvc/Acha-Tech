@@ -1,6 +1,8 @@
 name: Verificação do código
 
 on:
+  push:
+    branches: [main]
   pull_request:
     branches: [main]
   workflow_dispatch:
