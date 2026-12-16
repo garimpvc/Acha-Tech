@@ -149,24 +149,17 @@ export async function runOnce(deps: RunDeps): Promise<State> {
           state.consecutiveFailures++;
           log(state, 'erro', `Falha ao postar "${rec.name}": ${rec.error}`, now);
 
-          if (state.consecutiveFailures >= config.disparo.pausarAposFalhasSeguidas) {
-            state.paused = {
-              telegram: true,
-              reason: `${state.consecutiveFailures} falhas seguidas`,
-            };
-
-            log(state, 'erro', 'Postagem pausada automaticamente por falhas seguidas', now);
+          if (state.consecutiveFailures === config.disparo.pausarAposFalhasSeguidas) {
+            log(state, 'erro', `Alerta: ${state.consecutiveFailures} falhas seguidas. A automação continuará tentando novamente na próxima verificação.`, now);
 
             const owner = ownerOf(state, env);
 
             if (owner) {
               await tg.sendMessage(
                 owner,
-                `⚠️ Pausei a postagem depois de ${state.consecutiveFailures} falhas seguidas.\nÚltimo erro: ${escapeHtml(rec.error ?? '')}\n\nMande /retomar quando quiser tentar de novo.`,
+                `⚠️ O Telegram apresentou ${state.consecutiveFailures} falhas seguidas. Não pausei o robô: ele continuará tentando novamente a cada verificação automática.\nÚltimo erro: ${escapeHtml(rec.error ?? '')}`,
               ).catch(() => {});
             }
-
-            break;
           }
         }
       }
