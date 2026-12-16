@@ -39,9 +39,12 @@ export function ownerOf(state: State, env: Env): number | null {
 export function statusText(state: State, config: Config, now: Date): string {
   const today = localDay(now, config.fusoHorario);
   const count = state.schedule.day === today ? state.schedule.countToday : 0;
-  const next = state.schedule.nextPostAt
-    ? new Intl.DateTimeFormat('pt-BR', { timeZone: config.fusoHorario, hour: '2-digit', minute: '2-digit' }).format(new Date(state.schedule.nextPostAt))
-    : 'na próxima rodada';
+  const scheduledAt = state.schedule.nextPostAt ? new Date(state.schedule.nextPostAt) : null;
+  const next = scheduledAt && scheduledAt.getTime() > now.getTime()
+    ? new Intl.DateTimeFormat('pt-BR', { timeZone: config.fusoHorario, hour: '2-digit', minute: '2-digit' }).format(scheduledAt)
+    : scheduledAt
+      ? 'horário previsto já passou; aguardando a próxima rodada automática'
+      : 'na próxima rodada automática';
   const lines = [
     '<b>Status do Garimpei pra Você</b>',
     '',
