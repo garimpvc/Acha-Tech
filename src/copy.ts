@@ -24,7 +24,7 @@ const HOOKS: Record<string, string[]> = {
   infantil: [
     '🚨🔥 ACHADINHO PARA OS PEQUENOS!',
     '😍 Olha essa descoberta!',
-    '💛 Uma ideia para facilitar a rotina!'
+    '💛 Um achadinho especial para os pequenos!'
   ],
   decoracao: [
     '🚨🔥 OLHA QUE ACHADO!',
