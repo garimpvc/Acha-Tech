@@ -160,7 +160,7 @@ export async function runOnce(deps: RunDeps): Promise<State> {
             if (owner) {
               await tg.sendMessage(
                 owner,
-                `⏸️ Pausei a postagem automaticamente após ${state.consecutiveFailures} falhas consecutivas no Telegram.\\n\\nÚltimo erro: ${escapeHtml(rec.error ?? '')}\\n\\nCorrija a permissão/conexão do bot e envie /retomar para voltar a publicar.`,
+                `⏸️ Pausei a postagem automaticamente após ${state.consecutiveFailures} falhas consecutivas no Telegram.\n\nÚltimo erro: ${escapeHtml(rec.error ?? '')}\n\nCorrija a permissão/conexão do bot e envie /retomar para voltar a publicar.`,
               ).catch(() => {});
             }
             break;
