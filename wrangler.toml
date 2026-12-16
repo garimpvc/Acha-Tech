@@ -1,0 +1,13 @@
+name = "garimpei-pra-voce"
+main = "src/worker.ts"
+compatibility_date = "2026-12-16"
+workers_dev = true
+
+[triggers]
+crons = ["*/5 * * * *"]
+
+# Crie o banco D1 e substitua o database_id pelo identificador real antes do deploy.
+[[d1_databases]]
+binding = "DB"
+database_name = "garimpei-pra-voce"
+database_id = "REPLACE_WITH_REAL_D1_DATABASE_ID"
