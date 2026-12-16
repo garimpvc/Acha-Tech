@@ -5,16 +5,16 @@
   "disparo": {
     "janelaInicio": "08:00",
     "janelaFim": "22:00",
-    "intervaloMinMinutos": 10,
-    "intervaloMaxMinutos": 10,
+    "intervaloMinMinutos": 25,
+    "intervaloMaxMinutos": 45,
     "produtosPorRodada": 1,
-    "tetoDiarioPorCanal": 40,
+    "tetoDiarioPorCanal": 20,
     "naoRepetirProdutoPorDias": 5,
     "pausarAposFalhasSeguidas": 3
   },
   "filtros": {
     "notaMinima": 4.6,
-    "precoMinimo": 15,
+    "precoMinimo": 79,
     "precoMaximo": 600,
     "comissaoMinimaPercentual": 3,
     "vendasMinimas": 50
