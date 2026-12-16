@@ -5,7 +5,7 @@ import { normalizeOffer, passesFilters, scoreProduct } from '../src/catalog.ts';
 import { inWindow, localDay } from '../src/time.ts';
 import { open, seal } from '../src/crypto.ts';
 import { buildCaption } from '../src/copy.ts';
-import { parseLinks, isShopeeUrl, nameFromShopeeUrl, parsePrice } from '../src/shopeelink.ts';
+import { parseLinks, isShopeeUrl, nameFromShopeeUrl, parsePrice, originalPriceFromShopeeHtml } from '../src/shopeelink.ts';
 import { aggregate, APP_TAG } from '../src/reports.ts';
 import { shouldPost, pickCandidates, registerPost } from '../src/scheduler.ts';
 import { emptyState } from '../src/store.ts';
@@ -94,11 +94,16 @@ describe('Catálogo e índice', () => {
   it('normaliza ofertas sem inventar campos', () => {
     const p = normalizeOffer({ itemId: 9, productName: 'Produto', productLink: 'https://s/p', priceMin: '49.90', commissionRate: '0.12', priceDiscountRate: 25, sales: '1200', ratingStar: '4.7' }, 'casa', 'now')!;
     expect(p.price).toBe(49.9);
-    expect(p.originalPrice).toBe(66.53);
+    expect(p.originalPrice).toBeNull();
     expect(p.commissionRate).toBeCloseTo(0.12);
     expect(p.commissionValue).toBeCloseTo(5.99);
     expect(p.image).toBeNull();
     expect(normalizeOffer({ productName: 'sem id' }, 'casa', 'now')).toBeNull();
+  });
+
+  it('não estima preço anterior usando percentual arredondado da oferta', () => {
+    const p = normalizeOffer({ itemId: 9, productName: 'Produto', productLink: 'https://s/p', priceMin: '29.90', priceDiscountRate: 70 }, 'casa', 'now')!;
+    expect(p.originalPrice).toBeNull();
   });
 
   it('não estima preço anterior quando não há desconto informado', () => {
@@ -188,6 +193,11 @@ describe('Links manuais da Shopee', () => {
   it('tira o nome do produto do endereço da Shopee', () => {
     expect(nameFromShopeeUrl('https://shopee.com.br/Fone-Bluetooth-TWS-com-Case-i.123.456?x=1')).toBe('Fone Bluetooth TWS com Case');
     expect(nameFromShopeeUrl('https://shopee.com.br/')).toBeNull();
+  });
+  it('extrai o preço anterior real dos dados da página Shopee e valida a escala', () => {
+    expect(originalPriceFromShopeeHtml('{"price_before_discount":10000000}', 29.90, 70)).toBe(100);
+    expect(originalPriceFromShopeeHtml('{"price_before_discount":10000000}', 29.90, 60)).toBeNull();
+    expect(originalPriceFromShopeeHtml('<html>sem preço anterior</html>', 29.90, 70)).toBeNull();
   });
   it('entende preço em formato brasileiro', () => {
     expect(parsePrice('R$ 89,90')).toBe(89.9);
