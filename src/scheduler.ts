@@ -42,7 +42,12 @@ export type Candidate = { kind: 'manual'; item: QueueItem } | { kind: 'shopee'; 
  */
 export function pickCandidates(state: State, config: Config, now: Date, slots: number): Candidate[] {
   const out: Candidate[] = [];
-  // Operação automática: a fila manual não participa das publicações.
+  // Prioriza os links enviados pela dona do canal; completa as vagas com o catálogo automático.
+  for (const item of state.queue.filter((q) => q.status === 'pendente')) {
+    if (out.length >= slots) break;
+    out.push({ kind: 'manual', item });
+  }
+  if (out.length >= slots) return out;
   const cutoff = now.getTime() - config.disparo.naoRepetirProdutoPorDias * 86_400_000;
   const recent = new Set(state.posts.filter((p) => p.ok && new Date(p.at).getTime() >= cutoff).map((p) => p.productId));
   const lastByNiche = new Map<string, number>();
