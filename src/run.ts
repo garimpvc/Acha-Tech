@@ -342,11 +342,19 @@ async function postManual(
   fetcher: FetchLike,
   now: Date,
 ): Promise<PostRecord | null> {
+  // Sempre consulta a página: mesmo quando nome, preço e imagem vieram preenchidos,
+  // o preço anterior pode estar disponível apenas nos dados da página oficial.
+  const info = await enrichShopee(item.link, fetcher, item.price);
+  item.title = item.title ?? info.title;
+  item.price = item.price ?? info.price;
+  item.image = item.image ?? info.image;
+  item.originalPrice = item.originalPrice ?? info.originalPrice;
+  if (item.price !== null && item.originalPrice !== null && item.originalPrice !== undefined && item.originalPrice > item.price) {
+    item.originalPrice = Math.round(item.originalPrice * 100) / 100;
+  } else {
+    item.originalPrice = null;
+  }
   if (!item.title || item.price === null || !item.image) {
-    const info = await enrichShopee(item.link, fetcher);
-    item.title = item.title ?? info.title;
-    item.price = item.price ?? info.price;
-    item.image = item.image ?? info.image;
     if (info.itemId && shopee && (!item.title || item.price === null || !item.image)) {
       try {
         const offers = await shopee.productOffers({ itemId: info.itemId, limit: 1 });
@@ -405,6 +413,9 @@ async function postManual(
       name,
       price: item.price,
       originalPrice: item.originalPrice,
+      discount: item.originalPrice && item.price !== null
+        ? Math.round((1 - item.price / item.originalPrice) * 100)
+        : undefined,
       coupon: item.coupon,
       couponLink: item.couponLink,
       link: item.link,
@@ -412,7 +423,15 @@ async function postManual(
 
     const photo = await buildPhoto(
       config,
-      { name, price: item.price, image: item.image },
+      {
+        name,
+        price: item.price,
+        originalPrice: item.originalPrice,
+        discount: item.originalPrice && item.price !== null
+          ? Math.round((1 - item.price / item.originalPrice) * 100)
+          : undefined,
+        image: item.image,
+      },
       fetcher,
     );
 
