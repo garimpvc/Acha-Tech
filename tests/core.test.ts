@@ -37,10 +37,10 @@ const product = (over: Partial<Product> = {}): Product => ({
 });
 
 describe('Shopee', () => {
-  it('assina como a documentação: sha256(AppId + Timestamp + Payload + Secret)', () => {
+  it('assina como a documentação: sha256(AppId + Timestamp + Payload + Secret)', async () => {
     const payload = '{"query":"{ x }"}';
     const expected = createHash('sha256').update(`123${1700000000}${payload}segredo`).digest('hex');
-    expect(signShopee('123', 1700000000, payload, 'segredo')).toBe(expected);
+    expect(await signShopee('123', 1700000000, payload, 'segredo')).toBe(expected);
     expect(expected).toMatch(/^[a-f0-9]{64}$/);
   });
 
@@ -52,7 +52,7 @@ describe('Shopee', () => {
     }, () => 1_700_000_000_000);
     await client.productOffers({ keyword: 'fone', sortType: 2, limit: 10 });
     const auth = seen!.headers.Authorization;
-    expect(auth).toBe(`SHA256 Credential=111, Timestamp=1700000000, Signature=${signShopee('111', 1700000000, seen!.body, 'abc')}`);
+    expect(auth).toBe(`SHA256 Credential=111, Timestamp=1700000000, Signature=${await signShopee('111', 1700000000, seen!.body, 'abc')}`);
     expect(seen!.body).toContain('keyword: \\"fone\\"');
   });
 
