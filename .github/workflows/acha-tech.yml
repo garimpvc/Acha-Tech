@@ -35,6 +35,11 @@ jobs:
       - name: Instalar dependências
         run: npm ci --no-audit --no-fund
 
+      - name: Validar código e testes
+        run: |
+          npm run typecheck
+          npm test
+
       - name: Recuperar os dados da última rodada
         run: |
           mkdir -p publish
