@@ -104,18 +104,15 @@ export function itemIdFromShopee(raw: string, html = ''): string | null {
 export function originalPriceFromShopeeHtml(html: string, currentPrice: number, discountRate?: number): number | null {
   // A página pode trazer JSON normal, escapado em scripts ou com entidades HTML.
   const searchable = decode(html).replace(/\\(["'])/g, '$1');
-  const keys = ['price_before_discount', 'priceBeforeDiscount', 'original_price', 'originalPrice'];
+  const pattern = /["']?(?:price_before_discount|priceBeforeDiscount|original_price|originalPrice)["']?\s*:\s*["']?(\d+(?:\.\d+)?)/gi;
   const candidates = new Set<number>();
 
-  for (const key of keys) {
-    const pattern = new RegExp(String.raw\`["']?\${key}["']?\\s*:\\s*["']?(\\d+(?:\\.\\d+)?)\`, 'gi');
-    for (const match of searchable.matchAll(pattern)) {
-      const raw = Number(match[1]);
-      if (!Number.isFinite(raw) || raw <= 0) continue;
-      for (const scale of [1, 100, 100000]) {
-        const value = Math.round((raw / scale) * 100) / 100;
-        if (value > currentPrice && value <= currentPrice * 20) candidates.add(value);
-      }
+  for (const match of searchable.matchAll(pattern)) {
+    const raw = Number(match[1]);
+    if (!Number.isFinite(raw) || raw <= 0) continue;
+    for (const scale of [1, 100, 100000]) {
+      const value = Math.round((raw / scale) * 100) / 100;
+      if (value > currentPrice && value <= currentPrice * 20) candidates.add(value);
     }
   }
 
