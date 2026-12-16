@@ -438,6 +438,7 @@ async function buildPhoto(
   i: {
     name: string;
     price: number | null;
+    originalPrice?: number | null;
     discount?: number;
     rating?: number | null;
     sales?: number;
