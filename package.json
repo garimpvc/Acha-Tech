@@ -8,11 +8,12 @@
     "node": ">=22"
   },
   "scripts": {
-    "start": "tsx src/run.ts",
+    "start": "tsx src/cli.ts",
     "demo": "ACHA_DEMO=1 DASHBOARD_PASSWORD=demo tsx src/run.ts",
     "test": "vitest run",
     "typecheck": "tsc --noEmit",
-    "preview": "node scripts/preview.mjs"
+    "preview": "node scripts/preview.mjs",
+    "worker:typecheck": "tsc --noEmit --target ES2022 --module ESNext --moduleResolution Bundler --resolveJsonModule --allowImportingTsExtensions --strict --skipLibCheck --lib ES2022,DOM src/worker.ts src/run.ts src/state.ts src/crypto.ts src/types.ts"
   },
   "dependencies": {
     "sharp": "^0.34.5"
