@@ -119,11 +119,15 @@ export async function runOnce(deps: RunDeps): Promise<State> {
   if (tg) {
     const decision = shouldPost(state, config, now);
 
-    if (decision.post) {
+    if (!decision.post) {
+      log(state, 'aviso', `Postagem não executada: ${decision.reason}`, now);
+    } else {
       const candidates = pickCandidates(state, config, now, decision.slots);
 
       if (candidates.length === 0) {
-        log(state, 'aviso', 'Nada para postar: catálogo vazio ou todos os produtos já postados recentemente', now);
+        log(state, 'aviso', `Postagem liberada, mas sem candidatos. Produtos no catálogo: ${state.catalog.products.length}; todos podem estar repetidos nos últimos ${config.disparo.naoRepetirProdutoPorDias} dias ou fora dos nichos ativos.`, now);
+      } else {
+        log(state, 'info', `Postagem liberada: ${candidates.length} candidato(s) selecionado(s) de ${state.catalog.products.length} produto(s) no catálogo.`, now);
       }
 
       let posted = 0;
