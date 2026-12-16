@@ -94,10 +94,16 @@ describe('Catálogo e índice', () => {
   it('normaliza ofertas sem inventar campos', () => {
     const p = normalizeOffer({ itemId: 9, productName: 'Produto', productLink: 'https://s/p', priceMin: '49.90', commissionRate: '0.12', priceDiscountRate: 25, sales: '1200', ratingStar: '4.7' }, 'casa', 'now')!;
     expect(p.price).toBe(49.9);
+    expect(p.originalPrice).toBe(66.53);
     expect(p.commissionRate).toBeCloseTo(0.12);
     expect(p.commissionValue).toBeCloseTo(5.99);
     expect(p.image).toBeNull();
     expect(normalizeOffer({ productName: 'sem id' }, 'casa', 'now')).toBeNull();
+  });
+
+  it('não estima preço anterior quando não há desconto informado', () => {
+    const p = normalizeOffer({ itemId: 2, productName: 'x', productLink: 'https://s', priceMin: 50 }, 'c', 'n')!;
+    expect(p.originalPrice).toBeNull();
   });
 
   it('aceita comissão em percentual inteiro', () => {
