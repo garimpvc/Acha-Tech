@@ -21,6 +21,8 @@ export interface RunDeps {
   now?: () => Date;
   random?: () => number;
   sleep?: (ms: number) => Promise<void>;
+  /** Simula a execução sem consultar o Telegram nem publicar mensagens. */
+  dryRun?: boolean;
 }
 
 const health = (ok: boolean, msg: string, now: Date) => ({ ok, msg, at: now.toISOString() });
@@ -44,7 +46,8 @@ export async function runOnce(deps: RunDeps): Promise<State> {
   const shopee = env.shopeeAppId && env.shopeeSecret
     ? new ShopeeClient(env.shopeeAppId, env.shopeeSecret, fetcher, () => nowFn().getTime(), sleep)
     : null;
-  const tg = env.telegramToken ? new TelegramClient(env.telegramToken, fetcher) : null;
+  // Em DRY_RUN, nem sequer instancia o cliente: nenhum endpoint do Telegram pode ser chamado.
+  const tg = !deps.dryRun && env.telegramToken ? new TelegramClient(env.telegramToken, fetcher) : null;
 
   // 1) Telegram: identidade do bot e comandos recebidos
   if (tg) {
@@ -65,7 +68,7 @@ export async function runOnce(deps: RunDeps): Promise<State> {
       log(state, 'erro', (e as Error).message, now);
     }
   } else {
-    state.health.telegram = health(false, 'Falta o segredo TELEGRAM_BOT_TOKEN', now);
+    state.health.telegram = health(false, deps.dryRun ? 'DRY_RUN ativo: Telegram desativado e nenhuma mensagem será enviada.' : 'Falta o segredo TELEGRAM_BOT_TOKEN', now);
   }
 
   // 2) Catálogo Shopee
@@ -114,7 +117,9 @@ export async function runOnce(deps: RunDeps): Promise<State> {
   }
 
   // 4) Postagem
-  if (tg) {
+  if (deps.dryRun) {
+    log(state, 'aviso', 'DRY_RUN ativo: etapa de postagem ignorada; nenhuma publicação foi enviada.', now);
+  } else if (tg) {
     const decision = shouldPost(state, config, now);
 
     if (!decision.post) {
