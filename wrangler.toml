@@ -6,8 +6,8 @@ workers_dev = true
 [triggers]
 crons = ["*/5 * * * *"]
 
-# Crie o banco D1 e substitua o database_id pelo identificador real antes do deploy.
+# Banco D1 exclusivo para testes; ainda não é usado por publicações reais.
 [[d1_databases]]
 binding = "DB"
-database_name = "garimpei-pra-voce"
-database_id = "REPLACE_WITH_REAL_D1_DATABASE_ID"
+database_name = "garimpei-pra-voce-test"
+database_id = "a7071c96-5e75-4838-941e-26918318fd76"
