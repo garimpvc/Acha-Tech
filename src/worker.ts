@@ -24,27 +24,27 @@ interface ScheduledController { cron: string; scheduledTime: number; }
 const config = configJson as Config;
 const LOCK_MS = 15 * 60 * 1000;
 
-async function loadD1State(db: D1Database, password: string, now: Date): Promise<State> {
+export async function loadD1State(db: D1Database, password: string, now: Date): Promise<State> {
   const row = await db.prepare("SELECT sealed_json FROM bot_state WHERE id = 'main'").bind().first<{sealed_json:string}>();
   if (!row) return emptyState(now);
   const decoded = await open<State>(JSON.parse(row.sealed_json) as Sealed, password);
   return normalizeState(decoded, now, false);
 }
 
-async function saveD1State(db: D1Database, state: State, password: string): Promise<void> {
+export async function saveD1State(db: D1Database, state: State, password: string): Promise<void> {
   trim(state);
   const sealed = await seal(state, password);
   await db.prepare("INSERT INTO bot_state (id, sealed_json, revision, updated_at) VALUES ('main', ?, 1, ?) ON CONFLICT(id) DO UPDATE SET sealed_json = excluded.sealed_json, revision = bot_state.revision + 1, updated_at = excluded.updated_at")
     .bind(JSON.stringify(sealed), new Date().toISOString()).run();
 }
 
-async function acquireLock(db: D1Database, owner: string, now: number): Promise<boolean> {
+export async function acquireLock(db: D1Database, owner: string, now: number): Promise<boolean> {
   const result = await db.prepare("INSERT INTO run_lock (id, owner, expires_at, updated_at) VALUES ('scheduler', ?, ?, ?) ON CONFLICT(id) DO UPDATE SET owner = excluded.owner, expires_at = excluded.expires_at, updated_at = excluded.updated_at WHERE run_lock.expires_at < ?")
     .bind(owner, now + LOCK_MS, new Date(now).toISOString(), now).run();
   return (result.meta?.changes ?? 0) > 0;
 }
 
-async function releaseLock(db: D1Database, owner: string): Promise<void> {
+export async function releaseLock(db: D1Database, owner: string): Promise<void> {
   await db.prepare("DELETE FROM run_lock WHERE id = 'scheduler' AND owner = ?").bind(owner).run();
 }
 
