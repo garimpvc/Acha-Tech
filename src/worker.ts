@@ -17,6 +17,7 @@ interface EnvBindings {
   SHOPEE_SECRET?: string;
   ANTHROPIC_API_KEY?: string;
   ENABLE_AUTOMATION?: string;
+  DRY_RUN?: string;
 }
 interface ExecutionContext { waitUntil(promise: Promise<unknown>): void; }
 interface ScheduledController { cron: string; scheduledTime: number; }
@@ -70,12 +71,13 @@ async function execute(env: EnvBindings): Promise<void> {
       anthropicKey: env.ANTHROPIC_API_KEY ?? null,
       demo: false,
     };
+    const dryRun = env.DRY_RUN === 'true';
     const state = await runOnce({
-      config, env: botEnv,
+      config, env: botEnv, dryRun,
       loadState: (password, at) => loadD1State(env.DB, password, at),
       saveState: (next, password) => saveD1State(env.DB, next, password),
     });
-    console.log(`Rodada Cloudflare concluída. Catálogo: ${state.catalog.products.length}; posts registrados: ${state.posts.length}`);
+    console.log(`${dryRun ? 'DRY_RUN concluído (sem Telegram/publicações)' : 'Rodada Cloudflare concluída'}. Catálogo: ${state.catalog.products.length}; posts registrados: ${state.posts.length}`);
   } finally {
     await releaseLock(env.DB, owner);
   }
@@ -84,7 +86,7 @@ async function execute(env: EnvBindings): Promise<void> {
 export default {
   async fetch(_request: Request, env: EnvBindings): Promise<Response> {
     const configured = Boolean(env.DB && env.DASHBOARD_PASSWORD);
-    return Response.json({ service: 'Garimpei pra Você', status: configured ? 'ready' : 'missing_configuration', automationEnabled: env.ENABLE_AUTOMATION === 'true', postingPerformed: false });
+    return Response.json({ service: 'Garimpei pra Você', status: configured ? 'ready' : 'missing_configuration', automationEnabled: env.ENABLE_AUTOMATION === 'true', dryRun: env.DRY_RUN === 'true', postingPerformed: false });
   },
   async scheduled(_controller: ScheduledController, env: EnvBindings, ctx: ExecutionContext): Promise<void> {
     ctx.waitUntil(execute(env));
