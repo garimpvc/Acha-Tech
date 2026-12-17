@@ -8,11 +8,12 @@
     "node": ">=22"
   },
   "scripts": {
-    "start": "tsx src/run.ts",
-    "demo": "ACHA_DEMO=1 DASHBOARD_PASSWORD=demo tsx src/run.ts",
+    "start": "tsx src/cli.ts",
+    "demo": "ACHA_DEMO=1 DASHBOARD_PASSWORD=demo tsx src/cli.ts",
     "test": "vitest run",
     "typecheck": "tsc --noEmit",
-    "preview": "node scripts/preview.mjs"
+    "preview": "node scripts/preview.mjs",
+    "worker:typecheck": "tsc --noEmit -p tsconfig.worker.json"
   },
   "dependencies": {
     "sharp": "^0.34.5"

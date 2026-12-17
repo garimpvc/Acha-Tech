@@ -5,7 +5,7 @@ import { parseLinks } from './shopeelink.ts';
 import { brl, escapeHtml } from './copy.ts';
 import { summarize } from './reports.ts';
 import { localDay } from './time.ts';
-import { log } from './store.ts';
+import { log } from './state.ts';
 
 export const HELP = [
   '<b>Garimpei pra Você — comandos</b>',

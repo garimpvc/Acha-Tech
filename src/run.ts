@@ -1,34 +1,34 @@
 
-import { resolve } from 'node:path';
-import { pathToFileURL } from 'node:url';
-import { loadConfig, loadEnv } from './config.ts';
 import type { Config, Env, QueueItem, PostRecord, Product, State } from './types.ts';
 import { ShopeeClient, type FetchLike } from './shopee.ts';
 import { TelegramClient } from './telegram.ts';
 import { refreshCatalog, normalizeOffer, scoreProduct, passesFilters, matchesNiche } from './catalog.ts';
 import { shouldPost, pickCandidates, registerPost } from './scheduler.ts';
 import { aiHook, buildCaption, escapeHtml, pickHook } from './copy.ts';
-import { downloadImage, renderCard } from './card.ts';
 import { enrichShopee } from './shopeelink.ts';
 import { APP_TAG, fetchReport } from './reports.ts';
 import { handleUpdates, ownerOf, reportText } from './bot.ts';
-import { loadState, log, saveState } from './store.ts';
+import { log, normalizeState, trim } from './state.ts';
 import { hoursSince, localDay, localParts } from './time.ts';
 
 export interface RunDeps {
   config: Config;
   env: Env;
-  dataPath: string;
+  loadState: (password: string, now: Date, demo: boolean) => Promise<State>;
+  saveState: (state: State, password: string) => Promise<void>;
+  renderPhoto?: (input: { brand: string; brandColor: string; name: string; price: number | null; originalPrice?: number | null; discount?: number; rating?: number | null; sales?: number; image: string | null }, fetcher: FetchLike) => Promise<Uint8Array | null>;
   fetcher?: FetchLike;
   now?: () => Date;
   random?: () => number;
   sleep?: (ms: number) => Promise<void>;
+  /** Simula a execução sem consultar o Telegram nem publicar mensagens. */
+  dryRun?: boolean;
 }
 
 const health = (ok: boolean, msg: string, now: Date) => ({ ok, msg, at: now.toISOString() });
 
 export async function runOnce(deps: RunDeps): Promise<State> {
-  const { config, env, dataPath } = deps;
+  const { config, env } = deps;
   const fetcher = deps.fetcher ?? fetch;
   const nowFn = deps.now ?? (() => new Date());
   const random = deps.random ?? Math.random;
@@ -39,14 +39,15 @@ export async function runOnce(deps: RunDeps): Promise<State> {
     throw new Error('Falta o segredo DASHBOARD_PASSWORD. Cadastre em Settings > Secrets and variables > Actions.');
   }
 
-  const state = await loadState(dataPath, env.dashboardPassword, now, env.demo);
+  const state = normalizeState(await deps.loadState(env.dashboardPassword, now, env.demo), now, env.demo);
   state.demo = env.demo;
   state.nicheNames = Object.fromEntries(config.nichos.map((n) => [n.id, n.nome]));
 
   const shopee = env.shopeeAppId && env.shopeeSecret
     ? new ShopeeClient(env.shopeeAppId, env.shopeeSecret, fetcher, () => nowFn().getTime(), sleep)
     : null;
-  const tg = env.telegramToken ? new TelegramClient(env.telegramToken, fetcher) : null;
+  // Em DRY_RUN, nem sequer instancia o cliente: nenhum endpoint do Telegram pode ser chamado.
+  const tg = !deps.dryRun && env.telegramToken ? new TelegramClient(env.telegramToken, fetcher) : null;
 
   // 1) Telegram: identidade do bot e comandos recebidos
   if (tg) {
@@ -67,7 +68,7 @@ export async function runOnce(deps: RunDeps): Promise<State> {
       log(state, 'erro', (e as Error).message, now);
     }
   } else {
-    state.health.telegram = health(false, 'Falta o segredo TELEGRAM_BOT_TOKEN', now);
+    state.health.telegram = health(false, deps.dryRun ? 'DRY_RUN ativo: Telegram desativado e nenhuma mensagem será enviada.' : 'Falta o segredo TELEGRAM_BOT_TOKEN', now);
   }
 
   // 2) Catálogo Shopee
@@ -116,7 +117,9 @@ export async function runOnce(deps: RunDeps): Promise<State> {
   }
 
   // 4) Postagem
-  if (tg) {
+  if (deps.dryRun) {
+    log(state, 'aviso', 'DRY_RUN ativo: etapa de postagem ignorada; nenhuma publicação foi enviada.', now);
+  } else if (tg) {
     const decision = shouldPost(state, config, now);
 
     if (!decision.post) {
@@ -134,8 +137,8 @@ export async function runOnce(deps: RunDeps): Promise<State> {
 
       for (const c of candidates) {
         const rec = c.kind === 'manual'
-          ? await postManual(c.item, state, config, tg, shopee, fetcher, now)
-          : await postShopee(c.product, state, config, env, shopee, tg, fetcher, now, random);
+          ? await postManual(c.item, state, config, tg, shopee, fetcher, now, deps.renderPhoto)
+          : await postShopee(c.product, state, config, env, shopee, tg, fetcher, now, random, deps.renderPhoto);
 
         if (!rec) continue;
 
@@ -198,7 +201,8 @@ export async function runOnce(deps: RunDeps): Promise<State> {
   }
 
   state.lastRunAt = now.toISOString();
-  await saveState(dataPath, state, env.dashboardPassword);
+  trim(state);
+  await deps.saveState(state, env.dashboardPassword);
   return state;
 }
 
@@ -237,6 +241,7 @@ async function postShopee(
   fetcher: FetchLike,
   now: Date,
   random: () => number,
+  renderPhoto?: RunDeps['renderPhoto'],
 ): Promise<PostRecord | null> {
   const p = await revalidate(product, config, shopee, now);
 
@@ -315,6 +320,7 @@ async function postShopee(
         image: p.image,
       },
       fetcher,
+      renderPhoto,
     );
 
     if (photo) {
@@ -343,6 +349,7 @@ async function postManual(
   shopee: ShopeeClient | null,
   fetcher: FetchLike,
   now: Date,
+  renderPhoto?: RunDeps['renderPhoto'],
 ): Promise<PostRecord | null> {
   // Sempre consulta a página: mesmo quando nome, preço e imagem vieram preenchidos,
   // o preço anterior pode estar disponível apenas nos dados da página oficial.
@@ -435,6 +442,7 @@ async function postManual(
         image: item.image,
       },
       fetcher,
+      renderPhoto,
     );
 
     if (photo) {
@@ -466,53 +474,10 @@ async function buildPhoto(
     image: string | null;
   },
   fetcher: FetchLike,
-): Promise<Buffer | null> {
-  try {
-    const img = await downloadImage(i.image, fetcher);
-    if (!img) return null;
-    return await renderCard({
-      brand: config.marca,
-      brandColor: config.corDaMarca,
-      ...i,
-      image: img,
-    });
-  } catch {
-    return null;
-  }
+  renderPhoto?: RunDeps['renderPhoto'],
+): Promise<Uint8Array | null> {
+  if (!renderPhoto) return null;
+  try { return await renderPhoto({ brand: config.marca, brandColor: config.corDaMarca, ...i }, fetcher); }
+  catch { return null; }
 }
 
-// Execução direta: `tsx src/run.ts`
-if (import.meta.url === pathToFileURL(process.argv[1] ?? '').href) {
-  const env = loadEnv();
-  const config = loadConfig();
-  const dataPath = resolve(
-    process.env.ACHA_DATA_PATH ?? (env.demo ? 'publish-demo/data.enc.json' : 'publish/data.enc.json'),
-  );
-
-  const run = async () => {
-    let fetcher: FetchLike | undefined;
-
-    if (env.demo) {
-      const { createDemoFetch } = await import('./demo.ts');
-      fetcher = createDemoFetch();
-      env.shopeeAppId = 'demo';
-      env.shopeeSecret = 'demo';
-      env.telegramToken = 'demo';
-    }
-
-    const state = await runOnce({
-      config,
-      env,
-      dataPath,
-      fetcher,
-      sleep: env.demo ? async () => {} : undefined,
-    });
-
-    console.log(`Rodada concluída. Catálogo: ${state.catalog.products.length} · posts registrados: ${state.posts.length}`);
-  };
-
-  run().catch((e) => {
-    console.error(`✖ ${(e as Error).message}`);
-    process.exit(1);
-  });
-}

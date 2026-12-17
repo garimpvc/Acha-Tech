@@ -1,0 +1,13 @@
+name = "garimpei-pra-voce"
+main = "src/worker.ts"
+compatibility_date = "2026-12-16"
+workers_dev = true
+
+[triggers]
+crons = ["*/5 * * * *"]
+
+# Banco D1 exclusivo para testes; ainda não é usado por publicações reais.
+[[d1_databases]]
+binding = "DB"
+database_name = "garimpei-pra-voce-test"
+database_id = "a7071c96-5e75-4838-941e-26918318fd76"

@@ -1,7 +1,7 @@
 /**
  * Criptografia do arquivo de dados (AES-256-GCM, chave derivada da senha com PBKDF2-SHA256).
- * O mesmo formato é lido pelo painel no navegador (Web Crypto), então o repositório pode ser
- * público sem expor comissões, pedidos ou IDs do Telegram.
+ * Implementada somente com Web Crypto para funcionar em Node.js e Cloudflare Workers.
+ * O formato permanece compatível com o painel e com os arquivos já existentes.
  */
 const ITERATIONS = 210_000;
 const enc = new TextEncoder();
@@ -16,18 +16,26 @@ export interface Sealed {
   ct: string;
 }
 
-const b64 = (u: Uint8Array) => Buffer.from(u).toString('base64');
-const unb64 = (s: string): Uint8Array<ArrayBuffer> => {
-  const b = Buffer.from(s, "base64");
-  const out = new Uint8Array(new ArrayBuffer(b.length));
-  out.set(b);
+const b64 = (bytes: Uint8Array): string => {
+  let binary = '';
+  for (let i = 0; i < bytes.length; i += 0x8000) {
+    binary += String.fromCharCode(...bytes.subarray(i, i + 0x8000));
+  }
+  return btoa(binary);
+};
+
+const unb64 = (value: string): Uint8Array<ArrayBuffer> => {
+  const binary = atob(value);
+  const out = new Uint8Array(new ArrayBuffer(binary.length));
+  for (let i = 0; i < binary.length; i++) out[i] = binary.charCodeAt(i);
   return out;
 };
 
-async function deriveKey(password: string, salt: Uint8Array<ArrayBuffer>, iter: number): Promise<CryptoKey> {
+async function deriveKey(password: string, salt: Uint8Array, iter: number): Promise<CryptoKey> {
+  const saltBytes = new Uint8Array(salt);
   const base = await crypto.subtle.importKey('raw', enc.encode(password), 'PBKDF2', false, ['deriveKey']);
   return crypto.subtle.deriveKey(
-    { name: 'PBKDF2', salt, iterations: iter, hash: 'SHA-256' },
+    { name: 'PBKDF2', salt: saltBytes, iterations: iter, hash: 'SHA-256' },
     base,
     { name: 'AES-GCM', length: 256 },
     false,

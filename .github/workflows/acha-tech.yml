@@ -69,7 +69,7 @@ jobs:
           DASHBOARD_PASSWORD: ${{ secrets.DASHBOARD_PASSWORD }}
           ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
           ACHA_DATA_PATH: publish/data.enc.json
-        run: npx tsx src/run.ts
+        run: npx tsx src/cli.ts
 
       - name: Publicar painel e dados
         env:

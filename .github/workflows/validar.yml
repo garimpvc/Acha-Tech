@@ -2,7 +2,7 @@ name: Verificação do código
 
 on:
   push:
-    branches: [main]
+    branches: [main, cloudflare-migration]
   pull_request:
     branches: [main]
   workflow_dispatch:
@@ -25,5 +25,7 @@ jobs:
         run: npm ci --no-audit --no-fund
       - name: Verificar tipos TypeScript
         run: npm run typecheck
+      - name: Verificar compatibilidade Cloudflare Workers
+        run: npm run worker:typecheck
       - name: Executar testes
         run: npm test

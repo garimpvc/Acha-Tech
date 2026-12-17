@@ -8,7 +8,7 @@ import { buildCaption, pickHook } from '../src/copy.ts';
 import { parseLinks, isShopeeUrl, nameFromShopeeUrl, parsePrice, originalPriceFromShopeeHtml } from '../src/shopeelink.ts';
 import { aggregate, APP_TAG } from '../src/reports.ts';
 import { shouldPost, pickCandidates, registerPost } from '../src/scheduler.ts';
-import { emptyState } from '../src/store.ts';
+import { emptyState, normalizeState } from '../src/state.ts';
 import { loadConfig, validateConfig, loadEnv } from '../src/config.ts';
 import type { Config, Product } from '../src/types.ts';
 
@@ -37,10 +37,10 @@ const product = (over: Partial<Product> = {}): Product => ({
 });
 
 describe('Shopee', () => {
-  it('assina como a documentação: sha256(AppId + Timestamp + Payload + Secret)', () => {
+  it('assina como a documentação: sha256(AppId + Timestamp + Payload + Secret)', async () => {
     const payload = '{"query":"{ x }"}';
     const expected = createHash('sha256').update(`123${1700000000}${payload}segredo`).digest('hex');
-    expect(signShopee('123', 1700000000, payload, 'segredo')).toBe(expected);
+    expect(await signShopee('123', 1700000000, payload, 'segredo')).toBe(expected);
     expect(expected).toMatch(/^[a-f0-9]{64}$/);
   });
 
@@ -52,7 +52,7 @@ describe('Shopee', () => {
     }, () => 1_700_000_000_000);
     await client.productOffers({ keyword: 'fone', sortType: 2, limit: 10 });
     const auth = seen!.headers.Authorization;
-    expect(auth).toBe(`SHA256 Credential=111, Timestamp=1700000000, Signature=${signShopee('111', 1700000000, seen!.body, 'abc')}`);
+    expect(auth).toBe(`SHA256 Credential=111, Timestamp=1700000000, Signature=${await signShopee('111', 1700000000, seen!.body, 'abc')}`);
     expect(seen!.body).toContain('keyword: \\"fone\\"');
   });
 
@@ -155,7 +155,38 @@ describe('Horário', () => {
   });
 });
 
+describe('Estado independente do armazenamento', () => {
+  it('normaliza campos novos sem apagar dados persistidos', () => {
+    const now = new Date('2026-12-16T12:00:00Z');
+    const old = emptyState(now);
+    old.telegram.channelId = -100;
+    old.queue.push({ id: 'q1', link: 'https://s.shopee.com.br/x', title: 'Produto', price: 10, image: null, addedAt: now.toISOString(), status: 'pendente' });
+    const restored = normalizeState(old, now);
+    expect(restored.telegram.channelId).toBe(-100);
+    expect(restored.queue).toHaveLength(1);
+    expect(restored.health).toEqual({ shopee: null, telegram: null, reports: null });
+  });
+});
+
 describe('Criptografia', () => {
+  it('abre um arquivo de dados legado gerado com Buffer/base64 do runtime Node', async () => {
+    // Fixture determinística do formato v1 anterior: PBKDF2-SHA256 + AES-256-GCM.
+    // O JSON original contém Unicode e dados semelhantes à fila persistida.
+    const legacy = {
+      v: 1 as const,
+      kdf: 'PBKDF2-SHA256' as const,
+      iter: 210000,
+      salt: 'AAECAwQFBgcICQoLDA0ODw==',
+      iv: 'EBESExQVFhcYGRob',
+      ct: '/DUrmmeyE3e8Qyf3DnfmLfC9bca4v8sMiIeUD7VzC86ZdL//bPL5HH+4ZTE9MJZRd5TMTCbGPsfG0hjgMhv4vziA1JqnBdtQRzM2jERr6GTKRHBnLllXRuCSx9K0CFUSXeHbihGoFQLl6gjGev8V07pL/15Q7464HpKmJeKIb0sJAC1q5L320swH',
+    };
+    await expect(open(legacy, 'senha-legada-fixture')).resolves.toEqual({
+      fixture: 'formato-antigo',
+      queue: [{ link: 'https://s.shopee.com.br/teste', status: 'pendente' }],
+      unicode: 'Ação ✓',
+    });
+  });
+
   it('ida e volta com a senha certa, falha com a errada', async () => {
     const data = { a: 1, nome: 'Ação ✓' };
     const s = await seal(data, 'senha');
