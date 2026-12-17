@@ -127,6 +127,27 @@ describe('Um dia inteiro do robô (simulado)', () => {
     expect(s.posts).toHaveLength(0);
   });
 
+  it('DRY_RUN não chama o Telegram nem publica, mesmo com token configurado', async () => {
+    const memory = makeMemoryStore();
+    let externalCalls = 0;
+    const s = await runOnce({
+      config,
+      env: { ...env, shopeeAppId: null, shopeeSecret: null, telegramToken: 'token-configurado', demo: false },
+      ...memory,
+      dryRun: true,
+      fetcher: async () => {
+        externalCalls++;
+        return new Response('não deveria ser chamado', { status: 500 });
+      },
+      now: () => new Date('2026-12-17T15:00:00Z'),
+      sleep: async () => {},
+    });
+    expect(externalCalls).toBe(0);
+    expect(s.posts).toHaveLength(0);
+    expect(s.health.telegram?.msg).toContain('DRY_RUN ativo');
+    expect(s.logs.some((entry) => entry.message.includes('nenhuma publicação foi enviada'))).toBe(true);
+  });
+
   it('sem a Open API, posta os links que você mandou (modo manual)', async () => {
     const memory = makeMemoryStore();
     const log: DemoLog = { telegram: [] };
