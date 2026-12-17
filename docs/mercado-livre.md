@@ -2,36 +2,38 @@
 
 ## Estado desta integração
 
-Este módulo é uma etapa de descoberta/consulta. Ele **não publica** no Telegram e **não gera links de afiliado**.
+Este módulo é **protótipo isolado**. Ele não publica no Telegram, não gera links de afiliado e não foi validado com uma conta real.
 
-O Mercado Livre documenta APIs para consultar anúncios e produtos, mas informa que as APIs de gestão de compras e de afiliados não estão disponíveis publicamente. Criar uma aplicação no DevCenter não concede acesso a uma API de afiliados; aplicações novas ficam pendentes de validação.
+A documentação oficial atualizada em 14/12/2026 informa que as APIs de gestão de compras e de afiliados não estão disponíveis publicamente. Criar uma aplicação no DevCenter não libera uma API de afiliados; novas aplicações ficam pendentes de validação.
+
+A rota usada no protótipo (`/sites/MLB/search?q=...`) ainda precisa ser confirmada para o caso de busca geral por palavras-chave e para as permissões da aplicação. Não tratar o protótipo como integração de produção.
 
 Fontes oficiais:
 - https://developers.mercadolivre.com.br/pt_br/publicacao-de-produtos/crie-uma-aplicacao-no-mercado-livre
 - https://developers.mercadolivre.com.br/pt_br/escolha-tipo-de-servico/itens-e-buscas
 
-## Variável de ambiente
+## Variável de ambiente do protótipo
 
-A consulta usa:
+- `MERCADOLIVRE_ACCESS_TOKEN`: token OAuth de uma aplicação do Mercado Livre, somente se o endpoint usado exigir e a aplicação tiver autorização.
 
-- `MERCADOLIVRE_ACCESS_TOKEN`: token OAuth de uma aplicação do Mercado Livre, com acesso aprovado para o endpoint usado.
-
-Nunca coloque token, client secret ou refresh token no código, em arquivos versionados, em issues ou em mensagens. Quando houver autorização, cadastrar o token como secret no GitHub Actions.
+Nunca colocar token, client secret, refresh token, cookies ou dados de sessão no código, em arquivos versionados, em issues ou em mensagens. Não pedir esses dados ao usuário por chat.
 
 ## Escopo atual
 
-- Pesquisa por palavra-chave no site brasileiro (MLB).
+- Protótipo de pesquisa por palavra-chave no site brasileiro (MLB).
 - Normalização de título, preço, preço original, desconto calculado apenas quando a API fornece preço original, permalink, imagem, vendedor, quantidade vendida e frete grátis.
 - Limite de 50 resultados por consulta.
 - Rejeita URLs fora do domínio oficial mercadolivre.com.br.
 - Não inventa comissão, taxa de afiliado ou link especial.
 
-## Próximas etapas bloqueadas por validação
+## Bloqueios antes de produção
 
-1. Confirmar no DevCenter se a aplicação e o endpoint de busca foram aprovados para uso.
-2. Testar a busca com token autorizado, respeitando limites e permissões.
-3. Confirmar por escrito com o Programa de Afiliados quais automações de descoberta e publicação são permitidas.
-4. Usar exclusivamente links especiais gerados pelas ferramentas oficiais do programa. Não adicionar parâmetros manualmente, encurtar, editar ou redirecionar links.
-5. Somente depois disso implementar filtros e publicação automática.
+1. Validar a rota de descoberta e suas permissões com documentação/teste autorizado.
+2. Definir um método de geração de link de afiliado que use a conta do usuário e seja compatível com as regras do programa.
+3. Confirmar com o Programa de Afiliados quais automações são permitidas.
+4. Testar o rastreamento com uma compra/clique de teste permitido e conferir a etiqueta no painel.
+5. Só então integrar filtros, deduplicação, fila e Telegram.
 
-Até a conclusão dessas etapas, este módulo deve permanecer isolado do fluxo de produção da Shopee e não deve ser acionado pelo agendador principal.
+Não implementar scraping/crawling do site, automação de login com senha, coleta de cookies/sessões em código próprio, nem fabricação manual de parâmetros de afiliado. Não acoplar este protótipo ao agendador da Shopee.
+
+Até a conclusão dessas etapas, manter o módulo isolado do fluxo de produção da Shopee.
