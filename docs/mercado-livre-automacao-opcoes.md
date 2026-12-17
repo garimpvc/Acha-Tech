@@ -131,3 +131,75 @@ Há repositórios GitHub que dizem automatizar links do Mercado Livre com Seleni
 
 ## Limites do que foi possível validar
 Esta pesquisa avaliou documentação pública e páginas de fornecedores. Não foram criadas contas, aceitos termos, conectadas sessões, instaladas extensões, contratadas assinaturas nem feitas publicações na conta do usuário. Portanto, as promessas comerciais ainda precisam ser confirmadas num teste real, sem compartilhar senha ou cookies com o assistente.
+
+
+## Pesquisa complementar — regras do programa e novas ferramentas
+
+### Alerta importante sobre automação no Programa de Afiliados
+
+A pesquisa encontrou sinais de risco mais fortes do que a simples falta de API:
+
+- Em resposta pública no Reclame Aqui, um representante do Mercado Livre informou que vendas podem ser consideradas inválidas quando há uso inadequado de software, robôs ou extensões. Fonte: https://www.reclameaqui.com.br/mercado-livre/aviso-de-suspensao-indevida-de-conta-de-afiliado-e-falta-de-suporte-do-mercado-livre_X-fpajDijzIm72b0/
+- Uma segunda resposta pública de representante do Mercado Livre também cita tráfego inválido associado a robôs, softwares ou extensões: https://www.reclameaqui.com.br/mercado-livre/duvidas-sobre-envio-de-link-de-afiliado-para-contas-associadas-e-atendimento-ao-cliente_-C2V0lIQGteA6ADY/
+- O fornecedor Avisa Oferta informa em sua própria documentação que, em 03/12/2026, recebeu do Mercado Livre a orientação de que as regras não permitem robôs, automação ou disparo em massa para distribuir links. Não localizamos a mensagem primária do Mercado Livre para conferir esse relato de forma independente; tratá-lo como alerta relevante, não como citação oficial verificada: https://avisaoferta.com.br/guias/mercadolivre
+- Os termos oficiais do Programa de Desenvolvedores proíbem scraping/crawling para obter conteúdo do site fora do que é fornecido pelo programa de desenvolvedores: https://developers.mercadolivre.com.br/pt_br/termos-e-condicoes
+- A documentação oficial atualizada em 14/12/2026 diz que as APIs para gestão de compras e afiliados não estão disponíveis publicamente: https://developers.mercadolivre.com.br/pt_br/publicacao-de-produtos/crie-uma-aplicacao-no-mercado-livre
+
+**Consequência:** não há base suficiente para garantir que publicar links de afiliado automaticamente em um canal do Telegram seja permitido. A existência de fornecedores que vendem esse serviço não significa aprovação do Mercado Livre. Antes de automatizar, solicitar resposta escrita do suporte do Programa de Afiliados sobre busca automatizada, geração automática de links e publicação agendada em canal público do Telegram, e guardar o protocolo.
+
+### 8. Avisa Oferta — alternativa com integração OAuth/API anunciada
+Site: https://avisaoferta.com.br/
+Guia Mercado Livre: https://avisaoferta.com.br/guias/mercadolivre
+Termos: https://avisaoferta.com.br/termos
+
+Anuncia:
+- Busca automática de ofertas a cada 15 minutos e publicação no Telegram.
+- Conexão OAuth com uma aplicação do Mercado Livre; exige configurar uma aplicação dedicada e autorizar permissões de leitura.
+- Usa um link oficial gerado pelo usuário para obter a etiqueta/identificadores de afiliado.
+- Teste grátis de 30 dias, mas exige cadastrar cartão; Básico R$ 39/mês, Pro R$ 89/mês e Ultimate R$ 179/mês.
+- O próprio fornecedor alerta que o Mercado Livre teria dito que robôs, automação e disparo em massa não são permitidos; não há garantia de que o uso da plataforma seja aceito pelo programa.
+
+Atenção: apesar de usar OAuth/API para busca de dados, isso não equivale a uma API pública oficial de afiliados. A documentação oficial do Mercado Livre continua dizendo que APIs de afiliados não estão disponíveis. Não conectar sem primeiro obter esclarecimento escrito do Mercado Livre.
+
+### 9. Ofertiva — alternativa paga que exige extensão fora da Chrome Web Store
+Site: https://www.ofertiva.app.br/
+Mercado Livre: https://www.ofertiva.app.br/marketplaces/mercado-livre
+Extensão: https://ofertiva.app.br/extensao-mercado-livre
+
+Anuncia:
+- Radar de ofertas por categoria, geração de link meli.la e publicações automáticas.
+- Conexão por extensão Ofertiva Assistant no Chrome.
+- A extensão ainda não está na Chrome Web Store; a instalação é manual pelo modo desenvolvedor a partir de um ZIP baixado do site.
+- Plano Essencial anunciado a R$ 39,90/mês, 7 dias de garantia, 1 rotina de automação e até 5 destinos.
+- A sessão precisa ser recapturada se expirar.
+
+Não é recomendável instalar extensão fora da Chrome Web Store sem auditoria do código e confirmação de origem. Além disso, permanece o alerta sobre as regras do Programa de Afiliados.
+
+### 10. Ripply
+Site: https://ripply.com.br/
+Anuncia automação de ofertas por categoria, conversão para link afiliado e publicação em Telegram. Plano Starter anunciado a R$ 59,90/mês com teste grátis. A página comercial não esclarece suficientemente, nas informações consultadas, o método específico de geração de links do Mercado Livre nem sua compatibilidade com as regras do programa. Perguntar ao suporte antes de conectar.
+
+### 11. FluxoPromo
+Site: https://fluxopromo.com/
+Guia de conexão: https://fluxopromo.com/ajuda/configurar-mercado-livre
+
+Anuncia automação e publicação em Telegram a partir de R$ 97/mês. O guia exige link meli.la gerado no portal de afiliados e depois a exportação de todos os cookies do Mercado Livre via extensão Cookie-Editor para o painel. A própria documentação do fornecedor chama esse uso de não previsto pelos Termos do Programa e deixa o risco com o usuário. Não recomendamos compartilhar todos os cookies da conta.
+
+### 12. Raptor
+Site: https://www.raptoria.com.br/
+Anuncia conversão de links e automação em Telegram/WhatsApp/Discord, com planos a partir de R$ 149,90/mês. O Start é manual; automação de garimpo aparece em planos superiores. Não encontramos prova suficiente do método de geração de link do Mercado Livre ou autorização pelo programa. Exigir resposta escrita antes de conectar.
+
+### 13. DivulgaNinja
+Site: https://www.divulganinja.com.br/
+Manual público anuncia integração com Mercado Livre e Telegram em planos a partir de R$ 49,90, mas a busca 100% automática só aparece nos planos superiores (Pro/Master, conforme manual). Não encontramos documentação suficiente para validar o método de geração de link nem a conformidade com os termos do programa.
+
+## Decisão após pesquisa complementar
+
+Nenhuma das ferramentas pesquisadas permite prometer automação sem risco para a conta do Mercado Livre. As mais promissoras tecnicamente não são necessariamente compatíveis com as regras de afiliados.
+
+Antes de qualquer conexão, a condição de segurança é obter resposta escrita do Mercado Livre para estas três perguntas:
+1. O afiliado pode usar ferramenta de terceiro para buscar produtos automaticamente e aplicar seu próprio link especial?
+2. É permitido publicar esses links de forma agendada/automática em um canal público próprio do Telegram, previamente cadastrado como mídia?
+3. O uso de API oficial de produtos + link especial gerado a partir de credenciais do próprio afiliado é permitido, ou o programa exige que o afiliado gere e publique manualmente cada link?
+
+Sem uma resposta afirmativa e específica, não ativar piloto automático no Mercado Livre. Manter a Shopee isolada e funcionando.
