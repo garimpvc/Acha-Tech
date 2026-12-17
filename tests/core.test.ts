@@ -169,6 +169,24 @@ describe('Estado independente do armazenamento', () => {
 });
 
 describe('Criptografia', () => {
+  it('abre um arquivo de dados legado gerado com Buffer/base64 do runtime Node', async () => {
+    // Fixture determinística do formato v1 anterior: PBKDF2-SHA256 + AES-256-GCM.
+    // O JSON original contém Unicode e dados semelhantes à fila persistida.
+    const legacy = {
+      v: 1 as const,
+      kdf: 'PBKDF2-SHA256' as const,
+      iter: 210000,
+      salt: 'AAECAwQFBgcICQoLDA0ODw==',
+      iv: 'EBESExQVFhcYGRob',
+      ct: '/DUrmmeyE3e8Qyf3DnfmLfC9bca4v8sMiIeUD7VzC86ZdL//bPL5HH+4ZTE9MJZRd5TMTCbGPsfG0hjgMhv4vziA1JqnBdtQRzM2jERr6GTKRHBnLllXRuCSx9K0CFUSXeHbihGoFQLl6gjGev8V07pL/15Q7464HpKmJeKIb0sJAC1q5L320swH',
+    };
+    await expect(open(legacy, 'senha-legada-fixture')).resolves.toEqual({
+      fixture: 'formato-antigo',
+      queue: [{ link: 'https://s.shopee.com.br/teste', status: 'pendente' }],
+      unicode: 'Ação ✓',
+    });
+  });
+
   it('ida e volta com a senha certa, falha com a errada', async () => {
     const data = { a: 1, nome: 'Ação ✓' };
     const s = await seal(data, 'senha');
