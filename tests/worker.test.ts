@@ -20,6 +20,7 @@ function memoryD1() {
                 }
                 return null;
               },
+              async all<T>() { return { success: true, results: [] as T[] }; },
               async run() {
                 if (sql.includes('INSERT INTO bot_state')) {
                   sealedJson = String(values[0]);
