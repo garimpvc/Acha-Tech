@@ -145,7 +145,7 @@ describe('Um dia inteiro do robô (simulado)', () => {
     expect(externalCalls).toBe(0);
     expect(s.posts).toHaveLength(0);
     expect(s.health.telegram?.msg).toContain('DRY_RUN ativo');
-    expect(s.logs.some((entry) => entry.message.includes('nenhuma publicação foi enviada'))).toBe(true);
+    expect(s.log.some((entry) => entry.msg.includes('nenhuma publicação foi enviada'))).toBe(true);
   });
 
   it('sem a Open API, posta os links que você mandou (modo manual)', async () => {
