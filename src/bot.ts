@@ -40,13 +40,15 @@ export function ownerOf(state: State, env: Env): number | null {
 
 export function statusText(state: State, config: Config, now: Date): string {
   const today = localDay(now, config.fusoHorario);
-  const count = state.schedule.day === today ? state.schedule.countToday : 0;
-  const scheduledAt = state.schedule.nextPostAt ? new Date(state.schedule.nextPostAt) : null;
-  const next = scheduledAt && scheduledAt.getTime() > now.getTime()
-    ? new Intl.DateTimeFormat('pt-BR', { timeZone: config.fusoHorario, hour: '2-digit', minute: '2-digit' }).format(scheduledAt)
-    : scheduledAt
-      ? 'horário previsto já passou; aguardando a próxima rodada automática'
-      : 'na próxima rodada automática';
+  const channelStatus = (target: 'geral' | 'infantil') => {
+    const s = state.channelSchedules[target];
+    const count = s.day === today ? s.countToday : 0;
+    const at = s.nextPostAt ? new Date(s.nextPostAt) : null;
+    const next = at && at.getTime() > now.getTime()
+      ? new Intl.DateTimeFormat('pt-BR', { timeZone: config.fusoHorario, hour: '2-digit', minute: '2-digit' }).format(at)
+      : 'próxima rodada elegível';
+    return `${count}/${config.disparo.tetoDiarioPorCanal} hoje · próximo: ${next}`;
+  };
   const lines = [
     '<b>Status do Garimpei pra Você</b>',
     '',
@@ -54,8 +56,8 @@ export function statusText(state: State, config: Config, now: Date): string {
     `Canal infantil: ${state.telegram.infantilChannelTitle ? escapeHtml(state.telegram.infantilChannelTitle) : 'não conectado'}`,
     `Destino dos próximos links manuais: ${state.telegram.manualTarget === 'infantil' ? 'infantil' : 'geral'}`,
     `Postagem: ${state.paused.telegram ? `pausada (${escapeHtml(state.paused.reason ?? 'manual')})` : 'ligada'}`,
-    `Posts hoje (total): ${count}/${config.disparo.tetoDiarioPorCanal} do limite compartilhado`,
-    `Próximo post: ${state.paused.telegram ? '—' : next}`,
+    `Agenda Geral: ${state.telegram.channelId ? channelStatus('geral') : 'canal não conectado'}`,
+    `Agenda Infantil: ${state.telegram.infantilChannelId ? channelStatus('infantil') : 'canal não conectado'}`,
     `Produtos no catálogo: ${state.catalog.products.length}`,
     `Seus links na fila: ${state.queue.filter((m) => m.status === 'pendente').length}`,
   ];
