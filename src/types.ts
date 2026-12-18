@@ -130,6 +130,7 @@ export interface State {
   queue: QueueItem[];
   posts: PostRecord[];
   schedule: { nextPostAt: string | null; day: string | null; countToday: number };
+  channelSchedules: Record<'geral' | 'infantil', { nextPostAt: string | null; day: string | null; countToday: number }>;
   reports: { updatedAt: string | null; days: Record<string, DayReport>; lastSummaryDay: string | null };
   health: { shopee: HealthItem | null; telegram: HealthItem | null; reports: HealthItem | null };
   log: LogEntry[];
