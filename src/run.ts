@@ -385,6 +385,27 @@ async function postManual(
 
   const name = item.title;
 
+  // Segurança de nicho: links manuais também precisam pertencer ao canal escolhido.
+  // Se não for possível classificar pelo título, a oferta é bloqueada (nunca publicada por aproximação).
+  const target = item.target ?? 'geral';
+  const matchingNiche = config.nichos.find((n) =>
+    n.ativo &&
+    (target === 'infantil' ? n.id === 'infantil' : ['organizacao', 'cozinha', 'decoracao'].includes(n.id)) &&
+    matchesNiche(name, n),
+  );
+  if (!matchingNiche) {
+    item.status = 'falhou';
+    item.note = `Produto fora do nicho permitido para o canal ${target} ou não classificável com segurança.`;
+    log(state, 'aviso', `Publicação manual bloqueada por nicho no canal ${target}: ${name}`, now);
+    if (state.telegram.ownerId) {
+      await tg.sendMessage(
+        state.telegram.ownerId,
+        `⚠️ Não publiquei “${escapeHtml(name)}”: o produto não corresponde com segurança ao nicho do canal ${target === 'infantil' ? 'Infantil' : 'Geral'}.`,
+      ).catch(() => {});
+    }
+    return null;
+  }
+
   const base: PostRecord = {
     id: item.id,
     at: now.toISOString(),
