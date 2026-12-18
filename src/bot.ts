@@ -184,8 +184,10 @@ export async function handleUpdates(updates: TgUpdate[], state: State, config: C
         await tg.sendMessage(msg.chat.id, '🧸 Próximos links manuais irão para o canal infantil.');
         break;
       case '/agora':
+        state.channelSchedules.geral.nextPostAt = null;
+        state.channelSchedules.infantil.nextPostAt = null;
         state.schedule.nextPostAt = null;
-        await tg.sendMessage(msg.chat.id, 'Ok! Vou postar na próxima rodada (se estiver dentro da janela de horário).');
+        await tg.sendMessage(msg.chat.id, 'Ok! Liberei os dois canais para a próxima rodada elegível, respeitando a janela de horário e o limite diário.');
         break;
       case '/fila': {
         const pend = state.queue.filter((m) => m.status === 'pendente');
