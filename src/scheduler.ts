@@ -56,7 +56,14 @@ export function pickCandidates(state: State, config: Config, now: Date, slots: n
     const t = new Date(p.at).getTime();
     if ((lastByNiche.get(p.niche) ?? 0) < t) lastByNiche.set(p.niche, t);
   }
-  const activeNiches = config.nichos.filter((n) => n.ativo && (n.id === 'infantil' ? state.telegram.infantilChannelId : state.telegram.channelId)).map((n) => n.id);
+  const generalNiches = new Set(['organizacao', 'cozinha', 'decoracao']);
+  const activeNiches = config.nichos
+    .filter((n) => n.ativo && (
+      n.id === 'infantil'
+        ? Boolean(state.telegram.infantilChannelId)
+        : generalNiches.has(n.id) && Boolean(state.telegram.channelId)
+    ))
+    .map((n) => n.id);
   const pool = state.catalog.products.filter((p) => !recent.has(p.id) && activeNiches.includes(p.niche));
   const chosen = new Set<string>();
   while (out.length < slots) {
