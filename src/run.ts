@@ -116,62 +116,39 @@ export async function runOnce(deps: RunDeps): Promise<State> {
     }
   }
 
-  // 4) Postagem
+  // 4) Postagem: cada canal tem seu próprio intervalo e teto.
   if (deps.dryRun) {
     log(state, 'aviso', 'DRY_RUN ativo: etapa de postagem ignorada; nenhuma publicação foi enviada.', now);
   } else if (tg) {
-    const decision = shouldPost(state, config, now);
-
-    if (!decision.post) {
-      log(state, 'aviso', `Postagem não executada: ${decision.reason}`, now);
-    } else {
-      const candidates = pickCandidates(state, config, now, decision.slots);
-
-      if (candidates.length === 0) {
-        log(state, 'aviso', `Postagem liberada, mas sem candidatos. Produtos no catálogo: ${state.catalog.products.length}; todos podem estar repetidos nos últimos ${config.disparo.naoRepetirProdutoPorDias} dias ou fora dos nichos ativos.`, now);
-      } else {
-        log(state, 'info', `Postagem liberada: ${candidates.length} candidato(s) selecionado(s) de ${state.catalog.products.length} produto(s) no catálogo.`, now);
-      }
-
+    for (const target of ['geral', 'infantil'] as const) {
+      const connected = target === 'geral' ? state.telegram.channelId : state.telegram.infantilChannelId;
+      if (!connected) continue;
+      const decision = shouldPost(state, config, now, target);
+      if (!decision.post) { log(state, 'aviso', `Postagem ${target} não executada: ${decision.reason}`, now); continue; }
+      const candidates = pickCandidates(state, config, now, decision.slots, target);
+      if (!candidates.length) { log(state, 'aviso', `Postagem ${target} liberada, mas sem candidatos compatíveis. Catálogo: ${state.catalog.products.length} produto(s). `, now); continue; }
       let posted = 0;
-
       for (const c of candidates) {
         const rec = c.kind === 'manual'
           ? await postManual(c.item, state, config, tg, shopee, fetcher, now, deps.renderPhoto)
           : await postShopee(c.product, state, config, env, shopee, tg, fetcher, now, random, deps.renderPhoto);
-
         if (!rec) continue;
-
         state.posts.push(rec);
-
-        if (rec.ok) {
-          posted++;
-          state.consecutiveFailures = 0;
-          registerPost(state, config, now, random);
-        } else {
+        if (rec.ok) { posted++; state.consecutiveFailures = 0; registerPost(state, config, now, random, target); }
+        else {
           state.consecutiveFailures++;
-          log(state, 'erro', `Falha ao postar "${rec.name}": ${rec.error}`, now);
-
+          log(state, 'erro', `Falha ao postar em ${target} "${rec.name}": ${rec.error}`, now);
           if (state.consecutiveFailures >= config.disparo.pausarAposFalhasSeguidas) {
-            state.paused = {
-              telegram: true,
-              reason: `${state.consecutiveFailures} falhas consecutivas no Telegram`,
-            };
+            state.paused = { telegram: true, reason: `${state.consecutiveFailures} falhas consecutivas no Telegram` };
             log(state, 'erro', `Automação pausada após ${state.consecutiveFailures} falhas consecutivas no Telegram.`, now);
-
             const owner = ownerOf(state, env);
-            if (owner) {
-              await tg.sendMessage(
-                owner,
-                `⏸️ Pausei a postagem automaticamente após ${state.consecutiveFailures} falhas consecutivas no Telegram.\n\nÚltimo erro: ${escapeHtml(rec.error ?? '')}\n\nCorrija a permissão/conexão do bot e envie /retomar para voltar a publicar.`,
-              ).catch(() => {});
-            }
+            if (owner) await tg.sendMessage(owner, `⏸️ Pausei a postagem automaticamente após ${state.consecutiveFailures} falhas consecutivas no Telegram.\\n\\nÚltimo erro: ${escapeHtml(rec.error ?? '')}\\n\\nCorrija a permissão/conexão do bot e envie /retomar para voltar a publicar.`).catch(() => {});
             break;
           }
         }
       }
-
-      if (posted) log(state, 'info', `${posted} post(s) publicado(s)`, now);
+      if (posted) log(state, 'info', `${posted} post(s) publicado(s) no canal ${target}`, now);
+      if (state.paused.telegram) break;
     }
   }
 
