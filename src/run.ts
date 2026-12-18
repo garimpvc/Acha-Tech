@@ -57,8 +57,8 @@ export async function runOnce(deps: RunDeps): Promise<State> {
       await handleUpdates(updates, state, config, env, tg, now);
       state.health.telegram = health(
         true,
-        state.telegram.channelId
-          ? `Conectado a ${state.telegram.channelTitle}`
+        state.telegram.channelId || state.telegram.infantilChannelId
+          ? `Geral: ${state.telegram.channelTitle ?? 'não conectado'}; Infantil: ${state.telegram.infantilChannelTitle ?? 'não conectado'}`
           : 'Bot ok — falta adicioná-lo como administrador de um canal',
         now,
       );
