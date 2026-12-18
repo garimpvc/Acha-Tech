@@ -17,7 +17,9 @@ export function matchesNiche(name: string, niche: Niche): boolean {
 
 /** Mantém o piso histórico do Geral e permite ofertas infantis mais acessíveis. */
 export function filtersForNiche(config: Config, nicheId: string): Config['filtros'] {
-  return { ...config.filtros, precoMinimo: nicheId === 'infantil' ? config.filtros.precoMinimoInfantil : config.filtros.precoMinimo };
+  return nicheId === 'infantil'
+    ? { ...config.filtros, precoMinimo: config.filtros.precoMinimoInfantil, precoMaximo: config.filtros.precoMaximoInfantil }
+    : { ...config.filtros, precoMinimo: config.filtros.precoMinimo };
 }
 
 const num = (v: unknown): number | null => {
