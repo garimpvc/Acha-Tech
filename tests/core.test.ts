@@ -288,6 +288,9 @@ describe('Agendador', () => {
     expect(shouldPost(paused, config, noon).post).toBe(false);
     const noChannel = emptyState(new Date());
     expect(shouldPost(noChannel, config, noon)).toMatchObject({ post: false, reason: expect.stringContaining('canal') });
+    const infantOnly = emptyState(new Date());
+    infantOnly.telegram.infantilChannelId = -200;
+    expect(shouldPost(infantOnly, config, noon)).toEqual({ post: true, slots: 1 });
     expect(shouldPost(ready(), config, at('2026-11-08T07:00:00Z'))).toMatchObject({ post: false, reason: expect.stringContaining('janela') });
     const waiting = ready();
     waiting.schedule.nextPostAt = at('2026-11-08T15:30:00Z').toISOString();
@@ -321,7 +324,7 @@ describe('Agendador', () => {
 
     s.telegram.infantilChannelId = null;
     const generalOnly = pickCandidates(s, config, now, 2);
-    expect(generalOnly.filter((p) => p.kind === 'shopee').every((p) => (p as { product: Product }).product.niche !== 'infantil')).toBe(true);
+    expect(generalOnly.filter((p) => p.kind === 'shopee').map((p) => (p as { product: Product }).product.niche)).toEqual(['organizacao']);
   });
 
   it('encaminha links manuais conforme destino escolhido e mantém o padrão geral', () => {
