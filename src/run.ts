@@ -323,10 +323,11 @@ async function postShopee(
       renderPhoto,
     );
 
-    if (photo) {
-      const destinationId = p.niche === 'infantil' ? state.telegram.infantilChannelId : state.telegram.channelId;
+    const destinationId = p.niche === 'infantil' ? state.telegram.infantilChannelId : state.telegram.channelId;
     if (!destinationId) throw new Error(`Canal de destino não conectado para o nicho ${p.niche}`);
-    await tg.sendOffer(destinationId, caption, link, 'Ver na Shopee', photo).catch((e) => {
+
+    if (photo) {
+      await tg.sendOffer(destinationId, caption, link, 'Ver na Shopee', photo).catch((e) => {
         if (!p.image) throw e;
         return tg.sendOffer(destinationId, caption, link, 'Ver na Shopee', p.image);
       });
