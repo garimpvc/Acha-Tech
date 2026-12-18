@@ -19,6 +19,7 @@ export function validateConfig(c: Config): void {
   if (!(Number.isInteger(c.disparo.tetoDiarioPorCanal) && c.disparo.tetoDiarioPorCanal >= 1 && c.disparo.tetoDiarioPorCanal <= 67)) errs.push('tetoDiarioPorCanal deve ser um inteiro entre 1 e 67');
   if (c.filtros.precoMaximo < c.filtros.precoMinimo) errs.push('precoMaximo deve ser >= precoMinimo');
   if (c.filtros.precoMaximo < c.filtros.precoMinimoInfantil) errs.push('precoMaximo deve ser >= precoMinimoInfantil');
+  if (c.filtros.precoMaximoInfantil < c.filtros.precoMinimoInfantil) errs.push('precoMaximoInfantil deve ser >= precoMinimoInfantil');
   const expectedNiches = ['organizacao', 'cozinha', 'decoracao', 'infantil'];
   if (!Array.isArray(c.nichos) || c.nichos.length === 0) errs.push('cadastre pelo menos um nicho');
   else {
