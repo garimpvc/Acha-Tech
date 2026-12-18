@@ -14,10 +14,11 @@
   },
   "filtros": {
     "notaMinima": 4.6,
-    "precoMinimo": 15,
+    "precoMinimo": 79,
     "precoMaximo": 600,
     "comissaoMinimaPercentual": 3,
-    "vendasMinimas": 50
+    "vendasMinimas": 50,
+    "precoMinimoInfantil": 15
   },
   "pesosDoIndice": {
     "comissao": 30,
