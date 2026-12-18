@@ -9,6 +9,8 @@ import { parseLinks, isShopeeUrl, nameFromShopeeUrl, parsePrice, originalPriceFr
 import { aggregate, APP_TAG } from '../src/reports.ts';
 import { shouldPost, pickCandidates, registerPost } from '../src/scheduler.ts';
 import { emptyState, normalizeState } from '../src/state.ts';
+import { handleUpdates } from '../src/bot.ts';
+import type { TelegramClient } from '../src/telegram.ts';
 import { loadConfig, validateConfig, loadEnv } from '../src/config.ts';
 import type { Config, Product } from '../src/types.ts';
 
@@ -310,6 +312,23 @@ describe('Agendador', () => {
     const full = ready();
     full.channelSchedules.geral = { day: '2026-11-08', countToday: config.disparo.tetoDiarioPorCanal, nextPostAt: null };
     expect(shouldPost(full, config, noon)).toMatchObject({ post: false, reason: expect.stringContaining('teto') });
+  });
+
+  it('o comando /agora libera as duas agendas independentes', async () => {
+    const now = new Date('2026-11-08T15:00:00Z');
+    const s = emptyState(now);
+    s.telegram.ownerId = 123;
+    s.channelSchedules.geral.nextPostAt = '2026-11-08T15:30:00.000Z';
+    s.channelSchedules.infantil.nextPostAt = '2026-11-08T15:45:00.000Z';
+    const sent: string[] = [];
+    const tg = { sendMessage: async (_id: number, message: string) => { sent.push(message); } } as unknown as TelegramClient;
+    await handleUpdates([{
+      update_id: 1,
+      message: { message_id: 1, chat: { id: 123, type: 'private' }, from: { id: 123 }, text: '/agora' },
+    }], s, config, { telegramOwnerId: 123 } as never, tg, now);
+    expect(s.channelSchedules.geral.nextPostAt).toBeNull();
+    expect(s.channelSchedules.infantil.nextPostAt).toBeNull();
+    expect(sent[0]).toContain('dois canais');
   });
 
   it('mantém agendamentos independentes entre geral e infantil', () => {
