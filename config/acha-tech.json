@@ -3,10 +3,10 @@
   "corDaMarca": "#7C3AED",
   "fusoHorario": "America/Sao_Paulo",
   "disparo": {
-    "janelaInicio": "09:00",
+    "janelaInicio": "08:00",
     "janelaFim": "22:00",
-    "intervaloMinMinutos": 15,
-    "intervaloMaxMinutos": 15,
+    "intervaloMinMinutos": 20,
+    "intervaloMaxMinutos": 20,
     "produtosPorRodada": 1,
     "tetoDiarioPorCanal": 20,
     "naoRepetirProdutoPorDias": 5,
@@ -14,11 +14,12 @@
   },
   "filtros": {
     "notaMinima": 4.6,
-    "precoMinimo": 79,
-    "precoMaximo": 600,
+    "precoMinimo": 15,
+    "precoMaximo": 1500,
     "comissaoMinimaPercentual": 3,
-    "vendasMinimas": 50,
-    "precoMinimoInfantil": 15
+    "vendasMinimas": 10,
+    "precoMinimoInfantil": 15,
+    "precoMaximoInfantil": 1000
   },
   "pesosDoIndice": {
     "comissao": 30,
