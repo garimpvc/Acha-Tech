@@ -3,7 +3,7 @@ import type { LogEntry, State } from './types.ts';
 export function emptyState(now: Date, demo = false): State {
   return {
     version: 1, createdAt: now.toISOString(), lastRunAt: null, demo, nicheNames: {},
-    telegram: { offset: 0, ownerId: null, channelId: null, channelTitle: null, botUsername: null },
+    telegram: { offset: 0, ownerId: null, channelId: null, channelTitle: null, infantilChannelId: null, infantilChannelTitle: null, manualTarget: 'geral', botUsername: null },
     paused: { telegram: false, reason: null }, consecutiveFailures: 0,
     catalog: { updatedAt: null, products: [] }, queue: [], posts: [],
     schedule: { nextPostAt: null, day: null, countToday: 0 },
