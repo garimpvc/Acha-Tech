@@ -18,7 +18,14 @@ export function validateConfig(c: Config): void {
   if (!(c.disparo.produtosPorRodada >= 1 && c.disparo.produtosPorRodada <= 5)) errs.push('produtosPorRodada entre 1 e 5');
   if (!(Number.isInteger(c.disparo.tetoDiarioPorCanal) && c.disparo.tetoDiarioPorCanal >= 1 && c.disparo.tetoDiarioPorCanal <= 67)) errs.push('tetoDiarioPorCanal deve ser um inteiro entre 1 e 67');
   if (c.filtros.precoMaximo < c.filtros.precoMinimo) errs.push('precoMaximo deve ser >= precoMinimo');
+  if (c.filtros.precoMinimoInfantil < 0 || c.filtros.precoMaximoInfantil < c.filtros.precoMinimoInfantil) errs.push('faixa de preço infantil inválida');
+  if (c.filtros.precoMaximoInfantil > c.filtros.precoMaximo) errs.push('precoMaximoInfantil deve ser <= precoMaximo');
   if (!Array.isArray(c.nichos) || c.nichos.length === 0) errs.push('cadastre pelo menos um nicho');
+  else {
+    const ids = c.nichos.map((n) => n.id).sort();
+    const expected = ['cozinha', 'decoracao', 'infantil', 'organizacao'];
+    if (new Set(ids).size !== ids.length || ids.join(',') !== expected.join(',')) errs.push('os nichos devem ser exatamente Organização, Cozinha, Decoração e Infantil, sem duplicatas');
+  }
   for (const n of c.nichos ?? []) {
     if (!/^[a-z0-9]+$/.test(n.id)) errs.push(`nicho "${n.id}": id só com letras minúsculas e números`);
     if (!n.palavrasChave?.length) errs.push(`nicho "${n.id}": sem palavras-chave`);

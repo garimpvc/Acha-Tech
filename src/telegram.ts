@@ -14,7 +14,7 @@ export interface TgUpdate {
   message?: TgMessage;
   channel_post?: TgMessage;
   my_chat_member?: {
-    chat: { id: number; type: string; title?: string };
+    chat: { id: number; type: string; title?: string; username?: string };
     from: { id: number };
     new_chat_member: { status: string; user: { id: number } };
   };

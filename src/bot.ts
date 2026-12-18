@@ -14,7 +14,9 @@ export const HELP = [
   '/relatorio — comissões de ontem, 7 e 30 dias',
   '/pausar — para de postar',
   '/retomar — volta a postar',
-  '/agora — posta na próxima rodada, sem esperar o intervalo',
+  '/agora — libera a próxima rodada dos dois canais',
+  '/geral — direciona os próximos links manuais para o canal geral',
+  '/infantil — direciona os próximos links manuais para o canal infantil',
   '/fila — mostra os links que você mandou e ainda vão sair',
   '/limpar — esvazia a fila de links',
   '',
@@ -38,20 +40,24 @@ export function ownerOf(state: State, env: Env): number | null {
 
 export function statusText(state: State, config: Config, now: Date): string {
   const today = localDay(now, config.fusoHorario);
-  const count = state.schedule.day === today ? state.schedule.countToday : 0;
-  const scheduledAt = state.schedule.nextPostAt ? new Date(state.schedule.nextPostAt) : null;
-  const next = scheduledAt && scheduledAt.getTime() > now.getTime()
-    ? new Intl.DateTimeFormat('pt-BR', { timeZone: config.fusoHorario, hour: '2-digit', minute: '2-digit' }).format(scheduledAt)
-    : scheduledAt
-      ? 'horário previsto já passou; aguardando a próxima rodada automática'
-      : 'na próxima rodada automática';
+  const channelStatus = (target: 'geral' | 'infantil') => {
+    const schedule = state.channelSchedules[target];
+    const count = schedule.day === today ? schedule.countToday : 0;
+    const nextAt = schedule.nextPostAt ? new Date(schedule.nextPostAt) : null;
+    const next = nextAt && nextAt.getTime() > now.getTime()
+      ? new Intl.DateTimeFormat('pt-BR', { timeZone: config.fusoHorario, hour: '2-digit', minute: '2-digit' }).format(nextAt)
+      : 'próxima rodada elegível';
+    return `${count}/${config.disparo.tetoDiarioPorCanal} hoje · próximo: ${next}`;
+  };
   const lines = [
     '<b>Status do Garimpei pra Você</b>',
     '',
-    `Canal: ${state.telegram.channelTitle ? escapeHtml(state.telegram.channelTitle) : 'não conectado — adicione o bot como administrador do canal'}`,
+    `Canal Geral: ${state.telegram.channelTitle ? escapeHtml(state.telegram.channelTitle) : 'não conectado'}`,
+    `Canal Infantil: ${state.telegram.infantilChannelTitle ? escapeHtml(state.telegram.infantilChannelTitle) : 'não conectado'}`,
+    `Destino dos próximos links manuais: ${state.telegram.manualTarget === 'infantil' ? 'Infantil' : 'Geral'}`,
     `Postagem: ${state.paused.telegram ? `pausada (${escapeHtml(state.paused.reason ?? 'manual')})` : 'ligada'}`,
-    `Posts hoje: ${count}/${config.disparo.tetoDiarioPorCanal}`,
-    `Próximo post: ${state.paused.telegram ? '—' : next}`,
+    `Agenda Geral: ${state.telegram.channelId ? channelStatus('geral') : 'canal não conectado'}`,
+    `Agenda Infantil: ${state.telegram.infantilChannelId ? channelStatus('infantil') : 'canal não conectado'}`,
     `Produtos no catálogo: ${state.catalog.products.length}`,
     `Seus links na fila: ${state.queue.filter((m) => m.status === 'pendente').length}`,
   ];
@@ -94,15 +100,35 @@ export async function handleUpdates(updates: TgUpdate[], state: State, config: C
           log(state, 'aviso', `Bot adicionado em "${m.chat.title}" por outra pessoa — ignorado`, now);
           continue;
         }
-        state.telegram.channelId = m.chat.id;
-        state.telegram.channelTitle = m.chat.title ?? 'canal';
+        const infant = m.chat.username?.toLowerCase() === 'garimpeipravocinfantil' || /infantil/i.test(m.chat.title ?? '');
+        if (infant) {
+          if (state.telegram.channelId === m.chat.id) { state.telegram.channelId = null; state.telegram.channelTitle = null; }
+          state.telegram.infantilChannelId = m.chat.id;
+          state.telegram.infantilChannelTitle = m.chat.title ?? 'canal infantil';
+        } else {
+          if (state.telegram.infantilChannelId === m.chat.id) continue;
+          if (state.telegram.channelId && state.telegram.channelId !== m.chat.id) {
+            log(state, 'aviso', `Canal "${m.chat.title}" não conectado: o destino Geral já está cadastrado e foi preservado.`, now);
+            await tg.sendMessage(m.from.id, '⚠️ O canal Geral já está cadastrado. Não alterei esse destino. Para cadastrar o Infantil, use o canal com o nome de usuário @garimpeipravocinfantil.').catch(() => {});
+            continue;
+          }
+          state.telegram.channelId = m.chat.id;
+          state.telegram.channelTitle = m.chat.title ?? 'canal geral';
+        }
         if (!owner) state.telegram.ownerId = m.from.id;
-        log(state, 'info', `Canal conectado: ${m.chat.title}`, now);
-        await tg.sendMessage(m.from.id, `✅ Canal <b>${escapeHtml(m.chat.title ?? '')}</b> conectado. O Garimpei pra Você vai começar a postar dentro da janela de horário.`).catch(() => {});
-      } else if ((m.new_chat_member.status === 'left' || m.new_chat_member.status === 'kicked' || m.new_chat_member.status === 'member') && m.chat.id === state.telegram.channelId) {
-        state.telegram.channelId = null;
-        state.telegram.channelTitle = null;
-        log(state, 'aviso', `O bot deixou de ser administrador de "${m.chat.title}"`, now);
+        const destination = infant ? 'Infantil' : 'Geral';
+        log(state, 'info', `Canal ${destination} conectado: ${m.chat.title}`, now);
+        await tg.sendMessage(m.from.id, `✅ Canal <b>${escapeHtml(m.chat.title ?? '')}</b> conectado como destino ${destination}.`).catch(() => {});
+      } else if (m.new_chat_member.status === 'left' || m.new_chat_member.status === 'kicked' || m.new_chat_member.status === 'member') {
+        if (m.chat.id === state.telegram.infantilChannelId) {
+          state.telegram.infantilChannelId = null;
+          state.telegram.infantilChannelTitle = null;
+          log(state, 'aviso', `O bot deixou de ser administrador do canal Infantil "${m.chat.title}"`, now);
+        } else if (m.chat.id === state.telegram.channelId) {
+          state.telegram.channelId = null;
+          state.telegram.channelTitle = null;
+          log(state, 'aviso', `O bot deixou de ser administrador do canal Geral "${m.chat.title}"`, now);
+        }
       }
       continue;
     }
@@ -152,8 +178,18 @@ export async function handleUpdates(updates: TgUpdate[], state: State, config: C
         await tg.sendMessage(msg.chat.id, '▶️ Postagem retomada.');
         break;
       case '/agora':
+        state.channelSchedules.geral.nextPostAt = null;
+        state.channelSchedules.infantil.nextPostAt = null;
         state.schedule.nextPostAt = null;
-        await tg.sendMessage(msg.chat.id, 'Ok! Vou postar na próxima rodada (se estiver dentro da janela de horário).');
+        await tg.sendMessage(msg.chat.id, 'Ok! Liberei a próxima rodada dos dois canais (se estiverem conectados e dentro da janela).');
+        break;
+      case '/geral':
+        state.telegram.manualTarget = 'geral';
+        await tg.sendMessage(msg.chat.id, 'Os próximos links manuais irão para o canal Geral.');
+        break;
+      case '/infantil':
+        state.telegram.manualTarget = 'infantil';
+        await tg.sendMessage(msg.chat.id, 'Os próximos links manuais irão para o canal Infantil.');
         break;
       case '/fila': {
         const pend = state.queue.filter((m) => m.status === 'pendente');
@@ -200,6 +236,7 @@ async function addLinks(text: string, state: State, tg: TelegramClient, chatId: 
       image: null,
       addedAt: now.toISOString(),
       status: 'pendente',
+      target: state.telegram.manualTarget ?? 'geral',
     });
     added++;
   }

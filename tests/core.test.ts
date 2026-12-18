@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { createHash } from 'node:crypto';
 import { signShopee, ShopeeClient } from '../src/shopee.ts';
-import { normalizeOffer, passesFilters, scoreProduct, matchesNiche } from '../src/catalog.ts';
+import { normalizeOffer, passesFilters, scoreProduct, matchesNiche, classifyInfantProduct } from '../src/catalog.ts';
 import { inWindow, localDay } from '../src/time.ts';
 import { open, seal } from '../src/crypto.ts';
 import { buildCaption, pickHook } from '../src/copy.ts';
@@ -98,6 +98,15 @@ describe('Catálogo e índice', () => {
     expect(matchesNiche('Chave de fenda kit profissional', dec)).toBe(false);
     expect(matchesNiche('Ferramenta para casa', dec)).toBe(false);
     expect(matchesNiche('Luminária de mesa decorativa', dec)).toBe(true);
+    const infantil = config.nichos.find(n => n.id === 'infantil')!;
+    expect(classifyInfantProduct('Lenço umedecido pacote econômico')).toBe('higiene');
+    expect(classifyInfantProduct('Fralda descartável tamanho G')).toBe('fraldas');
+    expect(classifyInfantProduct('Bolsa maternidade grande')).toBe('maternidade');
+    expect(classifyInfantProduct('Organizador de brinquedos infantil')).toBe('brinquedos');
+    expect(classifyInfantProduct('Capa de celular infantil')).toBeNull();
+    expect(matchesNiche('Lenço umedecido pacote econômico', infantil)).toBe(true);
+    expect(matchesNiche('Capa de celular infantil', infantil)).toBe(false);
+    expect(matchesNiche('Organizador de brinquedos infantil', org)).toBe(false);
   });
 
   it('normaliza ofertas sem inventar campos', () => {
@@ -167,9 +176,11 @@ describe('Criptografia', () => {
 
 describe('Chamadas por nicho', () => {
   it('não usa chamada de rotina para produtos infantis', () => {
-    const hooks = Array.from({ length: 20 }, (_, seed) => pickHook('infantil', seed));
-    expect(hooks).not.toContain('💛 Uma ideia para facilitar a rotina!');
-    expect(hooks).toContain('💛 Um achadinho especial para os pequenos!');
+    const wipes = Array.from({ length: 12 }, (_, seed) => pickHook('infantil', seed, 'Lenço umedecido'));
+    expect(wipes.some((hook) => /mamãe|maternidade|enxoval/i.test(hook))).toBe(false);
+    expect(wipes.some((hook) => /higiene|cuidados|rotina do bebê/i.test(hook))).toBe(true);
+    expect(pickHook('infantil', 0, 'Body bebê')).toContain('babies');
+    expect(pickHook('infantil', 0, 'Bolsa maternidade')).toContain('Mamãe');
   });
 });
 
@@ -259,21 +270,38 @@ describe('Agendador', () => {
     expect(shouldPost(noChannel, config, noon)).toMatchObject({ post: false, reason: expect.stringContaining('canal') });
     expect(shouldPost(ready(), config, at('2026-11-08T07:00:00Z'))).toMatchObject({ post: false, reason: expect.stringContaining('janela') });
     const waiting = ready();
-    waiting.schedule.nextPostAt = at('2026-11-08T15:30:00Z').toISOString();
+    waiting.channelSchedules.geral.nextPostAt = at('2026-11-08T15:30:00Z').toISOString();
     expect(shouldPost(waiting, config, noon).post).toBe(false);
     const full = ready();
-    full.schedule = { day: '2026-11-08', countToday: config.disparo.tetoDiarioPorCanal, nextPostAt: null };
+    full.channelSchedules.geral = { day: '2026-11-08', countToday: config.disparo.tetoDiarioPorCanal, nextPostAt: null };
     expect(shouldPost(full, config, noon)).toMatchObject({ post: false, reason: expect.stringContaining('teto') });
   });
 
   it('zera a contagem no dia seguinte e sorteia o intervalo dentro dos limites', () => {
     const s = ready();
-    s.schedule = { day: '2026-11-07', countToday: 20, nextPostAt: null };
+    s.channelSchedules.geral = { day: '2026-11-07', countToday: 20, nextPostAt: null };
     registerPost(s, config, at('2026-11-08T15:00:00Z'), () => 0.5);
-    expect(s.schedule.countToday).toBe(1);
-    const mins = (new Date(s.schedule.nextPostAt!).getTime() - at('2026-11-08T15:00:00Z').getTime()) / 60000;
+    expect(s.channelSchedules.geral.countToday).toBe(1);
+    const mins = (new Date(s.channelSchedules.geral.nextPostAt!).getTime() - at('2026-11-08T15:00:00Z').getTime()) / 60000;
     expect(mins).toBeGreaterThanOrEqual(config.disparo.intervaloMinMinutos);
     expect(mins).toBeLessThanOrEqual(config.disparo.intervaloMaxMinutos);
+  });
+
+  it('mantém agendas e catálogo separados entre Geral e Infantil', () => {
+    const s = ready();
+    s.telegram.infantilChannelId = -200;
+    const now = at('2026-11-08T15:00:00Z');
+    s.catalog.products = [
+      product({ id: 'org', niche: 'organizacao' }),
+      product({ id: 'inf', niche: 'infantil', name: 'Fralda descartável tamanho G' }),
+    ];
+    expect(shouldPost(s, config, now, 'geral').post).toBe(true);
+    expect(shouldPost(s, config, now, 'infantil').post).toBe(true);
+    expect(pickCandidates(s, config, now, 2, 'geral').map(x => x.kind === 'shopee' ? x.product.id : x.item.id)).toEqual(['org']);
+    expect(pickCandidates(s, config, now, 2, 'infantil').map(x => x.kind === 'shopee' ? x.product.id : x.item.id)).toEqual(['inf']);
+    registerPost(s, config, now, () => 0.5, 'infantil');
+    expect(s.channelSchedules.infantil.countToday).toBe(1);
+    expect(s.channelSchedules.geral.countToday).toBe(0);
   });
 
   it('prioriza seus links, alterna nichos e não repete produto recente', () => {
