@@ -14,6 +14,12 @@ export function matchesNiche(name: string, niche: Niche): boolean {
   return keys.some((keyword) => title.includes(keyword));
 }
 
+
+/** Mantém o piso histórico do Geral e permite ofertas infantis mais acessíveis. */
+export function filtersForNiche(config: Config, nicheId: string): Config['filtros'] {
+  return { ...config.filtros, precoMinimo: nicheId === 'infantil' ? config.filtros.precoMinimoInfantil : config.filtros.precoMinimo };
+}
+
 const num = (v: unknown): number | null => {
   if (v === null || v === undefined || v === '') return null;
   const n = typeof v === 'number' ? v : Number(String(v).replace(',', '.'));
@@ -112,7 +118,7 @@ export async function refreshCatalog(
           found += offers.length;
           for (const o of offers) {
             const p = normalizeOffer(o, niche.id, nowIso);
-            if (!p || !matchesNiche(p.name, niche) || !passesFilters(p, config.filtros)) continue;
+            if (!p || !matchesNiche(p.name, niche) || !passesFilters(p, filtersForNiche(config, niche.id))) continue;
             p.index = scoreProduct(p, config.pesosDoIndice);
             const prev = byId.get(p.id);
             if (!prev || prev.index < p.index) byId.set(p.id, p);
