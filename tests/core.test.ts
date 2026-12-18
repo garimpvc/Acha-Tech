@@ -98,6 +98,9 @@ describe('Catálogo e índice', () => {
     expect(matchesNiche('Chave de fenda kit profissional', dec)).toBe(false);
     expect(matchesNiche('Ferramenta para casa', dec)).toBe(false);
     expect(matchesNiche('Luminária de mesa decorativa', dec)).toBe(true);
+    const infantil = config.nichos.find(n => n.id === 'infantil')!;
+    expect(matchesNiche('Organizador de brinquedos infantil', org)).toBe(false);
+    expect(matchesNiche('Organizador de brinquedos infantil', infantil)).toBe(true);
   });
 
   it('normaliza ofertas sem inventar campos', () => {
@@ -156,6 +159,15 @@ describe('Horário', () => {
 });
 
 describe('Estado independente do armazenamento', () => {
+  it('não aceita nichos extras ou ausentes na configuração automática', () => {
+    const extra = structuredClone(config);
+    extra.nichos.push({ id: 'audio', nome: 'Áudio', ativo: true, palavrasChave: ['fone bluetooth'] });
+    expect(() => validateConfig(extra)).toThrow(/exatamente/);
+    const missing = structuredClone(config);
+    missing.nichos = missing.nichos.filter(n => n.id !== 'decoracao');
+    expect(() => validateConfig(missing)).toThrow(/exatamente/);
+  });
+
   it('normaliza campos novos sem apagar dados persistidos', () => {
     const now = new Date('2026-12-16T12:00:00Z');
     const old = emptyState(now);
@@ -318,9 +330,11 @@ describe('Agendador', () => {
       product({ id: 'general', niche: 'organizacao', index: 90 }),
       product({ id: 'baby', niche: 'infantil', index: 95 }),
     ];
+    s.catalog.products.push(product({ id: 'wrong', niche: 'audio', index: 100 }));
     const picks = pickCandidates(s, config, now, 2);
     expect(picks.filter((p) => p.kind === 'shopee').map((p) => (p as { product: Product }).product.niche)).toContain('infantil');
     expect(picks.filter((p) => p.kind === 'shopee').map((p) => (p as { product: Product }).product.niche)).toContain('organizacao');
+    expect(picks.filter((p) => p.kind === 'shopee').map((p) => (p as { product: Product }).product.niche)).not.toContain('audio');
 
     s.telegram.infantilChannelId = null;
     const generalOnly = pickCandidates(s, config, now, 2);
