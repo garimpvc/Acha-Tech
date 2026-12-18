@@ -1,5 +1,6 @@
 
 import type { FetchLike } from './shopee.ts';
+import { classifyInfantProduct } from './catalog.ts';
 
 export const brl = (v: number) =>
   new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' }).format(v).replace(/[\s\u00a0\u202f]/g, ' ');
@@ -39,7 +40,25 @@ const GENERIC = [
   '🛍️ MAIS UM GARIMPO PARA VOCÊ!'
 ];
 
-export function pickHook(niche: string, seed: number): string {
+const INFANT_HOOKS: Record<string, string[]> = {
+  fraldas: ['Mamães, olha esse achado para o dia a dia!', 'Um achadinho para facilitar a troca!', 'Olha essa descoberta para a rotina do bebê!'],
+  higiene: ['Mais praticidade na higiene do bebê!', 'Olha esse achado para os cuidados diários!', 'Um item útil para a rotina com o bebê!'],
+  roupas_bebe: ['Olha essa fofura para os babies!', 'Um lookinho lindo para o bebê!', 'Mais um achadinho fofo para os pequenos!'],
+  alimentacao_bebe: ['Um achadinho para a hora da papinha!', 'Olha essa descoberta para a alimentação do bebê!', 'Mais praticidade na hora de alimentar!'],
+  passeio_bebe: ['Olha esse achado para os passeios com o bebê!', 'Uma descoberta para sair com os pequenos!', 'Praticidade para os passeios em família!'],
+  brinquedos: ['Olha esse achado para a criançada!', 'Uma descoberta para a hora de brincar!', 'Um mimo para os pequenos se divertirem!'],
+  roupas_crianca: ['Uma fofura para a criançada!', 'Olha esse achado para os pequenos!', 'Mais um garimpo para os looks infantis!'],
+  maternidade: ['Mamãe, esse achadinho é para você!', 'Um cuidado especial para a mamãe!', 'Olha essa descoberta para a fase da maternidade!'],
+  enxoval: ['Um achadinho para completar o enxoval!', 'Preparando o enxoval? Olha só!', 'Mais um garimpo para os primeiros meses!'],
+  quarto_infantil: ['Olha que charme para o quartinho!', 'Um toque especial para o quarto dos pequenos!', 'Uma fofura para decorar o cantinho infantil!'],
+};
+
+export function pickHook(niche: string, seed: number, productName?: string): string {
+  if (niche === 'infantil') {
+    const category = productName ? classifyInfantProduct(productName) : null;
+    const list = category ? INFANT_HOOKS[category] : ['Olha mais esse achadinho infantil!', 'Uma descoberta especial para os pequenos!', 'Mais um garimpo que vale conferir!'];
+    return list[Math.abs(seed) % list.length];
+  }
   const list = HOOKS[niche] ?? GENERIC;
   return list[Math.abs(seed) % list.length];
 }
