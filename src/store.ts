@@ -10,13 +10,14 @@ export function emptyState(now: Date, demo = false): State {
     lastRunAt: null,
     demo,
     nicheNames: {},
-    telegram: { offset: 0, ownerId: null, channelId: null, channelTitle: null, botUsername: null },
+    telegram: { offset: 0, ownerId: null, channelId: null, channelTitle: null, infantilChannelId: null, infantilChannelTitle: null, manualTarget: 'geral', botUsername: null },
     paused: { telegram: false, reason: null },
     consecutiveFailures: 0,
     catalog: { updatedAt: null, products: [] },
     queue: [],
     posts: [],
     schedule: { nextPostAt: null, day: null, countToday: 0 },
+    channelSchedules: { geral: { nextPostAt: null, day: null, countToday: 0 }, infantil: { nextPostAt: null, day: null, countToday: 0 } },
     reports: { updatedAt: null, days: {}, lastSummaryDay: null },
     health: { shopee: null, telegram: null, reports: null },
     log: [],
@@ -28,7 +29,25 @@ export async function loadState(path: string, password: string, now: Date, demo 
   const sealed = JSON.parse(readFileSync(path, 'utf8')) as Sealed;
   const s = await open<State>(sealed, password);
   // completa campos novos de versões futuras
-  return { ...emptyState(now, demo), ...s, health: { ...emptyState(now).health, ...s.health } };
+  const empty = emptyState(now, demo);
+  const telegram = { ...empty.telegram, ...s.telegram };
+  // Migra o único canal legado quando o título salvo identifica claramente o Infantil.
+  const legacyWasInfantil = !telegram.infantilChannelId && !!telegram.channelId && /infantil/i.test(telegram.channelTitle ?? '');
+  if (legacyWasInfantil) {
+    telegram.infantilChannelId = telegram.channelId;
+    telegram.infantilChannelTitle = telegram.channelTitle;
+    telegram.channelId = null;
+    telegram.channelTitle = null;
+  }
+  const oldSchedule = s.schedule ?? empty.schedule;
+  const channelSchedules = {
+    geral: { ...empty.channelSchedules.geral, ...(s.channelSchedules?.geral ?? (legacyWasInfantil ? {} : oldSchedule)) },
+    infantil: { ...empty.channelSchedules.infantil, ...(s.channelSchedules?.infantil ?? (legacyWasInfantil ? oldSchedule : {})) },
+  };
+  return {
+    ...empty, ...s, telegram, channelSchedules,
+    health: { ...empty.health, ...s.health },
+  };
 }
 
 export function trim(state: State): void {
