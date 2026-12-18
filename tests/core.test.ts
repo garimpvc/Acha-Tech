@@ -403,6 +403,16 @@ describe('Agendador', () => {
   });
 });
 
+describe('Limites operacionais', () => {
+  it('preserva janela 09h–22h, intervalo de 15 min e teto de 20 por canal', () => {
+    expect(config.disparo.janelaInicio).toBe('09:00');
+    expect(config.disparo.janelaFim).toBe('22:00');
+    expect(config.disparo.intervaloMinMinutos).toBe(15);
+    expect(config.disparo.intervaloMaxMinutos).toBe(15);
+    expect(config.disparo.tetoDiarioPorCanal).toBe(20);
+  });
+});
+
 describe('Filtros por nicho', () => {
   it('mantém o mínimo de R$ 79 no Geral e R$ 15 no Infantil', () => {
     expect(filtersForNiche(config, 'organizacao').precoMinimo).toBe(79);
