@@ -69,6 +69,7 @@ export interface QueueItem {
   addedAt: string;
   status: 'pendente' | 'postado' | 'falhou';
   note?: string;
+  target?: 'geral' | 'infantil';
 }
 
 export interface PostRecord {
@@ -118,6 +119,9 @@ export interface State {
     ownerId: number | null;
     channelId: number | null;
     channelTitle: string | null;
+    infantilChannelId: number | null;
+    infantilChannelTitle: string | null;
+    manualTarget: 'geral' | 'infantil';
     botUsername: string | null;
   };
   paused: { telegram: boolean; reason: string | null };
