@@ -142,7 +142,7 @@ export async function runOnce(deps: RunDeps): Promise<State> {
             state.paused = { telegram: true, reason: `${state.consecutiveFailures} falhas consecutivas no Telegram` };
             log(state, 'erro', `Automação pausada após ${state.consecutiveFailures} falhas consecutivas no Telegram.`, now);
             const owner = ownerOf(state, env);
-            if (owner) await tg.sendMessage(owner, `⏸️ Pausei a postagem automaticamente após ${state.consecutiveFailures} falhas consecutivas no Telegram.\\n\\nÚltimo erro: ${escapeHtml(rec.error ?? '')}\\n\\nCorrija a permissão/conexão do bot e envie /retomar para voltar a publicar.`).catch(() => {});
+            if (owner) await tg.sendMessage(owner, `⏸️ Pausei a postagem automaticamente após ${state.consecutiveFailures} falhas consecutivas no Telegram.\n\nÚltimo erro: ${escapeHtml(rec.error ?? '')}\n\nCorrija a permissão/conexão do bot e envie /retomar para voltar a publicar.`).catch(() => {});
             break;
           }
         }
