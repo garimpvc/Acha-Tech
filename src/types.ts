@@ -24,6 +24,7 @@ export interface Config {
   filtros: {
     notaMinima: number;
     precoMinimo: number;
+    precoMinimoInfantil: number;
     precoMaximo: number;
     comissaoMinimaPercentual: number;
     vendasMinimas: number;
