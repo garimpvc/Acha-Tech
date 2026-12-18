@@ -54,7 +54,7 @@ export function statusText(state: State, config: Config, now: Date): string {
     `Canal infantil: ${state.telegram.infantilChannelTitle ? escapeHtml(state.telegram.infantilChannelTitle) : 'não conectado'}`,
     `Destino dos próximos links manuais: ${state.telegram.manualTarget === 'infantil' ? 'infantil' : 'geral'}`,
     `Postagem: ${state.paused.telegram ? `pausada (${escapeHtml(state.paused.reason ?? 'manual')})` : 'ligada'}`,
-    `Posts hoje: ${count}/${config.disparo.tetoDiarioPorCanal}`,
+    `Posts hoje (total): ${count}/${config.disparo.tetoDiarioPorCanal} do limite compartilhado`,
     `Próximo post: ${state.paused.telegram ? '—' : next}`,
     `Produtos no catálogo: ${state.catalog.products.length}`,
     `Seus links na fila: ${state.queue.filter((m) => m.status === 'pendente').length}`,
@@ -103,6 +103,11 @@ export async function handleUpdates(updates: TgUpdate[], state: State, config: C
           state.telegram.infantilChannelId = m.chat.id;
           state.telegram.infantilChannelTitle = m.chat.title ?? 'canal infantil';
         } else {
+          if (state.telegram.channelId && state.telegram.channelId !== m.chat.id) {
+            log(state, 'aviso', `Novo canal "${m.chat.title}" não conectado: o destino geral já está cadastrado. O canal geral foi preservado.`, now);
+            await tg.sendMessage(m.from.id, '⚠️ O canal geral já está cadastrado. Não alterei esse destino. Para cadastrar o Infantil, confira se o nome de usuário público do canal é exatamente @garimpeipravocinfantil.').catch(() => {});
+            continue;
+          }
           state.telegram.channelId = m.chat.id;
           state.telegram.channelTitle = m.chat.title ?? 'canal';
         }
