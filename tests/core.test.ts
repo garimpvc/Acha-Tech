@@ -409,7 +409,7 @@ describe('Limites operacionais', () => {
     expect(config.disparo.janelaFim).toBe('22:00');
     expect(config.disparo.intervaloMinMinutos).toBe(20);
     expect(config.disparo.intervaloMaxMinutos).toBe(20);
-    expect(config.disparo.tetoDiarioPorCanal).toBe(42);
+    expect(config.disparo.tetoDiarioPorCanal).toBe(45);
   });
 });
 
