@@ -26,6 +26,7 @@ export interface Config {
     precoMinimo: number;
     precoMinimoInfantil: number;
     precoMaximo: number;
+    precoMaximoInfantil: number;
     comissaoMinimaPercentual: number;
     vendasMinimas: number;
   };
