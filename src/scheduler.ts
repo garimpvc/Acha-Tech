@@ -7,7 +7,7 @@ export type Decision = { post: true; slots: number } | { post: false; reason: st
 export function shouldPost(state: State, config: Config, now: Date): Decision {
   const d = config.disparo;
   if (state.paused.telegram) return { post: false, reason: `pausado (${state.paused.reason ?? 'manual'})` };
-  if (!state.telegram.channelId) return { post: false, reason: 'canal do Telegram ainda não conectado' };
+  if (!state.telegram.channelId && !state.telegram.infantilChannelId) return { post: false, reason: 'nenhum canal do Telegram conectado' };
   if (!inWindow(now, config.fusoHorario, d.janelaInicio, d.janelaFim)) return { post: false, reason: 'fora da janela de horário' };
   const today = localDay(now, config.fusoHorario);
   const count = state.schedule.day === today ? state.schedule.countToday : 0;
