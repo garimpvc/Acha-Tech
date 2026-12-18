@@ -305,19 +305,29 @@ describe('Agendador', () => {
     expect(shouldPost(infantOnly, config, noon)).toEqual({ post: true, slots: 1 });
     expect(shouldPost(ready(), config, at('2026-11-08T07:00:00Z'))).toMatchObject({ post: false, reason: expect.stringContaining('janela') });
     const waiting = ready();
-    waiting.schedule.nextPostAt = at('2026-11-08T15:30:00Z').toISOString();
+    waiting.channelSchedules.geral.nextPostAt = at('2026-11-08T15:30:00Z').toISOString();
     expect(shouldPost(waiting, config, noon).post).toBe(false);
     const full = ready();
-    full.schedule = { day: '2026-11-08', countToday: config.disparo.tetoDiarioPorCanal, nextPostAt: null };
+    full.channelSchedules.geral = { day: '2026-11-08', countToday: config.disparo.tetoDiarioPorCanal, nextPostAt: null };
     expect(shouldPost(full, config, noon)).toMatchObject({ post: false, reason: expect.stringContaining('teto') });
+  });
+
+  it('mantém agendamentos independentes entre geral e infantil', () => {
+    const s = ready(); s.telegram.infantilChannelId = -200;
+    const now = at('2026-11-08T15:00:00Z');
+    registerPost(s, config, now, () => 0.5, 'geral');
+    expect(s.channelSchedules.geral.countToday).toBe(1);
+    expect(s.channelSchedules.infantil.countToday).toBe(0);
+    expect(shouldPost(s, config, now, 'infantil')).toEqual({ post: true, slots: 1 });
+    expect(shouldPost(s, config, now, 'geral').post).toBe(false);
   });
 
   it('zera a contagem no dia seguinte e sorteia o intervalo dentro dos limites', () => {
     const s = ready();
-    s.schedule = { day: '2026-11-07', countToday: 20, nextPostAt: null };
-    registerPost(s, config, at('2026-11-08T15:00:00Z'), () => 0.5);
-    expect(s.schedule.countToday).toBe(1);
-    const mins = (new Date(s.schedule.nextPostAt!).getTime() - at('2026-11-08T15:00:00Z').getTime()) / 60000;
+    s.channelSchedules.geral = { day: '2026-11-07', countToday: 20, nextPostAt: null };
+    registerPost(s, config, at('2026-11-08T15:00:00Z'), () => 0.5, 'geral');
+    expect(s.channelSchedules.geral.countToday).toBe(1);
+    const mins = (new Date(s.channelSchedules.geral.nextPostAt!).getTime() - at('2026-11-08T15:00:00Z').getTime()) / 60000;
     expect(mins).toBeGreaterThanOrEqual(config.disparo.intervaloMinMinutos);
     expect(mins).toBeLessThanOrEqual(config.disparo.intervaloMaxMinutos);
   });
@@ -331,10 +341,11 @@ describe('Agendador', () => {
       product({ id: 'baby', niche: 'infantil', index: 95 }),
     ];
     s.catalog.products.push(product({ id: 'wrong', niche: 'audio', index: 100 }));
-    const picks = pickCandidates(s, config, now, 2);
-    expect(picks.filter((p) => p.kind === 'shopee').map((p) => (p as { product: Product }).product.niche)).toContain('infantil');
+    const picks = pickCandidates(s, config, now, 2, 'geral');
     expect(picks.filter((p) => p.kind === 'shopee').map((p) => (p as { product: Product }).product.niche)).toContain('organizacao');
+    expect(picks.filter((p) => p.kind === 'shopee').map((p) => (p as { product: Product }).product.niche)).not.toContain('infantil');
     expect(picks.filter((p) => p.kind === 'shopee').map((p) => (p as { product: Product }).product.niche)).not.toContain('audio');
+    expect(pickCandidates(s, config, now, 2, 'infantil').filter((p) => p.kind === 'shopee').map((p) => (p as { product: Product }).product.niche)).toEqual(['infantil']);
 
     s.telegram.infantilChannelId = null;
     const generalOnly = pickCandidates(s, config, now, 2);
@@ -349,8 +360,9 @@ describe('Agendador', () => {
       { id: 'g', link: 'https://s.shopee.com.br/g', title: 'Produto geral', price: null, image: null, addedAt: now.toISOString(), status: 'pendente' },
       { id: 'i', link: 'https://s.shopee.com.br/i', title: 'Produto infantil', price: null, image: null, addedAt: now.toISOString(), status: 'pendente', target: 'infantil' },
     ];
-    const picks = pickCandidates(s, config, now, 2);
-    expect(picks.filter((p) => p.kind === 'manual').map((p) => (p as { item: { target?: string } }).item.target)).toEqual([undefined, 'infantil']);
+    const picks = pickCandidates(s, config, now, 2, 'geral');
+    expect(picks.filter((p) => p.kind === 'manual').map((p) => (p as { item: { target?: string } }).item.target)).toEqual([undefined]);
+    expect(pickCandidates(s, config, now, 2, 'infantil').filter((p) => p.kind === 'manual').map((p) => (p as { item: { target?: string } }).item.target)).toEqual(['infantil']);
   });
 
   it('prioriza seus links, alterna nichos e não repete produto recente', () => {
@@ -363,7 +375,7 @@ describe('Agendador', () => {
     ];
     s.posts = [{ id: 'x', at: at('2026-11-08T14:00:00Z').toISOString(), channel: 'telegram', marketplace: 'shopee', productId: 'shopee:a', name: 'a', price: 1, link: '', niche: config.nichos[0].id, index: 90, ok: true }];
     s.queue = [{ id: 'm1', link: 'https://s.shopee.com.br/1', title: null, price: null, image: null, addedAt: now.toISOString(), status: 'pendente' }];
-    const picks = pickCandidates(s, config, now, 3);
+    const picks = pickCandidates(s, config, now, 3, 'geral');
     expect(picks[0]?.kind).toBe('manual'); // links enviados pela dona do canal têm prioridade
     const ids = picks.filter((p) => p.kind === 'shopee').map((p) => (p as { product: Product }).product.id);
     expect(ids).not.toContain('shopee:a'); // postado há 1 h
