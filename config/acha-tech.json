@@ -15,9 +15,11 @@
   "filtros": {
     "notaMinima": 4.6,
     "precoMinimo": 15,
-    "precoMaximo": 600,
+    "precoMaximo": 1500,
     "comissaoMinimaPercentual": 3,
-    "vendasMinimas": 50
+    "vendasMinimas": 50,
+    "precoMinimoInfantil": 15,
+    "precoMaximoInfantil": 1000
   },
   "pesosDoIndice": {
     "comissao": 30,
@@ -49,8 +51,7 @@
         "divisoria de gaveta",
         "sapateira",
         "organizador de banheiro",
-        "organizador de maquiagem",
-        "organizador de brinquedos"
+        "organizador de maquiagem"
       ]
     },
     {
@@ -77,15 +78,45 @@
       "palavrasChave": [
         "bebe",
         "infantil",
-        "brinquedo educativo",
+        "crianca",
+        "criancas",
+        "menina",
+        "menino",
         "maternidade",
         "fralda",
+        "fraldas",
+        "lenco umedecido",
+        "lencos umedecidos",
+        "higiene bebe",
         "body bebe",
         "roupa bebe",
+        "roupa infantil",
         "kit bebe",
+        "kit para bebe",
+        "kit maternidade",
+        "kit enxoval",
+        "enxoval bebe",
         "mamadeira",
         "chupeta",
-        "cadeira alimentacao"
+        "cadeira alimentacao",
+        "carrinho bebe",
+        "berco",
+        "banheira bebe",
+        "cadeirinha carro",
+        "brinquedo educativo",
+        "brinquedo infantil",
+        "pelucia infantil",
+        "boneca infantil",
+        "organizador de brinquedos",
+        "decoracao quarto bebe",
+        "decoracao quarto infantil",
+        "papel de parede infantil",
+        "luminaria infantil",
+        "tapete infantil",
+        "bolsa maternidade",
+        "almofada amamentacao",
+        "bomba tira leite",
+        "sutia amamentacao"
       ]
     },
     {
