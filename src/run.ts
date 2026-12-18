@@ -58,8 +58,8 @@ export async function runOnce(deps: RunDeps): Promise<State> {
       await handleUpdates(updates, state, config, env, tg, now);
       state.health.telegram = health(
         true,
-        state.telegram.channelId
-          ? `Conectado a ${state.telegram.channelTitle}`
+        state.telegram.channelId || state.telegram.infantilChannelId
+          ? `Geral: ${state.telegram.channelTitle ?? 'não conectado'}; Infantil: ${state.telegram.infantilChannelTitle ?? 'não conectado'}`
           : 'Bot ok — falta adicioná-lo como administrador de um canal',
         now,
       );
@@ -324,14 +324,16 @@ async function postShopee(
     );
 
     if (photo) {
-      await tg.sendOffer(state.telegram.channelId!, caption, link, 'Ver na Shopee', photo).catch((e) => {
+      const destinationId = p.niche === 'infantil' ? state.telegram.infantilChannelId : state.telegram.channelId;
+    if (!destinationId) throw new Error(`Canal de destino não conectado para o nicho ${p.niche}`);
+    await tg.sendOffer(destinationId, caption, link, 'Ver na Shopee', photo).catch((e) => {
         if (!p.image) throw e;
-        return tg.sendOffer(state.telegram.channelId!, caption, link, 'Ver na Shopee', p.image);
+        return tg.sendOffer(destinationId, caption, link, 'Ver na Shopee', p.image);
       });
     } else if (p.image) {
-      await tg.sendOffer(state.telegram.channelId!, caption, link, 'Ver na Shopee', p.image);
+      await tg.sendOffer(destinationId, caption, link, 'Ver na Shopee', p.image);
     } else {
-      await tg.sendText(state.telegram.channelId!, caption, link, 'Ver na Shopee');
+      await tg.sendText(destinationId, caption, link, 'Ver na Shopee');
     }
 
     return { ...base, ok: true };
@@ -446,11 +448,17 @@ async function postManual(
     );
 
     if (photo) {
-      await tg.sendOffer(state.telegram.channelId!, caption, item.link, 'Ver na Shopee', photo);
+      const destinationId = item.target === 'infantil' ? state.telegram.infantilChannelId : state.telegram.channelId;
+      if (!destinationId) throw new Error(`Canal de destino não conectado para links ${item.target ?? 'geral'}`);
+      await tg.sendOffer(destinationId, caption, item.link, 'Ver na Shopee', photo);
     } else if (item.image) {
-      await tg.sendOffer(state.telegram.channelId!, caption, item.link, 'Ver na Shopee', item.image);
+      const destinationId = item.target === 'infantil' ? state.telegram.infantilChannelId : state.telegram.channelId;
+      if (!destinationId) throw new Error(`Canal de destino não conectado para links ${item.target ?? 'geral'}`);
+      await tg.sendOffer(destinationId, caption, item.link, 'Ver na Shopee', item.image);
     } else {
-      await tg.sendText(state.telegram.channelId!, caption, item.link, 'Ver na Shopee');
+      const destinationId = item.target === 'infantil' ? state.telegram.infantilChannelId : state.telegram.channelId;
+      if (!destinationId) throw new Error(`Canal de destino não conectado para links ${item.target ?? 'geral'}`);
+      await tg.sendText(destinationId, caption, item.link, 'Ver na Shopee');
     }
 
     item.status = 'postado';
