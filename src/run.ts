@@ -2,7 +2,7 @@
 import type { Config, Env, QueueItem, PostRecord, Product, State } from './types.ts';
 import { ShopeeClient, type FetchLike } from './shopee.ts';
 import { TelegramClient } from './telegram.ts';
-import { refreshCatalog, normalizeOffer, scoreProduct, passesFilters, matchesNiche } from './catalog.ts';
+import { refreshCatalog, normalizeOffer, scoreProduct, passesFilters, matchesNiche, filtersForNiche } from './catalog.ts';
 import { shouldPost, pickCandidates, registerPost } from './scheduler.ts';
 import { aiHook, buildCaption, escapeHtml, pickHook } from './copy.ts';
 import { enrichShopee } from './shopeelink.ts';
