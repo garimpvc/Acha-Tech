@@ -2,7 +2,7 @@
 import type { Config, Env, QueueItem, PostRecord, Product, State } from './types.ts';
 import { ShopeeClient, type FetchLike } from './shopee.ts';
 import { TelegramClient } from './telegram.ts';
-import { refreshCatalog, normalizeOffer, scoreProduct, passesFilters, matchesNiche } from './catalog.ts';
+import { refreshCatalog, normalizeOffer, scoreProduct, passesFilters, matchesNiche, filtersForNiche } from './catalog.ts';
 import { shouldPost, pickCandidates, registerPost } from './scheduler.ts';
 import { aiHook, buildCaption, escapeHtml, pickHook } from './copy.ts';
 import { enrichShopee } from './shopeelink.ts';
@@ -58,8 +58,8 @@ export async function runOnce(deps: RunDeps): Promise<State> {
       await handleUpdates(updates, state, config, env, tg, now);
       state.health.telegram = health(
         true,
-        state.telegram.channelId
-          ? `Conectado a ${state.telegram.channelTitle}`
+        state.telegram.channelId || state.telegram.infantilChannelId
+          ? `Geral: ${state.telegram.channelTitle ?? 'não conectado'}; Infantil: ${state.telegram.infantilChannelTitle ?? 'não conectado'}`
           : 'Bot ok — falta adicioná-lo como administrador de um canal',
         now,
       );
@@ -116,62 +116,39 @@ export async function runOnce(deps: RunDeps): Promise<State> {
     }
   }
 
-  // 4) Postagem
+  // 4) Postagem: cada canal tem seu próprio intervalo e teto.
   if (deps.dryRun) {
     log(state, 'aviso', 'DRY_RUN ativo: etapa de postagem ignorada; nenhuma publicação foi enviada.', now);
   } else if (tg) {
-    const decision = shouldPost(state, config, now);
-
-    if (!decision.post) {
-      log(state, 'aviso', `Postagem não executada: ${decision.reason}`, now);
-    } else {
-      const candidates = pickCandidates(state, config, now, decision.slots);
-
-      if (candidates.length === 0) {
-        log(state, 'aviso', `Postagem liberada, mas sem candidatos. Produtos no catálogo: ${state.catalog.products.length}; todos podem estar repetidos nos últimos ${config.disparo.naoRepetirProdutoPorDias} dias ou fora dos nichos ativos.`, now);
-      } else {
-        log(state, 'info', `Postagem liberada: ${candidates.length} candidato(s) selecionado(s) de ${state.catalog.products.length} produto(s) no catálogo.`, now);
-      }
-
+    for (const target of ['geral', 'infantil'] as const) {
+      const connected = target === 'geral' ? state.telegram.channelId : state.telegram.infantilChannelId;
+      if (!connected) continue;
+      const decision = shouldPost(state, config, now, target);
+      if (!decision.post) { log(state, 'aviso', `Postagem ${target} não executada: ${decision.reason}`, now); continue; }
+      const candidates = pickCandidates(state, config, now, decision.slots, target);
+      if (!candidates.length) { log(state, 'aviso', `Postagem ${target} liberada, mas sem candidatos compatíveis. Catálogo: ${state.catalog.products.length} produto(s). `, now); continue; }
       let posted = 0;
-
       for (const c of candidates) {
         const rec = c.kind === 'manual'
           ? await postManual(c.item, state, config, tg, shopee, fetcher, now, deps.renderPhoto)
           : await postShopee(c.product, state, config, env, shopee, tg, fetcher, now, random, deps.renderPhoto);
-
         if (!rec) continue;
-
         state.posts.push(rec);
-
-        if (rec.ok) {
-          posted++;
-          state.consecutiveFailures = 0;
-          registerPost(state, config, now, random);
-        } else {
+        if (rec.ok) { posted++; state.consecutiveFailures = 0; registerPost(state, config, now, random, target); }
+        else {
           state.consecutiveFailures++;
-          log(state, 'erro', `Falha ao postar "${rec.name}": ${rec.error}`, now);
-
+          log(state, 'erro', `Falha ao postar em ${target} "${rec.name}": ${rec.error}`, now);
           if (state.consecutiveFailures >= config.disparo.pausarAposFalhasSeguidas) {
-            state.paused = {
-              telegram: true,
-              reason: `${state.consecutiveFailures} falhas consecutivas no Telegram`,
-            };
+            state.paused = { telegram: true, reason: `${state.consecutiveFailures} falhas consecutivas no Telegram` };
             log(state, 'erro', `Automação pausada após ${state.consecutiveFailures} falhas consecutivas no Telegram.`, now);
-
             const owner = ownerOf(state, env);
-            if (owner) {
-              await tg.sendMessage(
-                owner,
-                `⏸️ Pausei a postagem automaticamente após ${state.consecutiveFailures} falhas consecutivas no Telegram.\n\nÚltimo erro: ${escapeHtml(rec.error ?? '')}\n\nCorrija a permissão/conexão do bot e envie /retomar para voltar a publicar.`,
-              ).catch(() => {});
-            }
+            if (owner) await tg.sendMessage(owner, `⏸️ Pausei a postagem automaticamente após ${state.consecutiveFailures} falhas consecutivas no Telegram.\n\nÚltimo erro: ${escapeHtml(rec.error ?? '')}\n\nCorrija a permissão/conexão do bot e envie /retomar para voltar a publicar.`).catch(() => {});
             break;
           }
         }
       }
-
-      if (posted) log(state, 'info', `${posted} post(s) publicado(s)`, now);
+      if (posted) log(state, 'info', `${posted} post(s) publicado(s) no canal ${target}`, now);
+      if (state.paused.telegram) break;
     }
   }
 
@@ -222,7 +199,7 @@ async function revalidate(
 
     if (!fresh) return null;
     const niche = config.nichos.find((n) => n.id === p.niche);
-    if (!niche || !matchesNiche(fresh.name, niche) || !passesFilters(fresh, config.filtros)) return null;
+    if (!niche || !matchesNiche(fresh.name, niche) || !passesFilters(fresh, filtersForNiche(config, niche.id))) return null;
 
     fresh.index = scoreProduct(fresh, config.pesosDoIndice);
     return fresh;
@@ -323,15 +300,18 @@ async function postShopee(
       renderPhoto,
     );
 
+    const destinationId = p.niche === 'infantil' ? state.telegram.infantilChannelId : state.telegram.channelId;
+    if (!destinationId) throw new Error(`Canal de destino não conectado para o nicho ${p.niche}`);
+
     if (photo) {
-      await tg.sendOffer(state.telegram.channelId!, caption, link, 'Ver na Shopee', photo).catch((e) => {
+      await tg.sendOffer(destinationId, caption, link, 'Ver na Shopee', photo).catch((e) => {
         if (!p.image) throw e;
-        return tg.sendOffer(state.telegram.channelId!, caption, link, 'Ver na Shopee', p.image);
+        return tg.sendOffer(destinationId, caption, link, 'Ver na Shopee', p.image);
       });
     } else if (p.image) {
-      await tg.sendOffer(state.telegram.channelId!, caption, link, 'Ver na Shopee', p.image);
+      await tg.sendOffer(destinationId, caption, link, 'Ver na Shopee', p.image);
     } else {
-      await tg.sendText(state.telegram.channelId!, caption, link, 'Ver na Shopee');
+      await tg.sendText(destinationId, caption, link, 'Ver na Shopee');
     }
 
     return { ...base, ok: true };
@@ -446,11 +426,17 @@ async function postManual(
     );
 
     if (photo) {
-      await tg.sendOffer(state.telegram.channelId!, caption, item.link, 'Ver na Shopee', photo);
+      const destinationId = item.target === 'infantil' ? state.telegram.infantilChannelId : state.telegram.channelId;
+      if (!destinationId) throw new Error(`Canal de destino não conectado para links ${item.target ?? 'geral'}`);
+      await tg.sendOffer(destinationId, caption, item.link, 'Ver na Shopee', photo);
     } else if (item.image) {
-      await tg.sendOffer(state.telegram.channelId!, caption, item.link, 'Ver na Shopee', item.image);
+      const destinationId = item.target === 'infantil' ? state.telegram.infantilChannelId : state.telegram.channelId;
+      if (!destinationId) throw new Error(`Canal de destino não conectado para links ${item.target ?? 'geral'}`);
+      await tg.sendOffer(destinationId, caption, item.link, 'Ver na Shopee', item.image);
     } else {
-      await tg.sendText(state.telegram.channelId!, caption, item.link, 'Ver na Shopee');
+      const destinationId = item.target === 'infantil' ? state.telegram.infantilChannelId : state.telegram.channelId;
+      if (!destinationId) throw new Error(`Canal de destino não conectado para links ${item.target ?? 'geral'}`);
+      await tg.sendText(destinationId, caption, item.link, 'Ver na Shopee');
     }
 
     item.status = 'postado';

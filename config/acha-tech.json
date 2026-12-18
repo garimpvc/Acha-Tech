@@ -5,19 +5,21 @@
   "disparo": {
     "janelaInicio": "08:00",
     "janelaFim": "22:00",
-    "intervaloMinMinutos": 15,
-    "intervaloMaxMinutos": 15,
+    "intervaloMinMinutos": 20,
+    "intervaloMaxMinutos": 20,
     "produtosPorRodada": 1,
-    "tetoDiarioPorCanal": 67,
+    "tetoDiarioPorCanal": 45,
     "naoRepetirProdutoPorDias": 5,
     "pausarAposFalhasSeguidas": 3
   },
   "filtros": {
     "notaMinima": 4.6,
     "precoMinimo": 15,
-    "precoMaximo": 600,
+    "precoMaximo": 1500,
     "comissaoMinimaPercentual": 3,
-    "vendasMinimas": 50
+    "vendasMinimas": 10,
+    "precoMinimoInfantil": 15,
+    "precoMaximoInfantil": 1000
   },
   "pesosDoIndice": {
     "comissao": 30,
@@ -49,8 +51,7 @@
         "divisoria de gaveta",
         "sapateira",
         "organizador de banheiro",
-        "organizador de maquiagem",
-        "organizador de brinquedos"
+        "organizador de maquiagem"
       ]
     },
     {
@@ -85,7 +86,12 @@
         "kit bebe",
         "mamadeira",
         "chupeta",
-        "cadeira alimentacao"
+        "cadeira alimentacao",
+        "organizador de brinquedos",
+        "brinquedo infantil",
+        "pelucia infantil",
+        "boneca infantil",
+        "cubo musical infantil"
       ]
     },
     {

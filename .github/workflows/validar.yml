@@ -2,7 +2,7 @@ name: Verificação do código
 
 on:
   push:
-    branches: [main, cloudflare-migration]
+    branches: [main, cloudflare-migration, multi-channel-infantil]
   pull_request:
     branches: [main]
   workflow_dispatch:

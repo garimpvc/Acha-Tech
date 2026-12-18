@@ -24,7 +24,9 @@ export interface Config {
   filtros: {
     notaMinima: number;
     precoMinimo: number;
+    precoMinimoInfantil: number;
     precoMaximo: number;
+    precoMaximoInfantil: number;
     comissaoMinimaPercentual: number;
     vendasMinimas: number;
   };
@@ -69,6 +71,7 @@ export interface QueueItem {
   addedAt: string;
   status: 'pendente' | 'postado' | 'falhou';
   note?: string;
+  target?: 'geral' | 'infantil';
 }
 
 export interface PostRecord {
@@ -118,6 +121,9 @@ export interface State {
     ownerId: number | null;
     channelId: number | null;
     channelTitle: string | null;
+    infantilChannelId: number | null;
+    infantilChannelTitle: string | null;
+    manualTarget: 'geral' | 'infantil';
     botUsername: string | null;
   };
   paused: { telegram: boolean; reason: string | null };
@@ -126,6 +132,7 @@ export interface State {
   queue: QueueItem[];
   posts: PostRecord[];
   schedule: { nextPostAt: string | null; day: string | null; countToday: number };
+  channelSchedules: Record<'geral' | 'infantil', { nextPostAt: string | null; day: string | null; countToday: number }>;
   reports: { updatedAt: string | null; days: Record<string, DayReport>; lastSummaryDay: string | null };
   health: { shopee: HealthItem | null; telegram: HealthItem | null; reports: HealthItem | null };
   log: LogEntry[];
