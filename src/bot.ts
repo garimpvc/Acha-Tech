@@ -102,6 +102,7 @@ export async function handleUpdates(updates: TgUpdate[], state: State, config: C
         }
         const infant = m.chat.username?.toLowerCase() === 'garimpeipravocinfantil' || /infantil/i.test(m.chat.title ?? '');
         if (infant) {
+          if (state.telegram.channelId === m.chat.id) { state.telegram.channelId = null; state.telegram.channelTitle = null; }
           state.telegram.infantilChannelId = m.chat.id;
           state.telegram.infantilChannelTitle = m.chat.title ?? 'canal infantil';
         } else {
