@@ -3,12 +3,12 @@
   "corDaMarca": "#7C3AED",
   "fusoHorario": "America/Sao_Paulo",
   "disparo": {
-    "janelaInicio": "08:00",
+    "janelaInicio": "09:00",
     "janelaFim": "22:00",
     "intervaloMinMinutos": 15,
     "intervaloMaxMinutos": 15,
     "produtosPorRodada": 1,
-    "tetoDiarioPorCanal": 67,
+    "tetoDiarioPorCanal": 20,
     "naoRepetirProdutoPorDias": 5,
     "pausarAposFalhasSeguidas": 3
   },
