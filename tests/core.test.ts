@@ -404,21 +404,25 @@ describe('Agendador', () => {
 });
 
 describe('Limites operacionais', () => {
-  it('preserva janela 09h–22h, intervalo de 15 min e teto de 20 por canal', () => {
-    expect(config.disparo.janelaInicio).toBe('09:00');
+  it('usa janela 08h–22h e intervalo fixo de 20 minutos', () => {
+    expect(config.disparo.janelaInicio).toBe('08:00');
     expect(config.disparo.janelaFim).toBe('22:00');
-    expect(config.disparo.intervaloMinMinutos).toBe(15);
-    expect(config.disparo.intervaloMaxMinutos).toBe(15);
+    expect(config.disparo.intervaloMinMinutos).toBe(20);
+    expect(config.disparo.intervaloMaxMinutos).toBe(20);
     expect(config.disparo.tetoDiarioPorCanal).toBe(20);
   });
 });
 
 describe('Filtros por nicho', () => {
-  it('mantém o mínimo de R$ 79 no Geral e R$ 15 no Infantil', () => {
-    expect(filtersForNiche(config, 'organizacao').precoMinimo).toBe(79);
-    expect(filtersForNiche(config, 'cozinha').precoMinimo).toBe(79);
-    expect(filtersForNiche(config, 'decoracao').precoMinimo).toBe(79);
+  it('aplica faixas de preço e vendas mínimas independentes', () => {
+    for (const niche of ['organizacao', 'cozinha', 'decoracao']) {
+      expect(filtersForNiche(config, niche).precoMinimo).toBe(15);
+      expect(filtersForNiche(config, niche).precoMaximo).toBe(1500);
+      expect(filtersForNiche(config, niche).vendasMinimas).toBe(10);
+    }
     expect(filtersForNiche(config, 'infantil').precoMinimo).toBe(15);
+    expect(filtersForNiche(config, 'infantil').precoMaximo).toBe(1000);
+    expect(filtersForNiche(config, 'infantil').vendasMinimas).toBe(10);
   });
 });
 
