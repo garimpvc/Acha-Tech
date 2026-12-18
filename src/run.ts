@@ -199,7 +199,7 @@ async function revalidate(
 
     if (!fresh) return null;
     const niche = config.nichos.find((n) => n.id === p.niche);
-    if (!niche || !matchesNiche(fresh.name, niche) || !passesFilters(fresh, config.filtros)) return null;
+    if (!niche || !matchesNiche(fresh.name, niche) || !passesFilters(fresh, filtersForNiche(config, niche.id))) return null;
 
     fresh.index = scoreProduct(fresh, config.pesosDoIndice);
     return fresh;
