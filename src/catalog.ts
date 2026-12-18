@@ -11,16 +11,16 @@ export type InfantCategory =
   | 'brinquedos' | 'roupas_crianca' | 'maternidade' | 'enxoval' | 'quarto_infantil';
 
 const INFANT_PATTERNS: Array<[InfantCategory, RegExp]> = [
-  ['fraldas', /\\b(fr[a]ldas?|fralda descartavel|fralda de pano)\\b/],
-  ['higiene', /\\b(lencos? umedecidos?|lenco umedecido|toalhas umedecidas|higiene bebe|algodao bebe|pomada assadura|kit higiene bebe)\\b/],
-  ['roupas_bebe', /\\b(body bebe|roupa(s)? bebe|macacao bebe|pijama bebe|meia bebe|saida maternidade|conjunto bebe|vestido bebe)\\b/],
-  ['alimentacao_bebe', /\\b(mamadeira|chupeta|bico mamadeira|prato infantil|talher infantil|cadeira de alimentacao|cadeira alimentacao|babador|copo de transicao|introducao alimentar)\\b/],
-  ['passeio_bebe', /\\b(carrinho bebe|carrinho de bebe|berco portatil|cadeirinha (de )?carro|bebe conforto|banheira bebe|trocador)\\b/],
-  ['brinquedos', /\\b(brinquedo(s)? (educativo|infantil)|brinquedo para bebe|pelucia infantil|boneca infantil|cubo musical|mordedor|chocalho)\\b/],
-  ['roupas_crianca', /\\b(roupa(s)? infantil|roupa(s)? menina|roupa(s)? menino|vestido infantil|fantasia infantil|tenis infantil|sapato infantil)\\b/],
-  ['maternidade', /\\b(bolsa maternidade|kit maternidade|almofada amamentacao|bomba tira leite|sutia amamentacao|cinta pos parto|absorvente para seio|concha amamentacao)\\b/],
-  ['enxoval', /\\b(kit bebe|kit para bebe|kit enxoval|enxoval bebe|jogo de berco|lencol berco|manta bebe|cueiro|fronha infantil)\\b/],
-  ['quarto_infantil', /\\b(decoracao quarto bebe|decoracao quarto infantil|papel de parede infantil|luminaria infantil|tapete infantil|quadro infantil|adesivo parede infantil|nicho infantil)\\b/],
+  ['fraldas', /\b(fr[a]ldas?|fralda descartavel|fralda de pano)\b/],
+  ['higiene', /\b(lencos? umedecidos?|lenco umedecido|toalhas umedecidas|higiene bebe|algodao bebe|pomada assadura|kit higiene bebe)\b/],
+  ['roupas_bebe', /\b(body bebe|roupa(s)? bebe|macacao bebe|pijama bebe|meia bebe|saida maternidade|conjunto bebe|vestido bebe)\b/],
+  ['alimentacao_bebe', /\b(mamadeira|chupeta|bico mamadeira|prato infantil|talher infantil|cadeira de alimentacao|cadeira alimentacao|babador|copo de transicao|introducao alimentar)\b/],
+  ['passeio_bebe', /\b(carrinho bebe|carrinho de bebe|berco portatil|cadeirinha (de )?carro|bebe conforto|banheira bebe|trocador)\b/],
+  ['brinquedos', /\b(brinquedo(s)? (educativo|infantil)|brinquedo para bebe|pelucia infantil|boneca infantil|cubo musical|mordedor|chocalho)\b/],
+  ['roupas_crianca', /\b(roupa(s)? infantil|roupa(s)? menina|roupa(s)? menino|vestido infantil|fantasia infantil|tenis infantil|sapato infantil)\b/],
+  ['maternidade', /\b(bolsa maternidade|kit maternidade|almofada amamentacao|bomba tira leite|sutia amamentacao|cinta pos parto|absorvente para seio|concha amamentacao)\b/],
+  ['enxoval', /\b(kit bebe|kit para bebe|kit enxoval|enxoval bebe|jogo de berco|lencol berco|manta bebe|cueiro|fronha infantil)\b/],
+  ['quarto_infantil', /\b(decoracao quarto bebe|decoracao quarto infantil|papel de parede infantil|luminaria infantil|tapete infantil|quadro infantil|adesivo parede infantil|nicho infantil)\b/],
 ];
 
 /** Classifica o uso real do item; palavras genéricas isoladas não bastam. */
