@@ -63,7 +63,7 @@ export function statusText(state: State, config: Config, now: Date): string {
   ];
   const errs = state.log.filter((l) => l.level === 'erro').slice(-2);
   if (errs.length) lines.push('', '<b>Últimos erros</b>', ...errs.map((e) => `• ${escapeHtml(e.msg)}`));
-  return lines.join('\\n');
+  return lines.join('\n');
 }
 
 export function reportText(state: State, config: Config, now: Date): string {
