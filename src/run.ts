@@ -274,16 +274,14 @@ async function postShopee(
 
     base.link = link;
 
-    const hook = await aiHook(
-      env.anthropicKey,
-      p.name,
-      pickHook(p.niche, Math.floor(random() * 1000), p.name),
-      fetcher,
-    );
-    const safeHook = p.niche === 'infantil' ? pickHook(p.niche, Math.floor(random() * 1000), p.name) : hook;
+    const fallbackHook = pickHook(p.niche, Math.floor(random() * 1000), p.name);
+    // No Infantil, a frase é determinística por categoria; a IA não pode trocar bebê por mãe ou inventar contexto.
+    const hook = p.niche === 'infantil'
+      ? fallbackHook
+      : await aiHook(env.anthropicKey, p.name, fallbackHook, fetcher);
 
     const caption = buildCaption({
-      hook: safeHook,
+      hook,
       name: p.name,
       price: p.price,
       originalPrice: p.originalPrice,
