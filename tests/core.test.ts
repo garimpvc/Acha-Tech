@@ -302,7 +302,7 @@ describe('Agendador', () => {
     expect(shouldPost(noChannel, config, noon)).toMatchObject({ post: false, reason: expect.stringContaining('canal') });
     const infantOnly = emptyState(new Date());
     infantOnly.telegram.infantilChannelId = -200;
-    expect(shouldPost(infantOnly, config, noon)).toEqual({ post: true, slots: 1 });
+    expect(shouldPost(infantOnly, config, noon, 'infantil')).toEqual({ post: true, slots: 1 });
     expect(shouldPost(ready(), config, at('2026-11-08T07:00:00Z'))).toMatchObject({ post: false, reason: expect.stringContaining('janela') });
     const waiting = ready();
     waiting.channelSchedules.geral.nextPostAt = at('2026-11-08T15:30:00Z').toISOString();
