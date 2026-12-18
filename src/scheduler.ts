@@ -43,7 +43,7 @@ export type Candidate = { kind: 'manual'; item: QueueItem } | { kind: 'shopee'; 
 export function pickCandidates(state: State, config: Config, now: Date, slots: number): Candidate[] {
   const out: Candidate[] = [];
   // Prioriza os links enviados pela dona do canal; completa as vagas com o catálogo automático.
-  for (const item of state.queue.filter((q) => q.status === 'pendente')) {
+  for (const item of state.queue.filter((q) => q.status === 'pendente' && (q.target === 'infantil' ? state.telegram.infantilChannelId : state.telegram.channelId))) {
     if (out.length >= slots) break;
     out.push({ kind: 'manual', item });
   }
@@ -56,7 +56,7 @@ export function pickCandidates(state: State, config: Config, now: Date, slots: n
     const t = new Date(p.at).getTime();
     if ((lastByNiche.get(p.niche) ?? 0) < t) lastByNiche.set(p.niche, t);
   }
-  const activeNiches = config.nichos.filter((n) => n.ativo).map((n) => n.id);
+  const activeNiches = config.nichos.filter((n) => n.ativo && (n.id === 'infantil' ? state.telegram.infantilChannelId : state.telegram.channelId)).map((n) => n.id);
   const pool = state.catalog.products.filter((p) => !recent.has(p.id) && activeNiches.includes(p.niche));
   const chosen = new Set<string>();
   while (out.length < slots) {
