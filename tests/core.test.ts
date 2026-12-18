@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { createHash } from 'node:crypto';
 import { signShopee, ShopeeClient } from '../src/shopee.ts';
-import { normalizeOffer, passesFilters, scoreProduct, matchesNiche } from '../src/catalog.ts';
+import { normalizeOffer, passesFilters, scoreProduct, matchesNiche, filtersForNiche } from '../src/catalog.ts';
 import { inWindow, localDay } from '../src/time.ts';
 import { open, seal } from '../src/crypto.ts';
 import { buildCaption, pickHook } from '../src/copy.ts';
@@ -400,6 +400,15 @@ describe('Agendador', () => {
     expect(ids).not.toContain('shopee:a'); // postado há 1 h
     expect(ids[0]).toBe('shopee:c'); // segundo nicho ativo está há mais tempo sem post
     expect(ids).toContain('shopee:b');
+  });
+});
+
+describe('Filtros por nicho', () => {
+  it('mantém o mínimo de R$ 79 no Geral e R$ 15 no Infantil', () => {
+    expect(filtersForNiche(config, 'organizacao').precoMinimo).toBe(79);
+    expect(filtersForNiche(config, 'cozinha').precoMinimo).toBe(79);
+    expect(filtersForNiche(config, 'decoracao').precoMinimo).toBe(79);
+    expect(filtersForNiche(config, 'infantil').precoMinimo).toBe(15);
   });
 });
 
