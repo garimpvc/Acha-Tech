@@ -99,7 +99,10 @@ export async function refreshCatalog(
   const errors: string[] = [];
   let queries = 0;
   let found = 0;
-  const niches = config.nichos.filter((n: Niche) => n.ativo);
+  // Limite rígido: Geral = Organização, Cozinha e Decoração; Infantil = apenas Infantil.
+  // Um nicho novo ou configurado por engano nunca entra automaticamente em nenhum canal.
+  const allowed = new Set(['organizacao', 'cozinha', 'decoracao', 'infantil']);
+  const niches = config.nichos.filter((n: Niche) => n.ativo && allowed.has(n.id));
   for (const niche of niches) {
     for (const keyword of niche.palavrasChave) {
       for (const sortType of [2, 5]) {
