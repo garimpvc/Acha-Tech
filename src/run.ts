@@ -43,6 +43,19 @@ export async function runOnce(deps: RunDeps): Promise<State> {
   state.demo = env.demo;
   state.nicheNames = Object.fromEntries(config.nichos.map((n) => [n.id, n.nome]));
 
+  // Revalida o catálogo persistido antes de qualquer seleção: dados antigos ou
+  // classificados sob regras anteriores nunca podem atravessar de canal.
+  const activeNiches = new Map(config.nichos.filter((n) => n.ativo).map((n) => [n.id, n]));
+  const beforeSanitize = state.catalog.products.length;
+  state.catalog.products = state.catalog.products.filter((p) => {
+    const niche = activeNiches.get(p.niche);
+    return !!niche && matchesNiche(p.name, niche);
+  });
+  const removedFromCatalog = beforeSanitize - state.catalog.products.length;
+  if (removedFromCatalog > 0) {
+    log(state, 'aviso', removedFromCatalog + ' produto(s) removido(s) do catálogo por não corresponderem mais ao nicho configurado.', now);
+  }
+
   const shopee = env.shopeeAppId && env.shopeeSecret
     ? new ShopeeClient(env.shopeeAppId, env.shopeeSecret, fetcher, () => nowFn().getTime(), sleep)
     : null;
@@ -212,7 +225,8 @@ async function revalidate(
     fresh.index = scoreProduct(fresh, config.pesosDoIndice);
     return fresh;
   } catch {
-    return p;
+    // Fail closed: sem confirmação atual da Shopee, não publica dados antigos.
+    return null;
   }
 }
 
@@ -231,7 +245,7 @@ async function postShopee(
 
   if (!p) {
     state.catalog.products = state.catalog.products.filter((x) => x.id !== product.id);
-    log(state, 'info', `Descartado na revalidação (preço, estoque ou filtros mudaram): ${product.name}`, now);
+    log(state, 'aviso', `Publicação bloqueada: produto não passou pela revalidação atual da Shopee (indisponível, filtros/nicho alterados ou falha de conexão): ${product.name}`, now);
     return null;
   }
 
