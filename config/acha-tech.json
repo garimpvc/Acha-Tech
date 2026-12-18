@@ -17,7 +17,7 @@
     "precoMinimo": 15,
     "precoMaximo": 1500,
     "comissaoMinimaPercentual": 3,
-    "vendasMinimas": 50,
+    "vendasMinimas": 10,
     "precoMinimoInfantil": 15,
     "precoMaximoInfantil": 1000
   },
