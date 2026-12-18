@@ -307,6 +307,35 @@ describe('Agendador', () => {
     expect(mins).toBeLessThanOrEqual(config.disparo.intervaloMaxMinutos);
   });
 
+  it('separa os produtos infantis do canal geral e respeita a disponibilidade dos destinos', () => {
+    const s = ready();
+    s.telegram.infantilChannelId = -200;
+    const now = at('2026-11-08T15:00:00Z');
+    s.catalog.products = [
+      product({ id: 'general', niche: 'organizacao', index: 90 }),
+      product({ id: 'baby', niche: 'infantil', index: 95 }),
+    ];
+    const picks = pickCandidates(s, config, now, 2);
+    expect(picks.filter((p) => p.kind === 'shopee').map((p) => (p as { product: Product }).product.niche)).toContain('infantil');
+    expect(picks.filter((p) => p.kind === 'shopee').map((p) => (p as { product: Product }).product.niche)).toContain('organizacao');
+
+    s.telegram.infantilChannelId = null;
+    const generalOnly = pickCandidates(s, config, now, 2);
+    expect(generalOnly.filter((p) => p.kind === 'shopee').every((p) => (p as { product: Product }).product.niche !== 'infantil')).toBe(true);
+  });
+
+  it('encaminha links manuais conforme destino escolhido e mantém o padrão geral', () => {
+    const s = ready();
+    s.telegram.infantilChannelId = -200;
+    const now = at('2026-11-08T15:00:00Z');
+    s.queue = [
+      { id: 'g', link: 'https://s.shopee.com.br/g', title: 'Produto geral', price: null, image: null, addedAt: now.toISOString(), status: 'pendente' },
+      { id: 'i', link: 'https://s.shopee.com.br/i', title: 'Produto infantil', price: null, image: null, addedAt: now.toISOString(), status: 'pendente', target: 'infantil' },
+    ];
+    const picks = pickCandidates(s, config, now, 2);
+    expect(picks.filter((p) => p.kind === 'manual').map((p) => (p as { item: { target?: string } }).item.target)).toEqual([undefined, 'infantil']);
+  });
+
   it('prioriza seus links, alterna nichos e não repete produto recente', () => {
     const s = ready();
     const now = at('2026-11-08T15:00:00Z');
