@@ -4,7 +4,7 @@ on:
   pull_request:
     paths:
       - 'src/mercadolivre-short-link.ts'
-      - 'tests/mercadolivre-short-link.test.ts'
+      - 'tests/mercadolivre-short-link.test.ts'\n      - 'tests/mercadolivre-preview.test.ts'\n      - 'scripts/mercadolivre-preview.ts'
       - 'package.json'
       - 'package-lock.json'
       - '.github/workflows/mercadolivre-short-link-tests.yml'
@@ -32,5 +32,5 @@ jobs:
           node-version: 22
           cache: npm
       - run: npm ci
-      - run: npx vitest run tests/mercadolivre-short-link.test.ts
+      - run: npx vitest run tests/mercadolivre-short-link.test.ts tests/mercadolivre-preview.test.ts
       - run: npm run typecheck
