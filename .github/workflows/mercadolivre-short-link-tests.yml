@@ -4,7 +4,9 @@ on:
   pull_request:
     paths:
       - 'src/mercadolivre-short-link.ts'
-      - 'tests/mercadolivre-short-link.test.ts'\n      - 'tests/mercadolivre-preview.test.ts'\n      - 'scripts/mercadolivre-preview.ts'
+      - 'tests/mercadolivre-short-link.test.ts'
+      - 'tests/mercadolivre-preview.test.ts'
+      - 'scripts/mercadolivre-preview.ts'
       - 'package.json'
       - 'package-lock.json'
       - '.github/workflows/mercadolivre-short-link-tests.yml'
