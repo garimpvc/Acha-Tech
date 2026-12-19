@@ -112,8 +112,19 @@ export function parseMercadoLivreProductHtml(html: string): MercadoLivreProductD
     : null;
   const rating = numeric(meta(html, 'product:rating:average') ?? meta(html, 'rating') ?? aggregate?.ratingValue);
   const soldRaw = html.match(/["'](?:sold_quantity|soldQuantity|sales|total_sold)["']\s*:\s*["']?(\d+)/i)?.[1];
-  const soldLabel = html.match(/(\d{1,3}(?:\.\d{3})*)\s+vendidos/i)?.[1];
-  const sales = soldRaw ? Number(soldRaw) : soldLabel ? Number(soldLabel.replace(/\./g, '')) : null;
+  const soldLabel = html.match(/([\d.,]+)\s*(mil|milhão|milhões)?\s+vendidos/i);
+  const salesLabelNumber = soldLabel
+    ? (soldLabel[1].includes(',')
+      ? Number(soldLabel[1].replace(/\./g, '').replace(',', '.'))
+      : soldLabel[1].includes('.') && !/\.\d{3}$/.test(soldLabel[1])
+        ? Number(soldLabel[1])
+        : Number(soldLabel[1].replace(/\./g, '')))
+    : null;
+  const sales = soldRaw
+    ? Number(soldRaw)
+    : salesLabelNumber !== null && Number.isFinite(salesLabelNumber)
+      ? Math.round(salesLabelNumber * (/^mil/i.test(soldLabel?.[2] ?? '') ? 1000 : 1))
+      : null;
   const image = meta(html, 'og:image') ?? (typeof product.image === 'string' ? product.image : Array.isArray(product.image) && typeof product.image[0] === 'string' ? product.image[0] : null);
   return {
     name,
