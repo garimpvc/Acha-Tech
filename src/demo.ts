@@ -136,7 +136,7 @@ export function createDemoFetch(log: DemoLog = { telegram: [] }): FetchLike {
               update_id: 2,
               my_chat_member: { chat: { id: -100123, type: 'channel', title: 'Achadinhos Tech (demonstração)' }, from: { id: 111 }, new_chat_member: { status: 'administrator', user: { id: 999 } } },
             },
-            { update_id: 3, message: { message_id: 2, chat: { id: 111, type: 'private' }, from: { id: 111 }, text: 'https://s.shopee.com.br/demoLink1 | Ventilador Turbo Demonstração | 189,90\nhttps://s.shopee.com.br/demoLink2' } },
+            { update_id: 3, message: { message_id: 2, chat: { id: 111, type: 'private' }, from: { id: 111 }, text: 'https://s.shopee.com.br/demoLink1 | Organizador de Gaveta Demonstração | 189,90\nhttps://s.shopee.com.br/demoLink2' } },
           ],
         });
       }
