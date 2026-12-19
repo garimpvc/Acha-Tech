@@ -17,7 +17,7 @@ const decode = (s: string) => s
   .replace(/&#(\d+);/g, (_, n: string) => String.fromCodePoint(Number(n)));
 
 function meta(html: string, key: string): string | null {
-  const escaped = key.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  const escaped = key.replace(/[.*+?^\${}()|[\]\\]/g, '\\$&');
   const patterns = [
     new RegExp(`<meta[^>]+(?:property|name|itemprop)=["']${escaped}["'][^>]*content=["']([^"']+)["'][^>]*>`, 'i'),
     new RegExp(`<meta[^>]+content=["']([^"']+)["'][^>]*(?:property|name|itemprop)=["']${escaped}["'][^>]*>`, 'i'),
@@ -120,10 +120,11 @@ export function parseMercadoLivreProductHtml(html: string): MercadoLivreProductD
         ? Number(soldLabel[1])
         : Number(soldLabel[1].replace(/\./g, '')))
     : null;
+  const salesMultiplier = /^milh/i.test(soldLabel?.[2] ?? '') ? 1_000_000 : /^mil/i.test(soldLabel?.[2] ?? '') ? 1000 : 1;
   const sales = soldRaw
     ? Number(soldRaw)
     : salesLabelNumber !== null && Number.isFinite(salesLabelNumber)
-      ? Math.round(salesLabelNumber * (/^mil/i.test(soldLabel?.[2] ?? '') ? 1000 : 1))
+      ? Math.round(salesLabelNumber * salesMultiplier)
       : null;
   const image = meta(html, 'og:image') ?? (typeof product.image === 'string' ? product.image : Array.isArray(product.image) && typeof product.image[0] === 'string' ? product.image[0] : null);
   return {
@@ -138,6 +139,7 @@ export function parseMercadoLivreProductHtml(html: string): MercadoLivreProductD
 }
 
 const allowed = (url: URL) => url.protocol === 'https:' &&
+  (!url.port || url.port === '443') &&
   (url.hostname === 'mercadolivre.com.br' || url.hostname.endsWith('.mercadolivre.com.br'));
 
 export async function fetchMercadoLivreProductPage(
