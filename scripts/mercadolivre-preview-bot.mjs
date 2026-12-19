@@ -4,9 +4,9 @@ if (!token || !Number.isSafeInteger(ownerId) || ownerId <= 0) {
   throw new Error('Configure TELEGRAM_ML_PREVIEW_TOKEN e TELEGRAM_ML_PREVIEW_OWNER_ID nos Secrets do GitHub.');
 }
 
-const api = \`https://api.telegram.org/bot\${token}\`;
+const api = 'https://api.telegram.org/bot' + token;
 async function telegram(method, body = {}) {
-  const response = await fetch(\`\${api}/\${method}\`, {
+  const response = await fetch(api + '/' + method, {
     method: 'POST',
     headers: { 'content-type': 'application/json' },
     body: JSON.stringify(body),
@@ -14,7 +14,7 @@ async function telegram(method, body = {}) {
   });
   const data = await response.json().catch(() => null);
   if (!response.ok || !data?.ok) {
-    throw new Error(\`Telegram API falhou em \${method} (HTTP \${response.status}).\`);
+    throw new Error('Telegram API falhou em ' + method + ' (HTTP ' + response.status + ').');
   }
   return data.result;
 }
@@ -74,13 +74,13 @@ while (Date.now() < deadline) {
       const details = [
         '🧪 PRÉVIA — NADA SERÁ PUBLICADO',
         '',
-        \`Produto: \${escapeHtml(preview.name)}\`,
-        \`Canal sugerido: \${preview.niche === 'infantil' ? 'Infantil' : 'Geral'}\`,
-        \`Preço atual: \${money(preview.price)}\`,
-        \`Preço anterior: \${money(preview.originalPrice)}\`,
-        \`Avaliação: \${preview.rating == null ? 'não localizada' : preview.rating.toLocaleString('pt-BR')}\`,
-        \`Vendas: \${preview.sales == null ? 'não localizadas' : preview.sales.toLocaleString('pt-BR')}\`,
-        \`Imagem: \${preview.image ?? 'não localizada'}\`,
+        'Produto: ' + escapeHtml(preview.name),
+        'Canal sugerido: ' + (preview.niche === 'infantil' ? 'Infantil' : 'Geral'),
+        'Preço atual: ' + money(preview.price),
+        'Preço anterior: ' + money(preview.originalPrice),
+        'Avaliação: ' + (preview.rating == null ? 'não localizada' : preview.rating.toLocaleString('pt-BR')),
+        'Vendas: ' + (preview.sales == null ? 'não localizadas' : preview.sales.toLocaleString('pt-BR')),
+        'Imagem: ' + (preview.image ?? 'não localizada'),
         '',
         'Link de afiliada preservado:',
         preview.affiliateUrl,
@@ -95,7 +95,7 @@ while (Date.now() < deadline) {
       ].join('\n');
       await send(ownerId, details);
     } catch (error) {
-      await send(ownerId, \`⚠️ Não consegui gerar a prévia: \${escapeHtml(error instanceof Error ? error.message : 'erro desconhecido')}\`);
+      await send(ownerId, '⚠️ Não consegui gerar a prévia: ' + escapeHtml(error instanceof Error ? error.message : 'erro desconhecido'));
     }
   }
 }
