@@ -293,7 +293,7 @@ export async function handleUpdates(updates: TgUpdate[], state: State, config: C
             : 'Não há prévias pendentes do Mercado Livre.');
           break;
         }
-        const lines = selected.slice(0, 20).map((p) => {
+        const lines = selected.slice(0, 10).map((p) => {
           const status = p.publicationStatus === 'publicando'
             ? '⚠️ PUBLICAÇÃO INCERTA — confira o canal; não reenvie'
             : '🕒 aguardando aprovação';
