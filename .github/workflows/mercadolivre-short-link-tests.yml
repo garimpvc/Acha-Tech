@@ -24,6 +24,7 @@ on:
       - 'src/bot.ts'
       - 'tests/mercadolivre-short-link.test.ts'
       - 'tests/mercadolivre-preview.test.ts'
+      - 'tests/mercadolivre-product.test.ts'
       - 'scripts/mercadolivre-preview.ts'
       - 'package.json'
       - 'package-lock.json'
