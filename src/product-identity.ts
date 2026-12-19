@@ -24,7 +24,7 @@ const ALIASES: Record<string, string> = {
   panelas: 'panela', potes: 'pote', caixas: 'caixa', cestos: 'cesto',
   tapetes: 'tapete', luminarias: 'luminaria', brinquedos: 'brinquedo',
   roupas: 'roupa', telefones: 'celular', telefone: 'celular',
-  smartphones: 'celular', telemovel: 'celular', loucas: 'prato',
+  smartphones: 'celular', telemovel: 'celular',
 };
 
 function tokensOf(value: string): Set<string> {
