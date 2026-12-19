@@ -24,6 +24,7 @@ function setup(niche: 'geral' | 'infantil' = 'infantil') {
     image: 'https://http2.mlstatic.com/D_NQ_123.webp',
     caption: 'Oferta de teste',
     createdAt: now.toISOString(),
+    publicationStatus: 'pendente',
   });
   const tg = {
     sendMessage: vi.fn().mockResolvedValue(undefined),
@@ -61,6 +62,30 @@ describe('aprovação de ofertas Mercado Livre', () => {
     );
     expect(state.mercadoLivrePending).toHaveLength(0);
     expect(state.mercadoLivrePublishedLinks).toEqual(['https://meli.la/affiliate']);
+  });
+
+  it('direciona oferta Geral ao canal Geral', async () => {
+    const { state, tg, config, env } = setup('geral');
+    state.mercadoLivrePending[0].image = null;
+    await handleUpdates(update('/mlaprovar draft-1'), state, config, env, tg, now);
+    expect(tg.sendText).toHaveBeenCalledWith(-1001, 'Oferta de teste', 'https://meli.la/affiliate', 'Ver no Mercado Livre');
+    expect(state.mercadoLivrePublishedLinks).toContain('https://meli.la/affiliate');
+  });
+
+  it('bloqueia nova tentativa quando o envio anterior ficou incerto', async () => {
+    const { state, tg, config, env } = setup();
+    state.mercadoLivrePending[0].publicationStatus = 'publicando';
+    await handleUpdates(update('/mlaprovar draft-1'), state, config, env, tg, now);
+    expect(tg.sendOffer).not.toHaveBeenCalled();
+    expect(tg.sendText).not.toHaveBeenCalled();
+    expect(state.mercadoLivrePending).toHaveLength(1);
+  });
+
+  it('não permite cancelar uma oferta cujo envio já começou', async () => {
+    const { state, tg, config, env } = setup();
+    state.mercadoLivrePending[0].publicationStatus = 'publicando';
+    await handleUpdates(update('/mlcancelar draft-1'), state, config, env, tg, now);
+    expect(state.mercadoLivrePending).toHaveLength(1);
   });
 
   it('não publica prévia expirada', async () => {
