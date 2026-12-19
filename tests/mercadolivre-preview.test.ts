@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import { prepareMercadoLivrePreview } from '../src/mercadolivre-preview.ts';
+import { prepareMercadoLivrePreview, parseMercadoLivrePreviewCommand } from '../src/mercadolivre-preview.ts';
 
-describe('prévia manual do Mercado Livre', () => {
+describe('prévia manual do Mercado Livre', () => {\n  it('interpreta o comando privado com os dados da oferta', () => {\n    const input = parseMercadoLivrePreviewCommand('/mlprevia https://meli.la/abc | Patinete Infantil | 52,90 | 78,99 | 4,6 | 50.000 | infantil');\n    expect(input).toMatchObject({ affiliateUrl: 'https://meli.la/abc', name: 'Patinete Infantil', price: 52.9, originalPrice: 78.99, rating: 4.6, sales: 50000, niche: 'infantil' });\n  });
   it('prepara a legenda e preserva o link de afiliado no texto e no botão', async () => {
     const fetcher = async (url: string) => {
       if (url === 'https://meli.la/2VdgeQr') {
