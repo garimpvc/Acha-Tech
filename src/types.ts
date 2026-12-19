@@ -110,6 +110,21 @@ export interface LogEntry {
   msg: string;
 }
 
+export interface MercadoLivrePending {
+  id: string;
+  affiliateUrl: string;
+  productUrl: string;
+  name: string;
+  price: number | null;
+  originalPrice: number | null;
+  rating: number | null;
+  sales: number | null;
+  niche: 'infantil' | 'geral';
+  image: string | null;
+  caption: string;
+  createdAt: string;
+}
+
 export interface State {
   version: 1;
   createdAt: string;
@@ -130,6 +145,8 @@ export interface State {
   consecutiveFailures: number;
   catalog: { updatedAt: string | null; products: Product[] };
   queue: QueueItem[];
+  mercadoLivrePending: MercadoLivrePending[];
+  mercadoLivrePublishedLinks: string[];
   posts: PostRecord[];
   schedule: { nextPostAt: string | null; day: string | null; countToday: number };
   channelSchedules: Record<'geral' | 'infantil', { nextPostAt: string | null; day: string | null; countToday: number }>;
