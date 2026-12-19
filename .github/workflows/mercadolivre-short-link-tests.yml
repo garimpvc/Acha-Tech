@@ -4,6 +4,8 @@ on:
   pull_request:
     paths:
       - 'src/mercadolivre-short-link.ts'
+      - 'src/mercadolivre-preview.ts'
+      - 'src/bot.ts'
       - 'tests/mercadolivre-short-link.test.ts'
       - 'tests/mercadolivre-preview.test.ts'
       - 'scripts/mercadolivre-preview.ts'
