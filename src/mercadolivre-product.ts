@@ -92,7 +92,8 @@ export function parseMercadoLivreProductHtml(html: string): MercadoLivreProductD
   const offers = Array.isArray(offersRaw) ? (offersRaw[0] as Record<string, unknown> | undefined) : offersRaw as Record<string, unknown> | undefined;
   const aggregate = product.aggregateRating as Record<string, unknown> | undefined;
 
-  const rawName = meta(html, 'og:title') ?? (typeof product.name === 'string' ? product.name : null);
+  const titleTag = html.match(/<title[^>]*>([\\s\\S]*?)<\\/title>/i)?.[1];
+  const rawName = meta(html, 'og:title') ?? meta(html, 'twitter:title') ?? (typeof product.name === 'string' ? product.name : null) ?? (titleTag ? decode(titleTag.replace(/<[^>]+>/g, '')).trim() : null);
   const name = rawName?.replace(/\s*[|–-]\s*Mercado Livre.*$/i, '').replace(/\s*\|\s*MercadoLibre.*$/i, '').trim();
   if (!name || name.length < 4 || /^(mercado livre|mercadolivre)$/i.test(name)) {
     throw new Error('Não consegui identificar o nome do produto na página pública.');
@@ -109,7 +110,7 @@ export function parseMercadoLivreProductHtml(html: string): MercadoLivreProductD
         .filter(value => value > price && value <= price * 20)
         .sort((x, y) => x - y)[0] ?? null
     : null;
-  const rating = numeric(meta(html, 'rating') ?? aggregate?.ratingValue);
+  const rating = numeric(meta(html, 'product:rating:average') ?? meta(html, 'rating') ?? aggregate?.ratingValue);
   const soldRaw = html.match(/["'](?:sold_quantity|soldQuantity|sales|total_sold)["']\s*:\s*["']?(\d+)/i)?.[1];
   const soldLabel = html.match(/(\d{1,3}(?:\.\d{3})*)\s+vendidos/i)?.[1];
   const sales = soldRaw ? Number(soldRaw) : soldLabel ? Number(soldLabel.replace(/\./g, '')) : null;
