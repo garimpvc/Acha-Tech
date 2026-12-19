@@ -22,7 +22,7 @@ export interface MercadoLivrePreview {
   rating?: number | null;
   sales?: number | null;
   niche?: string;
-  image: string | null;
+  image?: string | null;
 }
 
 export async function prepareMercadoLivrePreview(
