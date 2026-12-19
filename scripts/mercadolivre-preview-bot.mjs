@@ -1,0 +1,102 @@
+const token = process.env.TELEGRAM_ML_PREVIEW_TOKEN;
+const ownerId = Number(process.env.TELEGRAM_ML_PREVIEW_OWNER_ID);
+if (!token || !Number.isSafeInteger(ownerId) || ownerId <= 0) {
+  throw new Error('Configure TELEGRAM_ML_PREVIEW_TOKEN e TELEGRAM_ML_PREVIEW_OWNER_ID nos Secrets do GitHub.');
+}
+
+const api = `https://api.telegram.org/bot${token}`;
+async function telegram(method, body = {}) {
+  const response = await fetch(`${api}/${method}`, {
+    method: 'POST',
+    headers: { 'content-type': 'application/json' },
+    body: JSON.stringify(body),
+    signal: AbortSignal.timeout(35_000),
+  });
+  const data = await response.json().catch(() => null);
+  if (!response.ok || !data?.ok) {
+    throw new Error(`Telegram API falhou em ${method} (HTTP ${response.status}).`);
+  }
+  return data.result;
+}
+async function send(chatId, text) {
+  await telegram('sendMessage', { chat_id: chatId, text, disable_web_page_preview: true });
+}
+const escapeHtml = (value) => String(value ?? '').replace(/[&<>"]/g, (char) => ({
+  '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;',
+}[char]));
+const money = (value) => value == null
+  ? 'não localizado'
+  : value.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
+
+const { prepareMercadoLivreLinkPreview } = await import('../src/mercadolivre-preview.ts');
+console.log('Bot isolado de prévias iniciado. Nenhum comando de publicação está habilitado.');
+
+// Ignora mensagens antigas anteriores ao início desta execução.
+const initial = await telegram('getUpdates', { timeout: 0, allowed_updates: ['message'] });
+let offset = initial.reduce((max, update) => Math.max(max, update.update_id + 1), 0);
+const deadline = Date.now() + 4 * 60_000;
+
+while (Date.now() < deadline) {
+  const updates = await telegram('getUpdates', {
+    offset, timeout: 20, allowed_updates: ['message'],
+  });
+  for (const update of updates) {
+    offset = Math.max(offset, update.update_id + 1);
+    const message = update.message;
+    if (!message?.text || message.chat?.type !== 'private') continue;
+    if (message.from?.id !== ownerId || message.chat.id !== ownerId) {
+      await send(message.chat.id, 'Este bot de prévias é privado.');
+      continue;
+    }
+    const text = message.text.trim();
+    const command = text.split(/\\s+/)[0].toLowerCase().replace(/@\\w+$/, '');
+    if (command === '/start' || command === '/ajuda') {
+      await send(ownerId,
+        '👋 Bot isolado do Garimpei pra Você.\n\nEnvie /mlprevia https://meli.la/SEU-LINK para gerar uma prévia.\n\nEste ambiente apenas consulta e mostra os dados. Publicação está desabilitada.');
+      continue;
+    }
+    if (command === '/mlaprovar' || command === '/mlcancelar') {
+      await send(ownerId, '🔒 Neste ambiente de validação, comandos de publicação e aprovação estão desabilitados. Nada será enviado aos canais.');
+      continue;
+    }
+    if (command !== '/mlprevia') {
+      await send(ownerId, 'Envie somente: /mlprevia https://meli.la/SEU-LINK');
+      continue;
+    }
+    const affiliateUrl = text.replace(/^\\/mlprevia(?:@\\w+)?\\s*/i, '').trim();
+    if (!affiliateUrl || /\\s/.test(affiliateUrl)) {
+      await send(ownerId, 'Formato esperado: /mlprevia https://meli.la/SEU-LINK');
+      continue;
+    }
+    await send(ownerId, '🔎 Consultando o anúncio público do Mercado Livre…');
+    try {
+      const preview = await prepareMercadoLivreLinkPreview(affiliateUrl);
+      const details = [
+        '🧪 PRÉVIA — NADA SERÁ PUBLICADO',
+        '',
+        `Produto: ${escapeHtml(preview.name)}`,
+        `Canal sugerido: ${preview.niche === 'infantil' ? 'Infantil' : 'Geral'}`,
+        `Preço atual: ${money(preview.price)}`,
+        `Preço anterior: ${money(preview.originalPrice)}`,
+        `Avaliação: ${preview.rating == null ? 'não localizada' : preview.rating.toLocaleString('pt-BR')}`,
+        `Vendas: ${preview.sales == null ? 'não localizadas' : preview.sales.toLocaleString('pt-BR')}`,
+        `Imagem: ${preview.image ?? 'não localizada'}`,
+        '',
+        'Link de afiliada preservado:',
+        preview.affiliateUrl,
+        '',
+        'Destino identificado (somente conferência):',
+        preview.productUrl,
+        '',
+        'Legenda sugerida:',
+        preview.caption,
+        '',
+        '🔒 Aprovação e publicação estão desabilitadas neste bot.',
+      ].join('\\n');
+      await send(ownerId, details);
+    } catch (error) {
+      await send(ownerId, `⚠️ Não consegui gerar a prévia: ${escapeHtml(error instanceof Error ? error.message : 'erro desconhecido')}`);
+    }
+  }
+}
+console.log('Janela de validação encerrada. Execute novamente o workflow para outra sessão.');
