@@ -1,4 +1,4 @@
-import { resolveMercadoLivreAffiliateShortLink } from '../src/mercadolivre-short-link.ts';
+import { resolveMercadoLivreAffiliateShortLink, type MercadoLivreLinkFetch } from '../src/mercadolivre-short-link.ts';
 import { buildCaption, pickHook } from '../src/copy.ts';
 
 export interface MercadoLivrePreviewInput {
@@ -24,7 +24,7 @@ export interface MercadoLivrePreview {
 /** Prepara uma oferta para conferência; não envia nada ao Telegram nem altera filas. */
 export async function prepareMercadoLivrePreview(
   input: MercadoLivrePreviewInput,
-  fetcher: typeof fetch = fetch,
+  fetcher: MercadoLivreLinkFetch = fetch,
 ): Promise<MercadoLivrePreview> {
   const name = input.name.trim();
   if (!name) throw new Error('Informe o nome do produto.');
