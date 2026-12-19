@@ -1,58 +1,75 @@
-/** Identidade conservadora de produto: não confunde apenas por categoria. */
+/** Identifica produtos equivalentes por título, mesmo quando o vendedor muda o ID. */
 const normalize = (value: string): string => value
   .normalize('NFD')
-  .replace(/[\u0300-\u036f]/g, '')
+  .replace(/[\\u0300-\\u036f]/g, '')
   .toLowerCase()
   .replace(/[^a-z0-9]+/g, ' ')
   .trim()
-  .replace(/\s+/g, ' ');
+  .replace(/\\s+/g, ' ');
 
 const STOP = new Set<string>([
   'de','da','do','das','dos','para','com','em','no','na','nos','nas','e',
   'kit','jogo','peca','pecas','unidade','unidades','novo','novidade',
   'oficial','original','promocao','oferta','frete','gratis','shopee',
-  'loja','vendedor','brinde',
+  'loja','vendedor','brinde','produto','melhor','barato','premium',
 ]);
 
-const FAMILY_PATTERNS: Array<[string, RegExp]> = [
-  ['colmeia-organizadora', /\b(colmeia|colmeias)\b/],
-  ['escorredor-pratos', /\b(escorredor|secador)\b.*\b(prato|pratos|louca|loucas|talheres)\b|\b(prato|pratos|louca|loucas|talheres)\b.*\b(escorredor|secador)\b/],
-  ['organizador-gaveta', /\b(organizador|organizadora)\b.*\b(gaveta|gavetas)\b|\b(gaveta|gavetas)\b.*\b(organizador|organizadora)\b/],
-  ['organizador-geladeira', /\b(organizador|organizadora)\b.*\b(geladeira|refrigerador)\b|\b(geladeira|refrigerador)\b.*\b(organizador|organizadora)\b/],
-  ['organizador-armario', /\b(organizador|organizadora)\b.*\b(armario|roupeiro)\b|\b(armario|roupeiro)\b.*\b(organizador|organizadora)\b/],
-];
-
-function familyOf(value: string): string | null {
-  const text = normalize(value);
-  for (const [family, pattern] of FAMILY_PATTERNS) if (pattern.test(text)) return family;
-  return null;
-}
+// Sinônimos e flexões comuns em anúncios de marketplaces.
+const ALIASES: Record<string, string> = {
+  organizador: 'organizador', organizadora: 'organizador', organizadores: 'organizador',
+  colmeias: 'colmeia', gavetas: 'gaveta', pratos: 'prato', louca: 'prato',
+  loucas: 'prato', talheres: 'talher', andares: 'andar', nichos: 'nicho',
+  pecas: 'peca', dobraveis: 'dobravel', garrafas: 'garrafa',
+  panelas: 'panela', potes: 'pote', caixas: 'caixa', cestos: 'cesto',
+  tapetes: 'tapete', luminarias: 'luminaria', brinquedos: 'brinquedo',
+  roupas: 'roupa', infantil: 'infantil', bebe: 'bebe',
+};
 
 function tokensOf(value: string): Set<string> {
-  const words = normalize(value).split(' ').filter((word) => word.length > 2 && !STOP.has(word));
-  return new Set(words.map((word) => word.endsWith('s') && word.length > 4 ? word.slice(0, -1) : word));
+  const words = normalize(value).split(' ')
+    .filter((word) => word.length > 2 && !STOP.has(word))
+    .map((word) => ALIASES[word] ?? word);
+  return new Set(words);
 }
 
-/** Mesmo ID sempre é duplicado; títulos equivalentes exigem família e atributos compatíveis. */
-export function sameProductIdentity(a: { id?: string; name: string }, b: { id?: string; name: string }): boolean {
+function numbersOf(value: string): string[] {
+  const found = normalize(value).match(/\\b\\d+(?:x\\d+)?\\b/g);
+  return found ? Array.from(found) : [];
+}
+
+function compatibleNumbers(a: string, b: string): boolean {
+  const na: string[] = numbersOf(a);
+  const nb: string[] = numbersOf(b);
+  // Quando ambos os anúncios informam especificações numéricas, exige ao menos
+  // um valor coincidente para não confundir tamanhos/capacidades diferentes.
+  return na.length === 0 || nb.length === 0 || na.some((n: string) => nb.includes(n));
+}
+
+/**
+ * Mesmo ID sempre é duplicado. Para IDs diferentes, compara o conteúdo dos títulos
+ * em todo o catálogo: exige forte sobreposição e similaridade global, não apenas
+ * que os itens pertençam à mesma categoria.
+ */
+export function sameProductIdentity(
+  a: { id?: string; name: string },
+  b: { id?: string; name: string },
+): boolean {
   if (a.id && b.id && a.id === b.id) return true;
-  const familyA = familyOf(a.name);
-  const familyB = familyOf(b.name);
-  if (familyA && familyA === familyB) {
-    const numsA = normalize(a.name).match(/\b\d+(?:x\d+)?\b/g) ?? [];
-    const numsB = normalize(b.name).match(/\b\d+(?:x\d+)?\b/g) ?? [];
-    // Quantidades/dimensões explícitas incompatíveis indicam variantes diferentes.
-    if (numsA.length && numsB.length && !numsA.some((n) => numsB.includes(n))) return false;
-    const ta = tokensOf(a.name);
-    const tb = tokensOf(b.name);
-    const overlap = [...ta].filter((token) => tb.has(token)).length;
-    const smaller = Math.min(ta.size, tb.size);
-    return smaller === 0 || overlap / smaller >= 0.5;
-  }
-  // Para famílias não catalogadas, só bloqueia título normalizado praticamente idêntico.
+  if (!compatibleNumbers(a.name, b.name)) return false;
+
   const ta = tokensOf(a.name);
   const tb = tokensOf(b.name);
-  if (!ta.size || !tb.size) return false;
-  const overlap = [...ta].filter((token) => tb.has(token)).length;
-  return overlap / Math.max(ta.size, tb.size) >= 0.9;
+  if (ta.size === 0 || tb.size === 0) return false;
+
+  let overlap = 0;
+  for (const token of ta) if (tb.has(token)) overlap++;
+  const smaller = Math.min(ta.size, tb.size);
+  const larger = Math.max(ta.size, tb.size);
+  const containment = overlap / smaller;
+  const jaccard = overlap / (ta.size + tb.size - overlap);
+
+  // Títulos com descrições extras podem variar bastante de tamanho; por isso
+  // usamos contenção + Jaccard e exigimos ao menos dois termos identificadores.
+  if (overlap < 2) return false;
+  return containment >= 0.75 && jaccard >= 0.5;
 }
