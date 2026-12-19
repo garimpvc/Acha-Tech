@@ -15,6 +15,8 @@ export function emptyState(now: Date, demo = false): State {
     consecutiveFailures: 0,
     catalog: { updatedAt: null, products: [] },
     queue: [],
+    mercadoLivrePending: [],
+    mercadoLivrePublishedLinks: [],
     posts: [],
     schedule: { nextPostAt: null, day: null, countToday: 0 },
     channelSchedules: { geral: { nextPostAt: null, day: null, countToday: 0 }, infantil: { nextPostAt: null, day: null, countToday: 0 } },
@@ -53,6 +55,8 @@ export async function loadState(path: string, password: string, now: Date, demo 
 export function trim(state: State): void {
   state.posts = state.posts.slice(-400);
   state.log = state.log.slice(-200);
+  state.mercadoLivrePending = (state.mercadoLivrePending ?? []).slice(-30);
+  state.mercadoLivrePublishedLinks = (state.mercadoLivrePublishedLinks ?? []).slice(-200);
   state.queue = state.queue.filter((m) => m.status === 'pendente').concat(state.queue.filter((m) => m.status !== 'pendente').slice(-50));
   const days = Object.keys(state.reports.days).sort();
   for (const d of days.slice(0, Math.max(0, days.length - 120))) delete state.reports.days[d];
