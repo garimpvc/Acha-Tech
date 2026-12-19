@@ -31,10 +31,12 @@ const money = (value) => value == null
 const { prepareMercadoLivreLinkPreview } = await import('../src/mercadolivre-preview.ts');
 console.log('Bot isolado de prévias iniciado. Nenhum comando de publicação está habilitado.');
 
-// Ignora mensagens antigas anteriores ao início desta execução.
-const initial = await telegram('getUpdates', { timeout: 0, allowed_updates: ['message'] });
-let offset = initial.reduce((max, update) => Math.max(max, update.update_id + 1), 0);
-const deadline = Date.now() + 4 * 60_000;
+// Não drena a fila na inicialização: isso descartava comandos enviados
+// enquanto o runner ainda instalava dependências. A partir daqui, mensagens
+// pendentes são processadas normalmente; o dono recebe um aviso de prontidão.
+let offset;
+const deadline = Date.now() + 8 * 60_000;
+await send(ownerId, '🟢 Bot de prévias do Mercado Livre está pronto!\nEnvie agora: /mlprevia https://meli.la/SEU-LINK\n\nEsta sessão ficará disponível por aproximadamente 8 minutos. Nenhuma publicação será feita.');
 
 while (Date.now() < deadline) {
   const updates = await telegram('getUpdates', {
