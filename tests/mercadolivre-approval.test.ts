@@ -51,8 +51,11 @@ function update(text: string): TgUpdate[] {
 describe('aprovação de ofertas Mercado Livre', () => {
   it('publica somente após comando explícito e no canal sugerido', async () => {
     const { state, tg, config, env } = setup('infantil');
-    await handleUpdates(update('/mlaprovar draft-1'), state, config, env, tg, now);
+    const persist = vi.fn().mockResolvedValue(undefined);
+    await handleUpdates(update('/mlaprovar draft-1'), state, config, env, tg, now, persist);
 
+    expect(persist).toHaveBeenCalledOnce();
+    expect(persist.mock.invocationCallOrder[0]).toBeLessThan(tg.sendOffer.mock.invocationCallOrder[0]);
     expect(tg.sendOffer).toHaveBeenCalledWith(
       -1002,
       'Oferta de teste',
@@ -67,9 +70,17 @@ describe('aprovação de ofertas Mercado Livre', () => {
   it('direciona oferta Geral ao canal Geral', async () => {
     const { state, tg, config, env } = setup('geral');
     state.mercadoLivrePending[0].image = null;
-    await handleUpdates(update('/mlaprovar draft-1'), state, config, env, tg, now);
+    await handleUpdates(update('/mlaprovar draft-1'), state, config, env, tg, now, async () => {});
     expect(tg.sendText).toHaveBeenCalledWith(-1001, 'Oferta de teste', 'https://meli.la/affiliate', 'Ver no Mercado Livre');
     expect(state.mercadoLivrePublishedLinks).toContain('https://meli.la/affiliate');
+  });
+
+  it('não envia se não conseguir salvar o bloqueio contra duplicidade', async () => {
+    const { state, tg, config, env } = setup();
+    await handleUpdates(update('/mlaprovar draft-1'), state, config, env, tg, now, async () => { throw new Error('disco indisponível'); });
+    expect(tg.sendOffer).not.toHaveBeenCalled();
+    expect(tg.sendText).not.toHaveBeenCalled();
+    expect(state.mercadoLivrePending[0].publicationStatus).toBe('pendente');
   });
 
   it('bloqueia nova tentativa quando o envio anterior ficou incerto', async () => {
@@ -84,7 +95,7 @@ describe('aprovação de ofertas Mercado Livre', () => {
   it('não permite cancelar uma oferta cujo envio já começou', async () => {
     const { state, tg, config, env } = setup();
     state.mercadoLivrePending[0].publicationStatus = 'publicando';
-    await handleUpdates(update('/mlcancelar draft-1'), state, config, env, tg, now);
+    await handleUpdates(update('/mlcancelar draft-1'), state, config, env, tg, now, async () => {});
     expect(state.mercadoLivrePending).toHaveLength(1);
   });
 
