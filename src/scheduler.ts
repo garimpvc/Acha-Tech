@@ -53,11 +53,11 @@ export function pickCandidates(state: State, config: Config, now: Date, slots: n
   // Shopee pode devolver o mesmo anúncio com identificadores/links diferentes.
   // Comparamos também o título normalizado para bloquear duplicatas equivalentes.
   const normalizeProductName = (name: string) => name
-    .normalize('NFD').replace(/[\\u0300-\\u036f]/g, '')
+    .normalize('NFD').replace(/[\u0300-\u036f]/g, '')
     .toLowerCase()
     .replace(/[^a-z0-9]+/g, ' ')
-    .replace(/\\b(kit|jogo|pecas?|unidades?|original)\\b/g, ' ')
-    .replace(/\\s+/g, ' ').trim();
+    .replace(/\b(kit|jogo|pecas?|unidades?|original)\b/g, ' ')
+    .replace(/\s+/g, ' ').trim();
   const recent = new Set(recentPosts.map((p) => p.productId));
   const recentNames = new Set(recentPosts.map((p) => normalizeProductName(p.name)).filter(Boolean));
   const allowed = targetNiches(target);
