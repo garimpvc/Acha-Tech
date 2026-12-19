@@ -23,4 +23,4 @@ jobs:
         env:
           TELEGRAM_ML_PREVIEW_TOKEN: ${{ secrets.TELEGRAM_ML_PREVIEW_TOKEN }}
           TELEGRAM_ML_PREVIEW_OWNER_ID: ${{ secrets.TELEGRAM_ML_PREVIEW_OWNER_ID }}
-        run: node scripts/mercadolivre-preview-bot.mjs
+        run: npx tsx scripts/mercadolivre-preview-bot.mjs
