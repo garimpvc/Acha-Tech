@@ -72,8 +72,16 @@ function firstNumber(html: string, patterns: RegExp[]): number | null {
 }
 
 export function inferMercadoLivreNiche(name: string): 'infantil' | 'geral' {
-  return /\b(infantil|crianca|criança|bebe|bebê|menino|menina|fralda|mamadeira|carrinho|brinquedo|patinete infantil|roupa infantil)\b/i.test(name)
-    ? 'infantil' : 'geral';
+  const normalized = name.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+  const childTerms = [
+    /\binfantil\b/, /\bcrianca(s)?\b/, /\bbebe(s)?\b/, /\bmenino\b/, /\bmenina\b/,
+    /\bfralda(s)?\b/, /\bmamadeira(s)?\b/, /\bchupeta(s)?\b/, /\bbrinquedo(s)?\b/,
+    /\bmaternidade\b/, /\bbody\b.*\bbebe\b/, /\broupa(s)?\b.*\bbebe\b/,
+    /\bkit\b.*\bbebe\b/, /\bcadeira(s)? de alimentacao\b/, /\bpatinete\b.*\binfantil\b/,
+    /\bcarrinho\b.*\b(bebe|crianca)\b/, /\bbebe conforto\b/, /\bberco\b/,
+    /\bcadeirinha\b.*\bcarro\b/, /\bbanheira\b.*\bbebe\b/,
+  ];
+  return childTerms.some((pattern) => pattern.test(normalized)) ? 'infantil' : 'geral';
 }
 
 /** Extrai somente dados presentes na página pública; campo ausente permanece null. */
