@@ -57,24 +57,37 @@ function alreadyPosted(state: State, target: TargetChannel, cutoff: number, cand
   );
 }
 
+function linkAlreadyPosted(state: State, target: TargetChannel, cutoff: number, link: string): boolean {
+  return state.posts.some((post) =>
+    post.ok &&
+    new Date(post.at).getTime() >= cutoff &&
+    belongsToTarget(post.niche, target) &&
+    post.link === link,
+  );
+}
+
 /** Seleciona itens manuais e automáticos com a mesma proteção semântica, isolada por canal. */
 export function pickCandidates(state: State, config: Config, now: Date, slots: number, target: TargetChannel = 'geral'): Candidate[] {
   const out: Candidate[] = [];
   const cutoff = now.getTime() - config.disparo.naoRepetirProdutoPorDias * 86_400_000;
   const chosen: Array<{ id?: string; name: string }> = [];
+  const chosenLinks = new Set<string>();
 
   for (const item of state.queue.filter((q) => q.status === 'pendente' && (q.target ?? 'geral') === target)) {
     if (out.length >= slots) break;
+    if (chosenLinks.has(item.link) || linkAlreadyPosted(state, target, cutoff, item.link)) continue;
+
     if (!item.title) {
-      // Sem título não é possível comparar semanticamente; ainda evita repetir o mesmo link.
-      if (state.posts.some((p) => p.ok && new Date(p.at).getTime() >= cutoff && p.link === item.link)) continue;
+      // Sem título não há comparação semântica; o link é a proteção disponível.
       out.push({ kind: 'manual', item });
+      chosenLinks.add(item.link);
       continue;
     }
     const candidate = { id: `manual:${item.link}`, name: item.title };
     if (alreadyPosted(state, target, cutoff, candidate) || chosen.some((p) => sameProductIdentity(p, candidate))) continue;
     out.push({ kind: 'manual', item });
     chosen.push(candidate);
+    chosenLinks.add(item.link);
   }
 
   const allowed = targetNiches(target);
