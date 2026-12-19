@@ -284,7 +284,7 @@ export async function handleUpdates(updates: TgUpdate[], state: State, config: C
         break;
       }
       case '/mlstatus': {
-        const id = text.replace(/^\/mlstatus(@\\w+)?\\s*/i, '').trim();
+        const id = text.replace(/^\/mlstatus(@\w+)?\s*/i, '').trim();
         const pending = state.mercadoLivrePending ?? [];
         const selected = id ? pending.filter((p) => p.id === id) : pending;
         if (!selected.length) {
