@@ -1,5 +1,6 @@
 import { resolveMercadoLivreAffiliateShortLink, type MercadoLivreLinkFetch } from './mercadolivre-short-link.ts';
 import { buildCaption, pickHook } from './copy.ts';
+import { fetchMercadoLivreProductPage, parseMercadoLivreProductHtml } from './mercadolivre-product.ts';
 
 export interface MercadoLivrePreviewInput {
   affiliateUrl: string;
@@ -18,6 +19,9 @@ export interface MercadoLivrePreview {
   originalPrice: number | null;
   caption: string;
   buttonUrl: string;
+  rating?: number | null;
+  sales?: number | null;
+  niche?: string;
 }
 
 export async function prepareMercadoLivrePreview(
@@ -73,5 +77,40 @@ export function parseMercadoLivrePreviewCommand(text: string): MercadoLivrePrevi
     rating: numberArg(rating),
     sales: salesValue,
     niche: niche || 'geral',
+  };
+}
+
+
+/** Recebe somente o link especial e tenta ler os dados disponíveis na página pública do anúncio. */
+export async function prepareMercadoLivreLinkPreview(
+  affiliateUrl: string,
+  fetcher: MercadoLivreLinkFetch = fetch,
+): Promise<MercadoLivrePreview> {
+  const resolved = await resolveMercadoLivreAffiliateShortLink(affiliateUrl, fetcher);
+  const html = await fetchMercadoLivreProductPage(resolved.productUrl, fetcher);
+  const data = parseMercadoLivreProductHtml(html);
+  const discount = data.price !== null && data.originalPrice !== null
+    ? Math.round((1 - data.price / data.originalPrice) * 100) : 0;
+  const caption = buildCaption({
+    hook: pickHook(data.niche, 0),
+    name: data.name,
+    price: data.price,
+    originalPrice: data.originalPrice,
+    discount,
+    rating: data.rating,
+    sales: data.sales ?? 0,
+    link: resolved.affiliateUrl,
+  });
+  return {
+    affiliateUrl: resolved.affiliateUrl,
+    productUrl: resolved.productUrl,
+    name: data.name,
+    price: data.price,
+    originalPrice: data.originalPrice,
+    caption,
+    buttonUrl: resolved.affiliateUrl,
+    rating: data.rating,
+    sales: data.sales,
+    niche: data.niche,
   };
 }
