@@ -49,7 +49,17 @@ export function pickCandidates(state: State, config: Config, now: Date, slots: n
   }
   if (out.length >= slots) return out;
   const cutoff = now.getTime() - config.disparo.naoRepetirProdutoPorDias * 86_400_000;
-  const recent = new Set(state.posts.filter((p) => p.ok && new Date(p.at).getTime() >= cutoff).map((p) => p.productId));
+  const recentPosts = state.posts.filter((p) => p.ok && new Date(p.at).getTime() >= cutoff);
+  // Shopee pode devolver o mesmo anúncio com identificadores/links diferentes.
+  // Comparamos também o título normalizado para bloquear duplicatas equivalentes.
+  const normalizeProductName = (name: string) => name
+    .normalize('NFD').replace(/[\\u0300-\\u036f]/g, '')
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, ' ')
+    .replace(/\\b(kit|jogo|pecas?|unidades?|original)\\b/g, ' ')
+    .replace(/\\s+/g, ' ').trim();
+  const recent = new Set(recentPosts.map((p) => p.productId));
+  const recentNames = new Set(recentPosts.map((p) => normalizeProductName(p.name)).filter(Boolean));
   const allowed = targetNiches(target);
   const lastByNiche = new Map<string, number>();
   for (const p of state.posts) {
@@ -58,7 +68,12 @@ export function pickCandidates(state: State, config: Config, now: Date, slots: n
     if ((lastByNiche.get(p.niche) ?? 0) < t) lastByNiche.set(p.niche, t);
   }
   const activeNiches = config.nichos.filter((n) => n.ativo && allowed.has(n.id)).map((n) => n.id);
-  const pool = state.catalog.products.filter((p) => !recent.has(p.id) && allowed.has(p.niche) && activeNiches.includes(p.niche));
+  const pool = state.catalog.products.filter((p) =>
+    !recent.has(p.id) &&
+    !recentNames.has(normalizeProductName(p.name)) &&
+    allowed.has(p.niche) &&
+    activeNiches.includes(p.niche),
+  );
   const chosen = new Set<string>();
   while (out.length < slots) {
     const order = [...activeNiches].sort((a, b) => (lastByNiche.get(a) ?? 0) - (lastByNiche.get(b) ?? 0));
