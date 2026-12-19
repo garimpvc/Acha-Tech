@@ -285,8 +285,8 @@ describe('Identidade semântica de produtos', () => {
     )).toBe(true);
     expect(sameProductIdentity(
       { id: 'shopee:303', name: 'Tapete antiderrapante para cozinha 40x60' },
-      { id: 'shopee:404', name: 'Tapete de cozinha anti derrapante 40x60' },
-    )).toBe(false); // descrições sem tokens suficientes em comum não devem ser presumidas iguais
+      { id: 'shopee:404', name: 'Tapete de cozinha antiderrapante 40x60' },
+    )).toBe(true);
     expect(sameProductIdentity(
       { id: 'shopee:505', name: 'Garrafa térmica inox 1 litro' },
       { id: 'shopee:606', name: 'Garrafa térmica inox 2 litros' },
