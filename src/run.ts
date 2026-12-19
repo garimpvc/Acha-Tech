@@ -412,7 +412,7 @@ async function postManual(
     name,
     price: item.price,
     link: item.link,
-    niche: 'manual',
+    niche: matchingNiche.id,
     index: null,
     ok: false,
   };

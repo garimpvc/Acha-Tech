@@ -9,6 +9,7 @@ import { parseLinks, isShopeeUrl, nameFromShopeeUrl, parsePrice, originalPriceFr
 import { aggregate, APP_TAG } from '../src/reports.ts';
 import { shouldPost, pickCandidates, registerPost } from '../src/scheduler.ts';
 import { emptyState } from '../src/store.ts';
+import { sameProductIdentity } from '../src/product-identity.ts';
 import { loadConfig, validateConfig, loadEnv } from '../src/config.ts';
 import type { Config, Product } from '../src/types.ts';
 
@@ -253,6 +254,45 @@ describe('Relatórios', () => {
   });
 });
 
+describe('Identidade semântica de produtos', () => {
+  it('reconhece a mesma colmeia e o mesmo escorredor com títulos e IDs de vendedores diferentes', () => {
+    expect(sameProductIdentity(
+      { id: 'shopee:1', name: 'Colmeia Organizadora para Gaveta de Roupas 10 Nichos' },
+      { id: 'shopee:99', name: 'Organizador Colmeia Gaveta 10 Nichos Dobrável' },
+    )).toBe(true);
+    expect(sameProductIdentity(
+      { id: 'shopee:2', name: 'Escorredor de Pratos Inox 2 Andares' },
+      { id: 'shopee:88', name: 'Escorredor de Louça Aço Inox 2 Andares' },
+    )).toBe(true);
+  });
+
+  it('não bloqueia produtos diferentes só por pertencerem à mesma categoria', () => {
+    expect(sameProductIdentity(
+      { id: 'shopee:3', name: 'Organizador de Gaveta com Divisórias' },
+      { id: 'shopee:4', name: 'Colmeia Organizadora para Roupas' },
+    )).toBe(false);
+    expect(sameProductIdentity(
+      { id: 'shopee:5', name: 'Escorredor de Pratos Inox 2 Andares' },
+      { id: 'shopee:6', name: 'Escorredor de Pratos Inox 1 Andar' },
+    )).toBe(false);
+  });
+});
+
+  it('reconhece equivalentes de outras categorias sem depender de uma lista fixa', () => {
+    expect(sameProductIdentity(
+      { id: 'shopee:101', name: 'Suporte articulado para celular de mesa ajustável' },
+      { id: 'shopee:202', name: 'Suporte de mesa ajustável articulado para telefone' },
+    )).toBe(true);
+    expect(sameProductIdentity(
+      { id: 'shopee:303', name: 'Tapete antiderrapante para cozinha 40x60' },
+      { id: 'shopee:404', name: 'Tapete de cozinha antiderrapante 40x60' },
+    )).toBe(true);
+    expect(sameProductIdentity(
+      { id: 'shopee:505', name: 'Garrafa térmica inox 1 litro' },
+      { id: 'shopee:606', name: 'Garrafa térmica inox 2 litros' },
+    )).toBe(false);
+  });
+
 describe('Agendador', () => {
   const at = (iso: string) => new Date(iso);
   const ready = () => {
@@ -286,6 +326,38 @@ describe('Agendador', () => {
     const mins = (new Date(s.channelSchedules.geral.nextPostAt!).getTime() - at('2026-11-08T15:00:00Z').getTime()) / 60000;
     expect(mins).toBeGreaterThanOrEqual(config.disparo.intervaloMinMinutos);
     expect(mins).toBeLessThanOrEqual(config.disparo.intervaloMaxMinutos);
+  });
+
+
+  it('bloqueia duplicata semântica do catálogo mesmo com ID de outro vendedor', () => {
+    const s = ready();
+    const now = at('2026-11-08T15:00:00Z');
+    s.posts = [{
+      id: 'old', at: at('2026-11-08T14:00:00Z').toISOString(), channel: 'telegram',
+      marketplace: 'shopee', productId: 'shopee:old', name: 'Colmeia Organizadora para Gaveta 10 Nichos',
+      price: 20, link: '', niche: 'organizacao', index: 80, ok: true,
+    }];
+    s.catalog.products = [
+      product({ id: 'shopee:new', name: 'Organizador Colmeia Gaveta 10 Nichos Dobrável', niche: 'organizacao' }),
+      product({ id: 'shopee:other', name: 'Organizador de Gaveta com Divisórias', niche: 'organizacao', index: 70 }),
+    ];
+    expect(pickCandidates(s, config, now, 2).map((x) => x.kind === 'shopee' ? x.product.id : x.item.id)).toEqual(['shopee:other']);
+  });
+
+  it('aplica a deduplicação também à fila manual', () => {
+    const s = ready();
+    const now = at('2026-11-08T15:00:00Z');
+    s.posts = [{
+      id: 'old', at: at('2026-11-08T14:00:00Z').toISOString(), channel: 'telegram',
+      marketplace: 'shopee', productId: 'shopee:old', name: 'Escorredor de Pratos Inox 2 Andares',
+      price: 80, link: '', niche: 'cozinha', index: 80, ok: true,
+    }];
+    s.queue = [{
+      id: 'manual', link: 'https://s.shopee.com.br/outro-vendedor',
+      title: 'Escorredor de Louça Aço Inox 2 Andares', price: 80, image: null,
+      addedAt: now.toISOString(), status: 'pendente', target: 'geral',
+    }];
+    expect(pickCandidates(s, config, now, 1, 'geral')).toHaveLength(0);
   });
 
   it('mantém agendas e catálogo separados entre Geral e Infantil', () => {
