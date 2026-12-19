@@ -1,11 +1,11 @@
 /** Identifica produtos equivalentes por título, mesmo quando o vendedor muda o ID. */
 const normalize = (value: string): string => value
   .normalize('NFD')
-  .replace(/[\\u0300-\\u036f]/g, '')
+  .replace(/[\u0300-\u036f]/g, '')
   .toLowerCase()
   .replace(/[^a-z0-9]+/g, ' ')
   .trim()
-  .replace(/\\s+/g, ' ');
+  .replace(/\s+/g, ' ');
 
 const STOP = new Set<string>([
   'de','da','do','das','dos','para','com','em','no','na','nos','nas','e',
@@ -35,7 +35,7 @@ function tokensOf(value: string): Set<string> {
 }
 
 function numbersOf(value: string): string[] {
-  const found = normalize(value).match(/\\b\\d+(?:x\\d+)?\\b/g);
+  const found = normalize(value).match(/\b\d+(?:x\d+)?\b/g);
   return found ? Array.from(found).sort() : [];
 }
 
