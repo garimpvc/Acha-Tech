@@ -123,6 +123,7 @@ export interface MercadoLivrePending {
   image: string | null;
   caption: string;
   createdAt: string;
+  publicationStatus: 'pendente' | 'publicando';
 }
 
 export interface State {
