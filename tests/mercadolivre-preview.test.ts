@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { prepareMercadoLivrePreview, parseMercadoLivrePreviewCommand } from '../src/mercadolivre-preview.ts';
+import { prepareMercadoLivrePreview, prepareMercadoLivreLinkPreview, parseMercadoLivrePreviewCommand } from '../src/mercadolivre-preview.ts';
 
 describe('prévia manual do Mercado Livre', () => {
   it('interpreta o comando privado com os dados da oferta', () => {
@@ -55,5 +55,50 @@ describe('prévia manual do Mercado Livre', () => {
       affiliateUrl: 'https://meli.la/x',
       name: ' ',
     }, async () => new Response(null, { status: 200 }))).rejects.toThrow('nome do produto');
+  });
+});
+
+describe('prévia automática pelo link do Mercado Livre', () => {
+  const productHtml = (image: string) => `
+    <html><head>
+      <meta property="og:title" content="Patinete Infantil 3 Rodas">
+      <meta property="product:price:amount" content="52.90">
+      <meta property="og:image" content="${image}">
+    </head><body></body></html>
+  `;
+
+  const makeFetcher = (image: string) => async (url: string) => {
+    if (url === 'https://meli.la/2VdgeQr') {
+      return new Response(null, {
+        status: 302,
+        headers: { location: 'https://www.mercadolivre.com.br/patinete/p/MLB123456' },
+      });
+    }
+    return new Response(productHtml(image), {
+      status: 200,
+      headers: { 'content-type': 'text/html; charset=utf-8' },
+    });
+  };
+
+  it('leva a imagem oficial validada até a prévia automática', async () => {
+    const preview = await prepareMercadoLivreLinkPreview(
+      'https://meli.la/2VdgeQr',
+      makeFetcher('https://http2.mlstatic.com/D_NQ_NP_123456-MLB.webp'),
+    );
+
+    expect(preview.image).toBe('https://http2.mlstatic.com/D_NQ_NP_123456-MLB.webp');
+    expect(preview.affiliateUrl).toBe('https://meli.la/2VdgeQr');
+    expect(preview.buttonUrl).toBe('https://meli.la/2VdgeQr');
+    expect(preview.name).toBe('Patinete Infantil 3 Rodas');
+  });
+
+  it('não inclui imagem externa na prévia automática', async () => {
+    const preview = await prepareMercadoLivreLinkPreview(
+      'https://meli.la/2VdgeQr',
+      makeFetcher('https://imagem-external.example/arquivo.jpg'),
+    );
+
+    expect(preview.image).toBeNull();
+    expect(preview.affiliateUrl).toBe('https://meli.la/2VdgeQr');
   });
 });
