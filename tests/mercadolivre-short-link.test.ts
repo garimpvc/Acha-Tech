@@ -5,6 +5,7 @@ describe('resolvedor de link curto do Mercado Livre', () => {
   it('mantém o link de afiliado original e separa o destino do produto', async () => {
     const fetcher = async (url: string, init?: RequestInit) => {
       expect(init?.redirect).toBe('manual');
+      expect(init?.signal).toBeInstanceOf(AbortSignal);
       if (url === 'https://meli.la/2VdgeQr') {
         return new Response(null, { status: 302, headers: { location: 'https://www.mercadolivre.com.br/patinete-infantil/p/MLB123456' } });
       }
@@ -24,6 +25,17 @@ describe('resolvedor de link curto do Mercado Livre', () => {
       return new Response(null, { status: 200 });
     };
     await expect(resolveMercadoLivreAffiliateShortLink('https://example.com/x', fetcher))
+      .rejects.toThrow('somente links https://meli.la/');
+    expect(called).toBe(false);
+  });
+
+  it('rejeita porta não padrão no link curto antes de fazer requisição', async () => {
+    let called = false;
+    const fetcher = async () => {
+      called = true;
+      return new Response(null, { status: 200 });
+    };
+    await expect(resolveMercadoLivreAffiliateShortLink('https://meli.la:8443/abc', fetcher))
       .rejects.toThrow('somente links https://meli.la/');
     expect(called).toBe(false);
   });
