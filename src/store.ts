@@ -48,6 +48,11 @@ export async function loadState(path: string, password: string, now: Date, demo 
   };
   return {
     ...empty, ...s, telegram, channelSchedules,
+    mercadoLivrePending: (s.mercadoLivrePending ?? []).map((item) => ({
+      ...item,
+      publicationStatus: item.publicationStatus === 'publicando' ? 'publicando' : 'pendente',
+    })),
+    mercadoLivrePublishedLinks: s.mercadoLivrePublishedLinks ?? [],
     health: { ...empty.health, ...s.health },
   };
 }
