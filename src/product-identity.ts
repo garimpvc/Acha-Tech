@@ -7,7 +7,7 @@ const normalize = (value: string): string => value
   .trim()
   .replace(/\s+/g, ' ');
 
-const STOP = new Set([
+const STOP = new Set<string>([
   'de','da','do','das','dos','para','com','em','no','na','nos','nas','e',
   'kit','jogo','peca','pecas','unidade','unidades','novo','novidade',
   'oficial','original','promocao','oferta','frete','gratis','shopee',
