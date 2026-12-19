@@ -34,7 +34,7 @@ console.log('Bot isolado de prévias iniciado. Nenhum comando de publicação es
 // Não drena a fila na inicialização: isso descartava comandos enviados
 // enquanto o runner ainda instalava dependências. A partir daqui, mensagens
 // pendentes são processadas normalmente; o dono recebe um aviso de prontidão.
-let offset;
+let offset = 0;
 const deadline = Date.now() + 8 * 60_000;
 await send(ownerId, '🟢 Bot de prévias do Mercado Livre está pronto!\nEnvie agora: /mlprevia https://meli.la/SEU-LINK\n\nEsta sessão ficará disponível por aproximadamente 8 minutos. Nenhuma publicação será feita.');
 
@@ -43,7 +43,7 @@ while (Date.now() < deadline) {
     offset, timeout: 20, allowed_updates: ['message'],
   });
   for (const update of updates) {
-    offset = Math.max(offset, update.update_id + 1);
+    offset = update.update_id + 1;
     const message = update.message;
     if (!message?.text || message.chat?.type !== 'private') continue;
     if (message.from?.id !== ownerId || message.chat.id !== ownerId) {
