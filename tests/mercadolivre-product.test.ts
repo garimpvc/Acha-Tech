@@ -1,0 +1,99 @@
+import { describe, expect, it } from 'vitest';
+import { inferMercadoLivreNiche, parseMercadoLivreProductHtml } from '../src/mercadolivre-product.ts';
+import { prepareMercadoLivreLinkPreview } from '../src/mercadolivre-preview.ts';
+
+describe('extração pública do Mercado Livre', () => {
+  it('classifica termos infantis compostos sem confundir carrinho comum', () => {
+    expect(inferMercadoLivreNiche('Carrinho de bebê 3 em 1')).toBe('infantil');
+    expect(inferMercadoLivreNiche('Cadeira de alimentação para bebê')).toBe('infantil');
+    expect(inferMercadoLivreNiche('Kit maternidade recém-nascido')).toBe('infantil');
+    expect(inferMercadoLivreNiche('Carrinho organizador multiuso')).toBe('geral');
+  });
+
+  it('lê os campos disponíveis e classifica produto infantil', () => {
+    const html = `
+      <html><head>
+        <meta property="og:title" content="Patinete Infantil 3 Rodas LED | Mercado Livre">
+        <meta property="product:price:amount" content="52.90">
+        <meta property="og:image" content="https://http2.mlstatic.com/D_NQ_NP_123.webp">
+      </head><body>
+        <script type="application/ld+json">
+          {"@type":"Product","name":"Patinete Infantil","offers":{"price":"52.90"},"aggregateRating":{"ratingValue":"4.6"}}
+        </script>
+        <div>"original_price":78.99</div>
+        <div>"sold_quantity":50000</div>
+      </body></html>`;
+    expect(parseMercadoLivreProductHtml(html)).toMatchObject({
+      name: 'Patinete Infantil 3 Rodas LED',
+      price: 52.9,
+      originalPrice: 78.99,
+      rating: 4.6,
+      sales: 50000,
+      niche: 'infantil',
+      image: 'https://http2.mlstatic.com/D_NQ_NP_123.webp',
+    });
+  });
+
+
+  it('usa título da página e entende vendas compactas quando os metadados não existem', () => {
+    const data = parseMercadoLivreProductHtml('<title>Brinquedo educativo infantil - Mercado Livre</title><div>2,5 mil vendidos</div>');
+    expect(data.name).toBe('Brinquedo educativo infantil');
+    expect(data.sales).toBe(2500);
+    expect(data.niche).toBe('infantil');
+  });
+
+  it('não inventa dados ausentes e usa canal geral quando não é infantil', () => {
+    const data = parseMercadoLivreProductHtml('<meta property="og:title" content="Garrafa térmica inox">');
+    expect(data).toMatchObject({
+      name: 'Garrafa térmica inox',
+      price: null,
+      originalPrice: null,
+      rating: null,
+      sales: null,
+      niche: 'geral',
+    });
+  });
+
+  it('monta prévia usando apenas o link e preserva o link de afiliado', async () => {
+    const calls: string[] = [];
+    const fetcher = async (url: string, init?: RequestInit) => {
+      calls.push(url);
+      if (url === 'https://meli.la/abc') {
+        return new Response(null, { status: 302, headers: { location: 'https://www.mercadolivre.com.br/patinete/p/MLB123456' } });
+      }
+      return new Response('<meta property="og:title" content="Patinete Infantil LED"><meta property="product:price:amount" content="52.90">', {
+        status: 200,
+        headers: { 'content-type': 'text/html' },
+      });
+    };
+    const preview = await prepareMercadoLivreLinkPreview('https://meli.la/abc', fetcher);
+    expect(preview.name).toBe('Patinete Infantil LED');
+    expect(preview.niche).toBe('infantil');
+    expect(preview.buttonUrl).toBe('https://meli.la/abc');
+    expect(preview.caption).toContain('https://meli.la/abc');
+    expect(calls).toEqual([
+      'https://meli.la/abc',
+      'https://www.mercadolivre.com.br/patinete/p/MLB123456',
+      'https://www.mercadolivre.com.br/patinete/p/MLB123456',
+    ]);
+  });
+
+  it('bloqueia redirecionamento da página para domínio externo', async () => {
+    let productHits = 0;
+    const fetcher = async (url: string) => {
+      if (url === 'https://meli.la/abc') {
+        return new Response(null, { status: 302, headers: { location: 'https://www.mercadolivre.com.br/p/MLB123' } });
+      }
+      productHits++;
+      if (productHits === 1) return new Response(null, { status: 200 });
+      return new Response(null, { status: 302, headers: { location: 'https://example.com/steal' } });
+    };
+    await expect(prepareMercadoLivreLinkPreview('https://meli.la/abc', fetcher))
+      .rejects.toThrow('domínios oficiais');
+  });
+
+  it('bloqueia HTML sem nome identificável', () => {
+    expect(() => parseMercadoLivreProductHtml('<html><title>Mercado Livre</title></html>'))
+      .toThrow('identificar o nome do produto');
+  });
+});
