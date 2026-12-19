@@ -1,7 +1,15 @@
 name: Prévia isolada do Mercado Livre
 
 on:
-  workflow_dispatch:
+  push:
+    branches:
+      - feature/ml-preview-current-main
+    paths:
+      - '.github/workflows/mercadolivre-preview-only.yml'
+      - 'scripts/mercadolivre-preview-bot.mjs'
+      - 'src/mercadolivre-preview.ts'
+      - 'src/mercadolivre-product.ts'
+      - 'src/mercadolivre-short-link.ts'
 
 permissions:
   contents: read
@@ -9,7 +17,7 @@ permissions:
 jobs:
   preview-only:
     runs-on: ubuntu-latest
-    timeout-minutes: 6
+    timeout-minutes: 10
     steps:
       - uses: actions/checkout@v4
         with:
