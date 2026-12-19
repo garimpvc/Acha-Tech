@@ -94,6 +94,25 @@ describe('extração pública do Mercado Livre', () => {
       .rejects.toThrow('domínios oficiais');
   });
 
+  it('aceita somente imagens HTTPS hospedadas na infraestrutura de imagens do Mercado Livre', () => {
+    const safe = parseMercadoLivreProductHtml('<meta property="og:title" content="Patinete infantil"><meta property="og:image" content="https://http2.mlstatic.com/D_NQ_NP_123.webp">');
+    expect(safe.image).toBe('https://http2.mlstatic.com/D_NQ_NP_123.webp');
+
+    const external = parseMercadoLivreProductHtml('<meta property="og:title" content="Patinete infantil"><meta property="og:image" content="https://example.com/image.jpg">');
+    expect(external.image).toBeNull();
+
+    const insecure = parseMercadoLivreProductHtml('<meta property="og:title" content="Patinete infantil"><meta property="og:image" content="http://http2.mlstatic.com/image.jpg">');
+    expect(insecure.image).toBeNull();
+  });
+
+  it('aceita imagem JSON-LD em objeto somente quando a URL é confiável', () => {
+    const trusted = parseMercadoLivreProductHtml('<script type="application/ld+json">{"@type":"Product","name":"Patinete infantil","image":{"url":"https://http2.mlstatic.com/item.webp"}}</script>');
+    expect(trusted.image).toBe('https://http2.mlstatic.com/item.webp');
+
+    const untrusted = parseMercadoLivreProductHtml('<script type="application/ld+json">{"@type":"Product","name":"Patinete infantil","image":{"url":"https://example.com/item.webp"}}</script>');
+    expect(untrusted.image).toBeNull();
+  });
+
   it('bloqueia HTML sem nome identificável', () => {
     expect(() => parseMercadoLivreProductHtml('<html><title>Mercado Livre</title></html>'))
       .toThrow('identificar o nome do produto');
