@@ -17,7 +17,7 @@ const decode = (s: string) => s
   .replace(/&#(\d+);/g, (_, n: string) => String.fromCodePoint(Number(n)));
 
 function meta(html: string, key: string): string | null {
-  const escaped = key.replace(/[.*+?^\${}()|[\]\\]/g, '\\$&');
+  const escaped = key.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
   const patterns = [
     new RegExp(`<meta[^>]+(?:property|name|itemprop)=["']${escaped}["'][^>]*content=["']([^"']+)["'][^>]*>`, 'i'),
     new RegExp(`<meta[^>]+content=["']([^"']+)["'][^>]*(?:property|name|itemprop)=["']${escaped}["'][^>]*>`, 'i'),
@@ -31,7 +31,7 @@ function meta(html: string, key: string): string | null {
 
 function jsonLdProducts(html: string): Record<string, unknown>[] {
   const found: Record<string, unknown>[] = [];
-  for (const match of html.matchAll(/<script[^>]+type=["']application\/ld\+json["'][^>]*>([\s\S]*?)<\/script>/gi)) {
+  for (const match of html.matchAll(/<script[^>]+type=["']application\\/ld\\+json["'][^>]*>([\\s\\S]*?)<\\/script>/gi)) {
     try {
       const value: unknown = JSON.parse(decode(match[1].trim()));
       const visit = (node: unknown) => {
@@ -52,8 +52,8 @@ function jsonLdProducts(html: string): Record<string, unknown>[] {
 function numeric(value: unknown): number | null {
   if (typeof value === 'number' && Number.isFinite(value) && value > 0) return value;
   if (typeof value === 'string') {
-    const cleaned = value.replace(/[^\d,.]/g, '');
-    const normalized = cleaned.includes(',') ? cleaned.replace(/\./g, '').replace(',', '.') : cleaned;
+    const cleaned = value.replace(/[^\\d,.]/g, '');
+    const normalized = cleaned.includes(',') ? cleaned.replace(/\\./g, '').replace(',', '.') : cleaned;
     const parsed = Number(normalized);
     return Number.isFinite(parsed) && parsed > 0 ? parsed : null;
   }
@@ -71,15 +71,31 @@ function firstNumber(html: string, patterns: RegExp[]): number | null {
   return null;
 }
 
+function safeProductImage(value: unknown): string | null {
+  const candidate = typeof value === 'string'
+    ? value
+    : value && typeof value === 'object' && typeof (value as Record<string, unknown>).url === 'string'
+      ? (value as Record<string, unknown>).url as string
+      : null;
+  if (!candidate) return null;
+  try {
+    const url = new URL(candidate);
+    if (url.protocol !== 'https:' || url.username || url.password ||
+        (url.port && url.port !== '443') ||
+        !(url.hostname === 'mlstatic.com' || url.hostname.endsWith('.mlstatic.com'))) return null;
+    return url.toString();
+  } catch { return null; }
+}
+
 export function inferMercadoLivreNiche(name: string): 'infantil' | 'geral' {
-  const normalized = name.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+  const normalized = name.normalize('NFD').replace(/[\\u0300-\\u036f]/g, '').toLowerCase();
   const childTerms = [
-    /\binfantil\b/, /\bcrianca(s)?\b/, /\bbebe(s)?\b/, /\bmenino\b/, /\bmenina\b/,
-    /\bfralda(s)?\b/, /\bmamadeira(s)?\b/, /\bchupeta(s)?\b/, /\bbrinquedo(s)?\b/,
-    /\bmaternidade\b/, /\bbody\b.*\bbebe\b/, /\broupa(s)?\b.*\bbebe\b/,
-    /\bkit\b.*\bbebe\b/, /\bcadeira(s)? de alimentacao\b/, /\bpatinete\b.*\binfantil\b/,
-    /\bcarrinho\b.*\b(bebe|crianca)\b/, /\bbebe conforto\b/, /\bberco\b/,
-    /\bcadeirinha\b.*\bcarro\b/, /\bbanheira\b.*\bbebe\b/,
+    /\\binfantil\\b/, /\\bcrianca(s)?\\b/, /\\bbebe(s)?\\b/, /\\bmenino\\b/, /\\bmenina\\b/,
+    /\\bfralda(s)?\\b/, /\\bmamadeira(s)?\\b/, /\\bchupeta(s)?\\b/, /\\bbrinquedo(s)?\\b/,
+    /\\bmaternidade\\b/, /\\bbody\\b.*\\bbebe\\b/, /\\broupa(s)?\\b.*\\bbebe\\b/,
+    /\\bkit\\b.*\\bbebe\\b/, /\\bcadeira(s)? de alimentacao\\b/, /\\bpatinete\\b.*\\binfantil\\b/,
+    /\\bcarrinho\\b.*\\b(bebe|crianca)\\b/, /\\bbebe conforto\\b/, /\\bberco\\b/,
+    /\\bcadeirinha\\b.*\\bcarro\\b/, /\\bbanheira\\b.*\\bbebe\\b/,
   ];
   return childTerms.some((pattern) => pattern.test(normalized)) ? 'infantil' : 'geral';
 }
@@ -92,17 +108,17 @@ export function parseMercadoLivreProductHtml(html: string): MercadoLivreProductD
   const offers = Array.isArray(offersRaw) ? (offersRaw[0] as Record<string, unknown> | undefined) : offersRaw as Record<string, unknown> | undefined;
   const aggregate = product.aggregateRating as Record<string, unknown> | undefined;
 
-  const titleTag = html.match(/<title[^>]*>([\s\S]*?)<\/title>/i)?.[1];
+  const titleTag = html.match(/<title[^>]*>([\\s\\S]*?)<\\/title>/i)?.[1];
   const rawName = meta(html, 'og:title') ?? meta(html, 'twitter:title') ?? (typeof product.name === 'string' ? product.name : null) ?? (titleTag ? decode(titleTag.replace(/<[^>]+>/g, '')).trim() : null);
-  const name = rawName?.replace(/\s*[|–-]\s*Mercado Livre.*$/i, '').replace(/\s*\|\s*MercadoLibre.*$/i, '').trim();
+  const name = rawName?.replace(/\\s*[|–-]\\s*Mercado Livre.*$/i, '').replace(/\\s*\\|\\s*MercadoLibre.*$/i, '').trim();
   if (!name || name.length < 4 || /^(mercado livre|mercadolivre)$/i.test(name)) {
     throw new Error('Não consegui identificar o nome do produto na página pública.');
   }
 
   const price = numeric(meta(html, 'product:price:amount') ?? meta(html, 'og:price:amount') ?? offers?.price);
   const originalRaw = firstNumber(html, [
-    /["'](?:original_price|originalPrice|price_before_discount|priceBeforeDiscount)["']\s*:\s*["']?(\d+(?:[.,]\d+)?)/i,
-    /(?:preço\s+original|preço\s+sem\s+desconto)[^\d]{0,30}(\d+[.,]\d{2})/i,
+    /["'](?:original_price|originalPrice|price_before_discount|priceBeforeDiscount)["']\\s*:\\s*["']?(\\d+(?:[.,]\\d+)?)/i,
+    /(?:preço\\s+original|preço\\s+sem\\s+desconto)[^\\d]{0,30}(\\d+[.,]\\d{2})/i,
   ]);
   const originalPrice = price !== null && originalRaw !== null
     ? [originalRaw, originalRaw / 100, originalRaw / 1000, originalRaw / 100000]
@@ -111,14 +127,14 @@ export function parseMercadoLivreProductHtml(html: string): MercadoLivreProductD
         .sort((x, y) => x - y)[0] ?? null
     : null;
   const rating = numeric(meta(html, 'product:rating:average') ?? meta(html, 'rating') ?? aggregate?.ratingValue);
-  const soldRaw = html.match(/["'](?:sold_quantity|soldQuantity|sales|total_sold)["']\s*:\s*["']?(\d+)/i)?.[1];
-  const soldLabel = html.match(/([\d.,]+)\s*(mil|milhão|milhões)?\s+vendidos/i);
+  const soldRaw = html.match(/["'](?:sold_quantity|soldQuantity|sales|total_sold)["']\\s*:\\s*["']?(\\d+)/i)?.[1];
+  const soldLabel = html.match(/([\\d.,]+)\\s*(mil|milhão|milhões)?\\s+vendidos/i);
   const salesLabelNumber = soldLabel
     ? (soldLabel[1].includes(',')
-      ? Number(soldLabel[1].replace(/\./g, '').replace(',', '.'))
-      : soldLabel[1].includes('.') && !/\.\d{3}$/.test(soldLabel[1])
+      ? Number(soldLabel[1].replace(/\\./g, '').replace(',', '.'))
+      : soldLabel[1].includes('.') && !/\\.\\d{3}$/.test(soldLabel[1])
         ? Number(soldLabel[1])
-        : Number(soldLabel[1].replace(/\./g, '')))
+        : Number(soldLabel[1].replace(/\\./g, '')))
     : null;
   const salesMultiplier = /^milh/i.test(soldLabel?.[2] ?? '') ? 1_000_000 : /^mil/i.test(soldLabel?.[2] ?? '') ? 1000 : 1;
   const sales = soldRaw
@@ -126,7 +142,8 @@ export function parseMercadoLivreProductHtml(html: string): MercadoLivreProductD
     : salesLabelNumber !== null && Number.isFinite(salesLabelNumber)
       ? Math.round(salesLabelNumber * salesMultiplier)
       : null;
-  const image = meta(html, 'og:image') ?? (typeof product.image === 'string' ? product.image : Array.isArray(product.image) && typeof product.image[0] === 'string' ? product.image[0] : null);
+  const rawImage = meta(html, 'og:image') ?? product.image;
+  const image = safeProductImage(Array.isArray(rawImage) ? rawImage[0] : rawImage);
   return {
     name,
     price,
