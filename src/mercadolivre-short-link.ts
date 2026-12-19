@@ -12,6 +12,7 @@ const isAllowedHost = (hostname: string) => {
   const host = hostname.toLowerCase();
   return ALLOWED_HOSTS.has(host) || host.endsWith('.mercadolivre.com.br');
 };
+const hasSafePort = (url: URL) => !url.port || url.port === '443';
 const REDIRECT_STATUSES = new Set([301, 302, 303, 307, 308]);
 
 /**
@@ -34,6 +35,7 @@ export async function resolveMercadoLivreAffiliateShortLink(
   if (
     current.protocol !== 'https:' ||
     current.hostname.toLowerCase() !== 'meli.la' ||
+    !hasSafePort(current) ||
     current.username ||
     current.password
   ) {
@@ -42,13 +44,14 @@ export async function resolveMercadoLivreAffiliateShortLink(
 
   // No máximo cinco saltos; cada destino é validado ANTES de ser acessado.
   for (let hop = 0; hop <= 5; hop++) {
-    if (current.protocol !== 'https:' || !isAllowedHost(current.hostname)) {
+    if (current.protocol !== 'https:' || !isAllowedHost(current.hostname) || !hasSafePort(current) || current.username || current.password) {
       throw new Error('O redirecionamento saiu dos domínios oficiais permitidos.');
     }
 
     const response = await fetcher(current.toString(), {
       method: 'GET',
       redirect: 'manual',
+      signal: AbortSignal.timeout(10000),
     });
 
     if (REDIRECT_STATUSES.has(response.status)) {
@@ -62,7 +65,7 @@ export async function resolveMercadoLivreAffiliateShortLink(
       } catch {
         throw new Error('O link curto informou um destino inválido.');
       }
-      if (next.protocol !== 'https:' || !isAllowedHost(next.hostname) || next.username || next.password) {
+      if (next.protocol !== 'https:' || !isAllowedHost(next.hostname) || !hasSafePort(next) || next.username || next.password) {
         throw new Error('O link curto tentou redirecionar para um domínio não autorizado.');
       }
       current = next;
