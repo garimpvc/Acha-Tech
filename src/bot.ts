@@ -19,6 +19,7 @@ export const HELP = [
   '/mlprevia LINK — cria prévia privada de uma oferta do Mercado Livre',
   '/mlaprovar ID — publica a prévia escolhida no canal sugerido',
   '/mlcancelar ID — cancela uma prévia pendente',
+  '/mlstatus [ID] — consulta prévias pendentes e publicações incertas',
   '/geral — direciona os próximos links manuais para o canal geral',
   '/infantil — direciona os próximos links manuais para o canal infantil',
   '/fila — mostra os links que você mandou e ainda vão sair',
@@ -280,6 +281,25 @@ export async function handleUpdates(updates: TgUpdate[], state: State, config: C
             await tg.sendMessage(msg.chat.id, '⚠️ Não consegui confirmar o resultado da publicação. Para evitar duplicidade, bloqueei uma nova tentativa automática. Confira o canal antes de qualquer nova ação. Detalhe: ' + escapeHtml((e as Error).message));
           }
         }
+        break;
+      }
+      case '/mlstatus': {
+        const id = text.replace(/^\/mlstatus(@\\w+)?\\s*/i, '').trim();
+        const pending = state.mercadoLivrePending ?? [];
+        const selected = id ? pending.filter((p) => p.id === id) : pending;
+        if (!selected.length) {
+          await tg.sendMessage(msg.chat.id, id
+            ? 'Não encontrei uma prévia pendente com esse ID.'
+            : 'Não há prévias pendentes do Mercado Livre.');
+          break;
+        }
+        const lines = selected.slice(0, 20).map((p) => {
+          const status = p.publicationStatus === 'publicando'
+            ? '⚠️ PUBLICAÇÃO INCERTA — confira o canal; não reenvie'
+            : '🕒 aguardando aprovação';
+          return '<b>' + escapeHtml(p.name) + '</b>\nID: <code>' + escapeHtml(p.id) + '</code>\n' + status;
+        });
+        await tg.sendMessage(msg.chat.id, '<b>Status das prévias do Mercado Livre</b>\n\n' + lines.join('\n\n'));
         break;
       }
       case '/mlcancelar': {
