@@ -193,19 +193,19 @@ export async function handleUpdates(updates: TgUpdate[], state: State, config: C
           }
           const preview = await prepareMercadoLivreLinkPreview(affiliateUrl);
           const details = [
-            \`<b>Produto identificado:</b> \${escapeHtml(preview.name)}\`,
-            \`<b>Canal sugerido:</b> \${preview.niche === 'infantil' ? 'Infantil' : 'Geral'}\`,
-            \`<b>Preço atual:</b> \${preview.price !== null ? brl(preview.price) : 'não localizado na página'}\`,
-            \`<b>Preço anterior:</b> \${preview.originalPrice !== null ? brl(preview.originalPrice) : 'não localizado na página'}\`,
-            \`<b>Avaliação:</b> \${preview.rating !== null && preview.rating !== undefined ? preview.rating.toFixed(1).replace('.', ',') : 'não localizada'}\`,
-            \`<b>Vendas:</b> \${preview.sales !== null && preview.sales !== undefined ? preview.sales.toLocaleString('pt-BR') : 'não localizadas'}\`,
+            '<b>Produto identificado:</b> ' + escapeHtml(preview.name),
+            '<b>Canal sugerido:</b> ' + (preview.niche === 'infantil' ? 'Infantil' : 'Geral'),
+            '<b>Preço atual:</b> ' + (preview.price !== null ? brl(preview.price) : 'não localizado na página'),
+            '<b>Preço anterior:</b> ' + (preview.originalPrice !== null ? brl(preview.originalPrice) : 'não localizado na página'),
+            '<b>Avaliação:</b> ' + (preview.rating !== null && preview.rating !== undefined ? preview.rating.toFixed(1).replace('.', ',') : 'não localizada'),
+            '<b>Vendas:</b> ' + (preview.sales !== null && preview.sales !== undefined ? preview.sales.toLocaleString('pt-BR') : 'não localizadas'),
           ];
           await tg.sendMessage(msg.chat.id, [
             '<b>🧪 PRÉVIA DO MERCADO LIVRE — NÃO PUBLICADA</b>',
             '',
             ...details,
             '',
-            \`<b>Destino identificado:</b> \${escapeHtml(preview.productUrl)}\`,
+            '<b>Destino identificado:</b> ' + escapeHtml(preview.productUrl),
             '<b>Link de afiliado preservado:</b> ' + escapeHtml(preview.affiliateUrl),
             '',
             preview.caption,
