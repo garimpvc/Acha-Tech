@@ -87,7 +87,8 @@ function readArgs(argv: string[]): Record<string, string> {
 
 function numberArg(value: string | undefined): number | null {
   if (value === undefined || value === '') return null;
-  const raw = value.replace(/R\$\s?/i, '').trim();\n  const normalized = raw.includes(',') ? raw.replace(/\./g, '').replace(',', '.') : raw;
+  const raw = value.replace(/R\$\s?/i, '').trim();
+  const normalized = raw.includes(',') ? raw.replace(/\./g, '').replace(',', '.') : raw;
   const parsed = Number(normalized);
   if (!Number.isFinite(parsed)) throw new Error(`Número inválido: ${value}`);
   return parsed;
