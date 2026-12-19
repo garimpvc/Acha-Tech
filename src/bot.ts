@@ -7,6 +7,7 @@ import { summarize } from './reports.ts';
 import { localDay } from './time.ts';
 import { log } from './store.ts';
 import { prepareMercadoLivreLinkPreview } from './mercadolivre-preview.ts';
+import { prepareMercadoLivreLinkPreview } from './mercadolivre-preview.ts';
 
 export const HELP = [
   '<b>Garimpei pra Você — comandos</b>',
