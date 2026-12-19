@@ -103,7 +103,7 @@ describe('aprovação de ofertas Mercado Livre', () => {
     const { state, tg, config, env } = setup();
     state.mercadoLivrePending[0].createdAt = new Date(now.getTime() - 31 * 60_000).toISOString();
 
-    await handleUpdates(update('/mlaprovar draft-1'), state, config, env, tg, now);
+    await handleUpdates(update('/mlaprovar draft-1'), state, config, env, tg, now, async () => {});
 
     expect(tg.sendOffer).not.toHaveBeenCalled();
     expect(tg.sendText).not.toHaveBeenCalled();
@@ -112,7 +112,7 @@ describe('aprovação de ofertas Mercado Livre', () => {
 
   it('cancela uma prévia sem publicar', async () => {
     const { state, tg, config, env } = setup();
-    await handleUpdates(update('/mlcancelar draft-1'), state, config, env, tg, now);
+    await handleUpdates(update('/mlcancelar draft-1'), state, config, env, tg, now, async () => {});
 
     expect(tg.sendOffer).not.toHaveBeenCalled();
     expect(tg.sendText).not.toHaveBeenCalled();
@@ -123,7 +123,7 @@ describe('aprovação de ofertas Mercado Livre', () => {
     const { state, tg, config, env } = setup('infantil');
     state.telegram.infantilChannelId = null;
 
-    await handleUpdates(update('/mlaprovar draft-1'), state, config, env, tg, now);
+    await handleUpdates(update('/mlaprovar draft-1'), state, config, env, tg, now, async () => {});
 
     expect(tg.sendOffer).not.toHaveBeenCalled();
     expect(tg.sendText).not.toHaveBeenCalled();
