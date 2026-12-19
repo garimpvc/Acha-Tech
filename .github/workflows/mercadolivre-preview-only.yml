@@ -1,0 +1,26 @@
+name: Prévia isolada do Mercado Livre
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  preview-only:
+    runs-on: ubuntu-latest
+    timeout-minutes: 6
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: feature/ml-preview-current-main
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - name: Executar bot isolado (somente prévias)
+        env:
+          TELEGRAM_ML_PREVIEW_TOKEN: ${{ secrets.TELEGRAM_ML_PREVIEW_TOKEN }}
+          TELEGRAM_ML_PREVIEW_OWNER_ID: ${{ secrets.TELEGRAM_ML_PREVIEW_OWNER_ID }}
+        run: node scripts/mercadolivre-preview-bot.mjs
