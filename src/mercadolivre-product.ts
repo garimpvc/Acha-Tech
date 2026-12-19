@@ -17,7 +17,7 @@ const decode = (s: string) => s
   .replace(/&#(\d+);/g, (_, n: string) => String.fromCodePoint(Number(n)));
 
 function meta(html: string, key: string): string | null {
-  const escaped = key.replace(/[.*+?^\${}()|[\]\\]/g, '\\$&');
+  const escaped = key.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
   const patterns = [
     new RegExp(`<meta[^>]+(?:property|name|itemprop)=["']${escaped}["'][^>]*content=["']([^"']+)["'][^>]*>`, 'i'),
     new RegExp(`<meta[^>]+content=["']([^"']+)["'][^>]*(?:property|name|itemprop)=["']${escaped}["'][^>]*>`, 'i'),
@@ -69,6 +69,22 @@ function firstNumber(html: string, patterns: RegExp[]): number | null {
     }
   }
   return null;
+}
+
+function safeProductImage(value: unknown): string | null {
+  const candidate = typeof value === 'string'
+    ? value
+    : value && typeof value === 'object' && typeof (value as Record<string, unknown>).url === 'string'
+      ? (value as Record<string, unknown>).url as string
+      : null;
+  if (!candidate) return null;
+  try {
+    const url = new URL(candidate);
+    if (url.protocol !== 'https:' || url.username || url.password ||
+        (url.port && url.port !== '443') ||
+        !(url.hostname === 'mlstatic.com' || url.hostname.endsWith('.mlstatic.com'))) return null;
+    return url.toString();
+  } catch { return null; }
 }
 
 export function inferMercadoLivreNiche(name: string): 'infantil' | 'geral' {
@@ -126,7 +142,8 @@ export function parseMercadoLivreProductHtml(html: string): MercadoLivreProductD
     : salesLabelNumber !== null && Number.isFinite(salesLabelNumber)
       ? Math.round(salesLabelNumber * salesMultiplier)
       : null;
-  const image = meta(html, 'og:image') ?? (typeof product.image === 'string' ? product.image : Array.isArray(product.image) && typeof product.image[0] === 'string' ? product.image[0] : null);
+  const rawImage = meta(html, 'og:image') ?? product.image;
+  const image = safeProductImage(Array.isArray(rawImage) ? rawImage[0] : rawImage);
   return {
     name,
     price,
