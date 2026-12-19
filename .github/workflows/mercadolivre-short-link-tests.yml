@@ -1,0 +1,36 @@
+name: Testes do resolvedor de links do Mercado Livre
+
+on:
+  pull_request:
+    paths:
+      - 'src/mercadolivre-short-link.ts'
+      - 'tests/mercadolivre-short-link.test.ts'
+      - 'package.json'
+      - 'package-lock.json'
+      - '.github/workflows/mercadolivre-short-link-tests.yml'
+  push:
+    branches:
+      - feature/ml-manual-offer-kit
+    paths:
+      - 'src/mercadolivre-short-link.ts'
+      - 'tests/mercadolivre-short-link.test.ts'
+      - 'package.json'
+      - 'package-lock.json'
+      - '.github/workflows/mercadolivre-short-link-tests.yml'
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npx vitest run tests/mercadolivre-short-link.test.ts
+      - run: npm run typecheck
