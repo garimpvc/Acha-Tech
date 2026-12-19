@@ -1,5 +1,6 @@
 
 import { resolve } from 'node:path';
+import { readFileSync } from 'node:fs';
 import { pathToFileURL } from 'node:url';
 import { loadConfig, loadEnv } from './config.ts';
 import type { Config, Env, QueueItem, PostRecord, Product, State } from './types.ts';
@@ -13,6 +14,7 @@ import { enrichShopee } from './shopeelink.ts';
 import { APP_TAG, fetchReport } from './reports.ts';
 import { handleUpdates, ownerOf, reportText } from './bot.ts';
 import { loadState, log, saveState } from './store.ts';
+import { persistGitHubCheckpoint } from './github-checkpoint.ts';
 import { hoursSince, localDay, localParts } from './time.ts';
 
 export interface RunDeps {
@@ -54,7 +56,21 @@ export async function runOnce(deps: RunDeps): Promise<State> {
       const me = await tg.getMe();
       state.telegram.botUsername = me.username;
       const updates = await tg.getUpdates(state.telegram.offset);
-      await handleUpdates(updates, state, config, env, tg, now, () => saveState(dataPath, state, env.dashboardPassword!));
+      await handleUpdates(updates, state, config, env, tg, now, async () => {
+        await saveState(dataPath, state, env.dashboardPassword!);
+        const token = process.env.GITHUB_TOKEN;
+        const repository = process.env.GITHUB_REPOSITORY;
+        if (!token || !repository) {
+          throw new Error('Checkpoint remoto indisponível: GITHUB_TOKEN ou GITHUB_REPOSITORY ausente. Nenhuma oferta do Mercado Livre será enviada.');
+        }
+        await persistGitHubCheckpoint({
+          token,
+          repository,
+          branch: 'gh-pages',
+          path: 'data.enc.json',
+          content: readFileSync(dataPath, 'utf8'),
+        });
+      });
       state.health.telegram = health(
         true,
         state.telegram.channelId || state.telegram.infantilChannelId
