@@ -55,7 +55,7 @@ describe('aprovação de ofertas Mercado Livre', () => {
     await handleUpdates(update('/mlaprovar draft-1'), state, config, env, tg, now, persist);
 
     expect(persist).toHaveBeenCalledOnce();
-    expect(persist.mock.invocationCallOrder[0]).toBeLessThan(tg.sendOffer.mock.invocationCallOrder[0]);
+    expect(persist.mock.invocationCallOrder[0]).toBeLessThan((tg.sendOffer as unknown as ReturnType<typeof vi.fn>).mock.invocationCallOrder[0]);
     expect(tg.sendOffer).toHaveBeenCalledWith(
       -1002,
       'Oferta de teste',
@@ -86,7 +86,7 @@ describe('aprovação de ofertas Mercado Livre', () => {
   it('bloqueia nova tentativa quando o envio anterior ficou incerto', async () => {
     const { state, tg, config, env } = setup();
     state.mercadoLivrePending[0].publicationStatus = 'publicando';
-    await handleUpdates(update('/mlaprovar draft-1'), state, config, env, tg, now);
+    await handleUpdates(update('/mlaprovar draft-1'), state, config, env, tg, now, async () => {});
     expect(tg.sendOffer).not.toHaveBeenCalled();
     expect(tg.sendText).not.toHaveBeenCalled();
     expect(state.mercadoLivrePending).toHaveLength(1);
