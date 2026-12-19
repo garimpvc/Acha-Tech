@@ -7,7 +7,6 @@ import { summarize } from './reports.ts';
 import { localDay } from './time.ts';
 import { log } from './store.ts';
 import { prepareMercadoLivreLinkPreview } from './mercadolivre-preview.ts';
-import { prepareMercadoLivreLinkPreview } from './mercadolivre-preview.ts';
 
 export const HELP = [
   '<b>Garimpei pra Você — comandos</b>',
@@ -17,7 +16,9 @@ export const HELP = [
   '/pausar — para de postar',
   '/retomar — volta a postar',
   '/agora — libera a próxima rodada dos dois canais',
-  '/mlprevia LINK — identifica o produto e monta uma prévia privada do Mercado Livre, sem publicar',
+  '/mlprevia LINK — cria prévia privada de uma oferta do Mercado Livre',
+  '/mlaprovar ID — publica a prévia escolhida no canal sugerido',
+  '/mlcancelar ID — cancela uma prévia pendente',
   '/geral — direciona os próximos links manuais para o canal geral',
   '/infantil — direciona os próximos links manuais para o canal infantil',
   '/fila — mostra os links que você mandou e ainda vão sair',
@@ -189,10 +190,19 @@ export async function handleUpdates(updates: TgUpdate[], state: State, config: C
       case '/mlprevia': {
         try {
           const affiliateUrl = text.replace(/^\/mlprevia(@\w+)?\s*/i, '').trim();
-          if (!affiliateUrl || /\s/.test(affiliateUrl)) {
-            throw new Error('Envie somente o link curto de afiliada do Mercado Livre.');
-          }
+          if (!affiliateUrl || /\s/.test(affiliateUrl)) throw new Error('Envie somente o link curto de afiliada do Mercado Livre.');
+          if ((state.mercadoLivrePublishedLinks ?? []).includes(affiliateUrl)) throw new Error('Este link já foi publicado pelo bot.');
+          if ((state.mercadoLivrePending ?? []).some((p) => p.affiliateUrl === affiliateUrl)) throw new Error('Este link já tem uma prévia aguardando aprovação.');
           const preview = await prepareMercadoLivreLinkPreview(affiliateUrl);
+          const id = 'ml' + now.getTime().toString(36) + Math.random().toString(36).slice(2, 5);
+          state.mercadoLivrePending ??= [];
+          state.mercadoLivrePending.push({
+            id, affiliateUrl: preview.affiliateUrl, productUrl: preview.productUrl,
+            name: preview.name, price: preview.price, originalPrice: preview.originalPrice,
+            rating: preview.rating ?? null, sales: preview.sales ?? null,
+            niche: preview.niche === 'infantil' ? 'infantil' : 'geral',
+            image: preview.image ?? null, caption: preview.caption, createdAt: now.toISOString(),
+          });
           const details = [
             '<b>Produto identificado:</b> ' + escapeHtml(preview.name),
             '<b>Canal sugerido:</b> ' + (preview.niche === 'infantil' ? 'Infantil' : 'Geral'),
@@ -202,20 +212,65 @@ export async function handleUpdates(updates: TgUpdate[], state: State, config: C
             '<b>Vendas:</b> ' + (preview.sales !== null && preview.sales !== undefined ? preview.sales.toLocaleString('pt-BR') : 'não localizadas'),
           ];
           await tg.sendMessage(msg.chat.id, [
-            '<b>🧪 PRÉVIA DO MERCADO LIVRE — NÃO PUBLICADA</b>',
-            '',
-            ...details,
-            '',
+            '<b>🧪 PRÉVIA DO MERCADO LIVRE — AGUARDANDO SUA APROVAÇÃO</b>', '',
+            ...details, '',
             '<b>Destino identificado:</b> ' + escapeHtml(preview.productUrl),
-            '<b>Link de afiliado preservado:</b> ' + escapeHtml(preview.affiliateUrl),
-            '',
-            preview.caption,
-            '',
-            '⚠️ Esta é somente uma prévia privada. Nada foi enviado aos canais nem entrou na fila. Confira os dados antes de qualquer publicação.',
+            '<b>Link de afiliada preservado:</b> ' + escapeHtml(preview.affiliateUrl), '',
+            preview.caption, '',
+            '<b>ID desta prévia:</b> <code>' + id + '</code>',
+            'Para publicar somente depois de conferir, envie: <code>/mlaprovar ' + id + '</code>',
+            'Para descartar: <code>/mlcancelar ' + id + '</code>',
+            '⚠️ Nada foi publicado ainda.',
           ].join('\n'));
         } catch (e) {
           await tg.sendMessage(msg.chat.id, '⚠️ ' + escapeHtml((e as Error).message) + '\n\nEnvie assim:\n<code>/mlprevia https://meli.la/SEU-LINK</code>');
         }
+        break;
+      }
+      case '/mlaprovar': {
+        const id = text.replace(/^\/mlaprovar(@\w+)?\s*/i, '').trim();
+        const pending = (state.mercadoLivrePending ?? []).find((p) => p.id === id);
+        if (!pending) {
+          await tg.sendMessage(msg.chat.id, 'Não encontrei uma prévia pendente com esse ID. Gere outra com /mlprevia LINK.');
+          break;
+        }
+        if (now.getTime() - new Date(pending.createdAt).getTime() > 30 * 60_000) {
+          state.mercadoLivrePending = state.mercadoLivrePending.filter((p) => p.id !== id);
+          await tg.sendMessage(msg.chat.id, 'Esta prévia expirou após 30 minutos. Gere uma nova com /mlprevia LINK para conferir os dados atuais.');
+          break;
+        }
+        if ((state.mercadoLivrePublishedLinks ?? []).includes(pending.affiliateUrl)) {
+          state.mercadoLivrePending = state.mercadoLivrePending.filter((p) => p.id !== id);
+          await tg.sendMessage(msg.chat.id, 'Este link já consta como publicado. Não vou duplicá-lo.');
+          break;
+        }
+        const destinationId = pending.niche === 'infantil' ? state.telegram.infantilChannelId : state.telegram.channelId;
+        const destinationName = pending.niche === 'infantil' ? 'Infantil' : 'Geral';
+        if (!destinationId) {
+          await tg.sendMessage(msg.chat.id, 'Não publiquei: o canal ' + destinationName + ' não está conectado ao bot.');
+          break;
+        }
+        try {
+          if (pending.image) {
+            await tg.sendOffer(destinationId, pending.caption, pending.affiliateUrl, 'Ver no Mercado Livre', pending.image);
+          } else {
+            await tg.sendText(destinationId, pending.caption, pending.affiliateUrl, 'Ver no Mercado Livre');
+          }
+          state.mercadoLivrePublishedLinks ??= [];
+          state.mercadoLivrePublishedLinks.push(pending.affiliateUrl);
+          state.mercadoLivrePending = state.mercadoLivrePending.filter((p) => p.id !== id);
+          log(state, 'info', 'Oferta do Mercado Livre publicada no canal ' + destinationName + ': ' + pending.name, now);
+          await tg.sendMessage(msg.chat.id, '✅ Oferta publicada no canal ' + destinationName + '.');
+        } catch (e) {
+          await tg.sendMessage(msg.chat.id, '⚠️ Não consegui publicar. A prévia continua pendente para você tentar novamente. Erro: ' + escapeHtml((e as Error).message));
+        }
+        break;
+      }
+      case '/mlcancelar': {
+        const id = text.replace(/^\/mlcancelar(@\w+)?\s*/i, '').trim();
+        const before = (state.mercadoLivrePending ?? []).length;
+        state.mercadoLivrePending = (state.mercadoLivrePending ?? []).filter((p) => p.id !== id);
+        await tg.sendMessage(msg.chat.id, before === state.mercadoLivrePending.length ? 'Não encontrei essa prévia pendente.' : 'Prévia cancelada. Nada foi publicado.');
         break;
       }
       case '/geral':
