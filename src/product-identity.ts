@@ -1,11 +1,11 @@
 /** Identifica produtos equivalentes por título, mesmo quando o vendedor muda o ID. */
 const normalize = (value: string): string => value
   .normalize('NFD')
-  .replace(/[\u0300-\u036f]/g, '')
+  .replace(/[\\u0300-\\u036f]/g, '')
   .toLowerCase()
   .replace(/[^a-z0-9]+/g, ' ')
   .trim()
-  .replace(/\s+/g, ' ');
+  .replace(/\\s+/g, ' ');
 
 const STOP = new Set<string>([
   'de','da','do','das','dos','para','com','em','no','na','nos','nas','e',
@@ -35,15 +35,18 @@ function tokensOf(value: string): Set<string> {
 }
 
 function numbersOf(value: string): string[] {
-  const found = normalize(value).match(/\b\d+(?:x\d+)?\b/g);
-  return found ? Array.from(found) : [];
+  const found = normalize(value).match(/\\b\\d+(?:x\\d+)?\\b/g);
+  return found ? Array.from(found).sort() : [];
 }
 
 function compatibleNumbers(a: string, b: string): boolean {
   const na = numbersOf(a);
   const nb = numbersOf(b);
-  // Não confundir variantes com medidas/capacidades explicitamente diferentes.
-  return na.length === 0 || nb.length === 0 || na.some((n) => nb.includes(n));
+  // Se ambos os títulos informam números, exige a mesma variante numérica completa.
+  // É preferível não bloquear uma variante diferente por coincidência de outro número.
+  return na.length === 0 || nb.length === 0 || (
+    na.length === nb.length && na.every((n, index) => n === nb[index])
+  );
 }
 
 export function sameProductIdentity(
