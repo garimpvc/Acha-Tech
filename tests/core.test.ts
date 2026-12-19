@@ -382,7 +382,7 @@ describe('Agendador', () => {
     const now = at('2026-11-08T15:00:00Z');
     s.catalog.products = [
       product({ id: 'shopee:a', niche: config.nichos[0].id, index: 90 }),
-      product({ id: 'shopee:b', niche: config.nichos[0].id, index: 85 }),
+      product({ id: 'shopee:b', name: 'Caixa organizadora multiuso com tampa', niche: config.nichos[0].id, index: 85 }),
       product({ id: 'shopee:c', niche: config.nichos[1].id, index: 60 }),
     ];
     s.posts = [{ id: 'x', at: at('2026-11-08T14:00:00Z').toISOString(), channel: 'telegram', marketplace: 'shopee', productId: 'shopee:a', name: 'a', price: 1, link: '', niche: config.nichos[0].id, index: 90, ok: true }];
