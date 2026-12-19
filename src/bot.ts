@@ -159,8 +159,8 @@ export async function handleUpdates(updates: TgUpdate[], state: State, config: C
         break;
       case '/mlprevia': {
         try {
-          const affiliateUrl = text.replace(/^\\/mlprevia(@\\w+)?\\s*/i, '').trim();
-          if (!affiliateUrl || /\\s/.test(affiliateUrl)) {
+          const affiliateUrl = text.replace(/^\/mlprevia(@\w+)?\s*/i, '').trim();
+          if (!affiliateUrl || /\s/.test(affiliateUrl)) {
             throw new Error('Envie somente o link curto de afiliada do Mercado Livre.');
           }
           const preview = await prepareMercadoLivreLinkPreview(affiliateUrl);
@@ -183,9 +183,9 @@ export async function handleUpdates(updates: TgUpdate[], state: State, config: C
             preview.caption,
             '',
             '⚠️ Esta é somente uma prévia privada. Nada foi enviado aos canais nem entrou na fila. Confira os dados antes de qualquer publicação.',
-          ].join('\\n'));
+          ].join('\n'));
         } catch (e) {
-          await tg.sendMessage(msg.chat.id, `⚠️ ${escapeHtml((e as Error).message)}\\n\\nEnvie assim:\\n<code>/mlprevia https://meli.la/SEU-LINK</code>`);
+          await tg.sendMessage(msg.chat.id, \`⚠️ \${escapeHtml((e as Error).message)}\n\nEnvie assim:\n<code>/mlprevia https://meli.la/SEU-LINK</code>\`);
         }
         break;
       }
