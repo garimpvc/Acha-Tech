@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { prepareMercadoLivrePreview } from '../scripts/mercadolivre-preview.ts';
+import { prepareMercadoLivrePreview } from '../src/mercadolivre-preview.ts';
 
 describe('prévia manual do Mercado Livre', () => {
   it('prepara a legenda e preserva o link de afiliado no texto e no botão', async () => {
