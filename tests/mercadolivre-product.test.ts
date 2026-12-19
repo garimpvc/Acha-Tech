@@ -1,8 +1,15 @@
 import { describe, expect, it } from 'vitest';
-import { parseMercadoLivreProductHtml } from '../src/mercadolivre-product.ts';
+import { inferMercadoLivreNiche, parseMercadoLivreProductHtml } from '../src/mercadolivre-product.ts';
 import { prepareMercadoLivreLinkPreview } from '../src/mercadolivre-preview.ts';
 
 describe('extração pública do Mercado Livre', () => {
+  it('classifica termos infantis compostos sem confundir carrinho comum', () => {
+    expect(inferMercadoLivreNiche('Carrinho de bebê 3 em 1')).toBe('infantil');
+    expect(inferMercadoLivreNiche('Cadeira de alimentação para bebê')).toBe('infantil');
+    expect(inferMercadoLivreNiche('Kit maternidade recém-nascido')).toBe('infantil');
+    expect(inferMercadoLivreNiche('Carrinho organizador multiuso')).toBe('geral');
+  });
+
   it('lê os campos disponíveis e classifica produto infantil', () => {
     const html = `
       <html><head>
