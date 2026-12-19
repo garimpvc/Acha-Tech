@@ -1,24 +1,19 @@
-import { describe, expect, it, vi } from 'vitest';
+import { describe, expect, it } from 'vitest';
 import { resolveMercadoLivreAffiliateShortLink } from '../src/mercadolivre-short-link.ts';
 
 describe('resolvedor de link curto do Mercado Livre', () => {
   it('mantém o link de afiliado original e separa o destino do produto', async () => {
-    const fetcher = vi.fn(async () => new Response(null, {
-      status: 200,
-      headers: { 'Content-Type': 'text/plain' },
-    }));
-    Object.defineProperty(fetcher, 'mock', { value: fetcher.mock });
-    const wrapped = async (url: string, init?: RequestInit) => {
+    const fetcher = async (url: string, init?: RequestInit) => {
       expect(url).toBe('https://meli.la/2VdgeQr');
       expect(init?.redirect).toBe('follow');
-      return Object.assign(await fetcher(), {
+      return Object.assign(new Response(null, { status: 200 }), {
         url: 'https://www.mercadolivre.com.br/patinete-infantil/p/MLB123456',
       });
     };
 
     const result = await resolveMercadoLivreAffiliateShortLink(
       'https://meli.la/2VdgeQr',
-      wrapped,
+      fetcher,
     );
 
     expect(result.affiliateUrl).toBe('https://meli.la/2VdgeQr');
@@ -26,10 +21,14 @@ describe('resolvedor de link curto do Mercado Livre', () => {
   });
 
   it('rejeita links que não sejam do domínio meli.la', async () => {
-    const fetcher = vi.fn();
+    let called = false;
+    const fetcher = async () => {
+      called = true;
+      return new Response(null, { status: 200 });
+    };
     await expect(resolveMercadoLivreAffiliateShortLink('https://example.com/x', fetcher))
       .rejects.toThrow('somente links https://meli.la/');
-    expect(fetcher).not.toHaveBeenCalled();
+    expect(called).toBe(false);
   });
 
   it('rejeita redirecionamento para domínio externo', async () => {
