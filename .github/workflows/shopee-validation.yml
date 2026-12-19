@@ -1,0 +1,41 @@
+name: Validar Shopee
+
+on:
+  push:
+    branches:
+      - fix/semantic-product-dedup
+    paths:
+      - "src/**"
+      - "tests/core.test.ts"
+      - "package.json"
+      - "package-lock.json"
+      - "tsconfig.shopee.json"
+      - ".github/workflows/shopee-validation.yml"
+  pull_request:
+    branches:
+      - main
+    paths:
+      - "src/**"
+      - "tests/core.test.ts"
+      - "package.json"
+      - "package-lock.json"
+      - "tsconfig.shopee.json"
+      - ".github/workflows/shopee-validation.yml"
+
+jobs:
+  validate-shopee:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Baixar código
+        uses: actions/checkout@v4
+      - name: Configurar Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - name: Instalar dependências
+        run: npm ci
+      - name: Verificar tipos da Shopee
+        run: npm run typecheck:shopee
+      - name: Executar testes da Shopee
+        run: npm run test:shopee
