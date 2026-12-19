@@ -59,6 +59,7 @@ describe('extração pública do Mercado Livre', () => {
     expect(calls).toEqual([
       'https://meli.la/abc',
       'https://www.mercadolivre.com.br/patinete/p/MLB123456',
+      'https://www.mercadolivre.com.br/patinete/p/MLB123456',
     ]);
   });
 
