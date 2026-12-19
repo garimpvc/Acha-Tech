@@ -413,3 +413,41 @@ describe('Configuração', () => {
     expect(env.telegramOwnerId).toBe(123);
   });
 });
+
+
+describe('Regressões da deduplicação', () => {
+  it('não confunde variantes quando um número coincide e outro muda', () => {
+    expect(sameProductIdentity(
+      { id: 'shopee:a', name: 'Escorredor inox 2 andares 10 pratos' },
+      { id: 'shopee:b', name: 'Escorredor inox 3 andares 10 pratos' },
+    )).toBe(false);
+  });
+
+  it('não bloqueia link manual de um canal por postagem do outro canal', () => {
+    const s = emptyState(new Date());
+    const now = new Date('2026-11-08T15:00:00Z');
+    s.telegram.channelId = -100;
+    s.telegram.infantilChannelId = -200;
+    s.posts = [{
+      id: 'old', at: new Date('2026-11-08T14:00:00Z').toISOString(), channel: 'telegram',
+      marketplace: 'shopee', productId: 'manual:mesmo-link', name: 'Produto sem título',
+      price: null, link: 'https://s.shopee.com.br/mesmo', niche: 'organizacao', index: null, ok: true,
+    }];
+    s.queue = [{
+      id: 'infantil', link: 'https://s.shopee.com.br/mesmo', title: null, price: null,
+      image: null, addedAt: now.toISOString(), status: 'pendente', target: 'infantil',
+    }];
+    expect(pickCandidates(s, config, now, 1, 'infantil')).toHaveLength(1);
+  });
+
+  it('não seleciona duas vezes o mesmo link sem título na fila do mesmo canal', () => {
+    const s = emptyState(new Date());
+    const now = new Date('2026-11-08T15:00:00Z');
+    s.telegram.channelId = -100;
+    s.queue = [1, 2].map((n) => ({
+      id: String(n), link: 'https://s.shopee.com.br/igual', title: null, price: null,
+      image: null, addedAt: now.toISOString(), status: 'pendente' as const, target: 'geral' as const,
+    }));
+    expect(pickCandidates(s, config, now, 2, 'geral')).toHaveLength(1);
+  });
+});
