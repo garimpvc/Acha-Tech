@@ -90,7 +90,7 @@ export function reportText(state: State, config: Config, now: Date): string {
   ].join('\n');
 }
 
-export async function handleUpdates(updates: TgUpdate[], state: State, config: Config, env: Env, tg: TelegramClient, now: Date): Promise<void> {
+export async function handleUpdates(updates: TgUpdate[], state: State, config: Config, env: Env, tg: TelegramClient, now: Date, persistState: () => Promise<void> = async () => {}): Promise<void> {
   for (const u of updates) {
     state.telegram.offset = Math.max(state.telegram.offset, u.update_id + 1);
 
@@ -201,7 +201,7 @@ export async function handleUpdates(updates: TgUpdate[], state: State, config: C
             name: preview.name, price: preview.price, originalPrice: preview.originalPrice,
             rating: preview.rating ?? null, sales: preview.sales ?? null,
             niche: preview.niche === 'infantil' ? 'infantil' : 'geral',
-            image: preview.image ?? null, caption: preview.caption, createdAt: now.toISOString(),
+            image: preview.image ?? null, caption: preview.caption, createdAt: now.toISOString(), publicationStatus: 'pendente',
           });
           const details = [
             '<b>Produto identificado:</b> ' + escapeHtml(preview.name),
@@ -234,7 +234,12 @@ export async function handleUpdates(updates: TgUpdate[], state: State, config: C
           await tg.sendMessage(msg.chat.id, 'Não encontrei uma prévia pendente com esse ID. Gere outra com /mlprevia LINK.');
           break;
         }
-        if (now.getTime() - new Date(pending.createdAt).getTime() > 30 * 60_000) {
+        if (pending.publicationStatus === 'publicando') {
+          await tg.sendMessage(msg.chat.id, '⚠️ Esta oferta já entrou em etapa de publicação e ficou com resultado incerto. Não vou tentar novamente para evitar duplicidade. Confira o canal antes de qualquer nova ação.');
+          break;
+        }
+        const createdAt = new Date(pending.createdAt).getTime();
+        if (!Number.isFinite(createdAt) || now.getTime() < createdAt || now.getTime() - createdAt > 30 * 60_000) {
           state.mercadoLivrePending = state.mercadoLivrePending.filter((p) => p.id !== id);
           await tg.sendMessage(msg.chat.id, 'Esta prévia expirou após 30 minutos. Gere uma nova com /mlprevia LINK para conferir os dados atuais.');
           break;
@@ -251,6 +256,10 @@ export async function handleUpdates(updates: TgUpdate[], state: State, config: C
           break;
         }
         try {
+          // Grava o estado antes do envio. Se o processo cair após o Telegram aceitar,
+          // o rascunho continuará bloqueado como resultado incerto, sem reenvio automático.
+          pending.publicationStatus = 'publicando';
+          await persistState();
           if (pending.image) {
             await tg.sendOffer(destinationId, pending.caption, pending.affiliateUrl, 'Ver no Mercado Livre', pending.image);
           } else {
@@ -262,12 +271,17 @@ export async function handleUpdates(updates: TgUpdate[], state: State, config: C
           log(state, 'info', 'Oferta do Mercado Livre publicada no canal ' + destinationName + ': ' + pending.name, now);
           await tg.sendMessage(msg.chat.id, '✅ Oferta publicada no canal ' + destinationName + '.');
         } catch (e) {
-          await tg.sendMessage(msg.chat.id, '⚠️ Não consegui publicar. A prévia continua pendente para você tentar novamente. Erro: ' + escapeHtml((e as Error).message));
+          await tg.sendMessage(msg.chat.id, '⚠️ Não consegui confirmar o resultado da publicação. Para evitar duplicidade, bloqueei uma nova tentativa automática. Confira o canal antes de qualquer nova ação. Detalhe: ' + escapeHtml((e as Error).message));
         }
         break;
       }
       case '/mlcancelar': {
         const id = text.replace(/^\/mlcancelar(@\w+)?\s*/i, '').trim();
+        const pending = (state.mercadoLivrePending ?? []).find((p) => p.id === id);
+        if (pending?.publicationStatus === 'publicando') {
+          await tg.sendMessage(msg.chat.id, '⚠️ Não posso cancelar automaticamente esta oferta porque o envio já foi iniciado e o resultado é incerto. Confira o canal para evitar duplicidade.');
+          break;
+        }
         const before = (state.mercadoLivrePending ?? []).length;
         state.mercadoLivrePending = (state.mercadoLivrePending ?? []).filter((p) => p.id !== id);
         await tg.sendMessage(msg.chat.id, before === state.mercadoLivrePending.length ? 'Não encontrei essa prévia pendente.' : 'Prévia cancelada. Nada foi publicado.');
