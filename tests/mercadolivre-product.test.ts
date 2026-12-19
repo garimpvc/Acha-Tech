@@ -34,12 +34,14 @@ describe('extração pública do Mercado Livre', () => {
     });
   });
 
+  it('usa título da página e entende vendas compactas em milhares e milhões', () => {
+    const thousands = parseMercadoLivreProductHtml('<title>Brinquedo educativo infantil - Mercado Livre</title><div>2,5 mil vendidos</div>');
+    expect(thousands.name).toBe('Brinquedo educativo infantil');
+    expect(thousands.sales).toBe(2500);
+    expect(thousands.niche).toBe('infantil');
 
-  it('usa título da página e entende vendas compactas quando os metadados não existem', () => {
-    const data = parseMercadoLivreProductHtml('<title>Brinquedo educativo infantil - Mercado Livre</title><div>2,5 mil vendidos</div>');
-    expect(data.name).toBe('Brinquedo educativo infantil');
-    expect(data.sales).toBe(2500);
-    expect(data.niche).toBe('infantil');
+    const millions = parseMercadoLivreProductHtml('<title>Garrafa térmica inox - Mercado Livre</title><div>1,2 milhões vendidos</div>');
+    expect(millions.sales).toBe(1_200_000);
   });
 
   it('não inventa dados ausentes e usa canal geral quando não é infantil', () => {
@@ -90,6 +92,25 @@ describe('extração pública do Mercado Livre', () => {
     };
     await expect(prepareMercadoLivreLinkPreview('https://meli.la/abc', fetcher))
       .rejects.toThrow('domínios oficiais');
+  });
+
+  it('aceita somente imagens HTTPS hospedadas na infraestrutura de imagens do Mercado Livre', () => {
+    const safe = parseMercadoLivreProductHtml('<meta property="og:title" content="Patinete infantil"><meta property="og:image" content="https://http2.mlstatic.com/D_NQ_NP_123.webp">');
+    expect(safe.image).toBe('https://http2.mlstatic.com/D_NQ_NP_123.webp');
+
+    const external = parseMercadoLivreProductHtml('<meta property="og:title" content="Patinete infantil"><meta property="og:image" content="https://example.com/image.jpg">');
+    expect(external.image).toBeNull();
+
+    const insecure = parseMercadoLivreProductHtml('<meta property="og:title" content="Patinete infantil"><meta property="og:image" content="http://http2.mlstatic.com/image.jpg">');
+    expect(insecure.image).toBeNull();
+  });
+
+  it('aceita imagem JSON-LD em objeto somente quando a URL é confiável', () => {
+    const trusted = parseMercadoLivreProductHtml('<script type="application/ld+json">{"@type":"Product","name":"Patinete infantil","image":{"url":"https://http2.mlstatic.com/item.webp"}}</script>');
+    expect(trusted.image).toBe('https://http2.mlstatic.com/item.webp');
+
+    const untrusted = parseMercadoLivreProductHtml('<script type="application/ld+json">{"@type":"Product","name":"Patinete infantil","image":{"url":"https://example.com/item.webp"}}</script>');
+    expect(untrusted.image).toBeNull();
   });
 
   it('bloqueia HTML sem nome identificável', () => {
