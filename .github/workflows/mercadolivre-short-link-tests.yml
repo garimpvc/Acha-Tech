@@ -7,13 +7,12 @@ on:
       - 'src/mercadolivre-preview.ts'
       - 'src/mercadolivre-product.ts'
       - 'src/bot.ts'
+      - 'src/types.ts'
+      - 'src/store.ts'
       - 'tests/mercadolivre-short-link.test.ts'
       - 'tests/mercadolivre-preview.test.ts'
-      - 'tests/mercadolivre-product.test.ts tests/mercadolivre-approval.test.ts'
+      - 'tests/mercadolivre-product.test.ts'
       - 'tests/mercadolivre-approval.test.ts'
-      - 'scripts/mercadolivre-preview.ts'
-      - 'package.json'
-      - 'package-lock.json'
       - '.github/workflows/mercadolivre-short-link-tests.yml'
   push:
     branches:
@@ -23,12 +22,12 @@ on:
       - 'src/mercadolivre-preview.ts'
       - 'src/mercadolivre-product.ts'
       - 'src/bot.ts'
+      - 'src/types.ts'
+      - 'src/store.ts'
       - 'tests/mercadolivre-short-link.test.ts'
       - 'tests/mercadolivre-preview.test.ts'
       - 'tests/mercadolivre-product.test.ts'
-      - 'scripts/mercadolivre-preview.ts'
-      - 'package.json'
-      - 'package-lock.json'
+      - 'tests/mercadolivre-approval.test.ts'
       - '.github/workflows/mercadolivre-short-link-tests.yml'
 
 permissions:
@@ -45,5 +44,5 @@ jobs:
           node-version: 22
           cache: npm
       - run: npm ci
-      - run: npx vitest run tests/mercadolivre-short-link.test.ts tests/mercadolivre-preview.test.ts tests/mercadolivre-product.test.ts
+      - run: npx vitest run tests/mercadolivre-short-link.test.ts tests/mercadolivre-preview.test.ts tests/mercadolivre-product.test.ts tests/mercadolivre-approval.test.ts
       - run: npm run typecheck
