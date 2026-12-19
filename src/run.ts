@@ -54,7 +54,7 @@ export async function runOnce(deps: RunDeps): Promise<State> {
       const me = await tg.getMe();
       state.telegram.botUsername = me.username;
       const updates = await tg.getUpdates(state.telegram.offset);
-      await handleUpdates(updates, state, config, env, tg, now);
+      await handleUpdates(updates, state, config, env, tg, now, () => saveState(dataPath, state, env.dashboardPassword!));
       state.health.telegram = health(
         true,
         state.telegram.channelId || state.telegram.infantilChannelId
