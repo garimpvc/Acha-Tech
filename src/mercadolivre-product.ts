@@ -92,7 +92,7 @@ export function parseMercadoLivreProductHtml(html: string): MercadoLivreProductD
   const offers = Array.isArray(offersRaw) ? (offersRaw[0] as Record<string, unknown> | undefined) : offersRaw as Record<string, unknown> | undefined;
   const aggregate = product.aggregateRating as Record<string, unknown> | undefined;
 
-  const titleTag = html.match(/<title[^>]*>([\\s\\S]*?)<\\/title>/i)?.[1];
+  const titleTag = html.match(/<title[^>]*>([\s\S]*?)<\/title>/i)?.[1];
   const rawName = meta(html, 'og:title') ?? meta(html, 'twitter:title') ?? (typeof product.name === 'string' ? product.name : null) ?? (titleTag ? decode(titleTag.replace(/<[^>]+>/g, '')).trim() : null);
   const name = rawName?.replace(/\s*[|–-]\s*Mercado Livre.*$/i, '').replace(/\s*\|\s*MercadoLibre.*$/i, '').trim();
   if (!name || name.length < 4 || /^(mercado livre|mercadolivre)$/i.test(name)) {
