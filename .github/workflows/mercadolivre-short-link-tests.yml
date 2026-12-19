@@ -18,6 +18,8 @@ on:
       - 'tests/github-checkpoint.test.ts'
       - '.github/workflows/mercadolivre-short-link-tests.yml'
       - '.github/workflows/acha-tech.yml'
+      - '.github/workflows/mercadolivre-preview-only.yml'
+      - 'scripts/mercadolivre-preview-bot.mjs'
   push:
     branches:
       - feature/ml-preview-current-main
