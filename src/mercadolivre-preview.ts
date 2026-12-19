@@ -10,7 +10,6 @@ export interface MercadoLivrePreviewInput {
   rating?: number | null;
   sales?: number;
   niche?: string;
-  image: string | null;
 }
 export interface MercadoLivrePreview {
   affiliateUrl: string;
@@ -23,6 +22,7 @@ export interface MercadoLivrePreview {
   rating?: number | null;
   sales?: number | null;
   niche?: string;
+  image: string | null;
 }
 
 export async function prepareMercadoLivrePreview(
