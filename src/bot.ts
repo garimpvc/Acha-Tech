@@ -6,6 +6,7 @@ import { brl, escapeHtml } from './copy.ts';
 import { summarize } from './reports.ts';
 import { localDay } from './time.ts';
 import { log } from './store.ts';
+import { prepareMercadoLivreLinkPreview } from './mercadolivre-preview.ts';
 
 export const HELP = [
   '<b>Garimpei pra Você — comandos</b>',
@@ -15,6 +16,7 @@ export const HELP = [
   '/pausar — para de postar',
   '/retomar — volta a postar',
   '/agora — libera a próxima rodada dos dois canais',
+  '/mlprevia LINK — identifica o produto e monta uma prévia privada do Mercado Livre, sem publicar',
   '/geral — direciona os próximos links manuais para o canal geral',
   '/infantil — direciona os próximos links manuais para o canal infantil',
   '/fila — mostra os links que você mandou e ainda vão sair',
@@ -183,6 +185,38 @@ export async function handleUpdates(updates: TgUpdate[], state: State, config: C
         state.schedule.nextPostAt = null;
         await tg.sendMessage(msg.chat.id, 'Ok! Liberei a próxima rodada dos dois canais (se estiverem conectados e dentro da janela).');
         break;
+      case '/mlprevia': {
+        try {
+          const affiliateUrl = text.replace(/^\\/mlprevia(@\\w+)?\\s*/i, '').trim();
+          if (!affiliateUrl || /\\s/.test(affiliateUrl)) {
+            throw new Error('Envie somente o link curto de afiliada do Mercado Livre.');
+          }
+          const preview = await prepareMercadoLivreLinkPreview(affiliateUrl);
+          const details = [
+            `<b>Produto identificado:</b> ${escapeHtml(preview.name)}`,
+            `<b>Canal sugerido:</b> ${preview.niche === 'infantil' ? 'Infantil' : 'Geral'}`,
+            `<b>Preço atual:</b> ${preview.price !== null ? brl(preview.price) : 'não localizado na página'}`,
+            `<b>Preço anterior:</b> ${preview.originalPrice !== null ? brl(preview.originalPrice) : 'não localizado na página'}`,
+            `<b>Avaliação:</b> ${preview.rating !== null && preview.rating !== undefined ? preview.rating.toFixed(1).replace('.', ',') : 'não localizada'}`,
+            `<b>Vendas:</b> ${preview.sales !== null && preview.sales !== undefined ? preview.sales.toLocaleString('pt-BR') : 'não localizadas'}`,
+          ];
+          await tg.sendMessage(msg.chat.id, [
+            '<b>🧪 PRÉVIA DO MERCADO LIVRE — NÃO PUBLICADA</b>',
+            '',
+            ...details,
+            '',
+            `<b>Destino identificado:</b> ${escapeHtml(preview.productUrl)}`,
+            '<b>Link de afiliado preservado:</b> ' + escapeHtml(preview.affiliateUrl),
+            '',
+            preview.caption,
+            '',
+            '⚠️ Esta é somente uma prévia privada. Nada foi enviado aos canais nem entrou na fila. Confira os dados antes de qualquer publicação.',
+          ].join('\\n'));
+        } catch (e) {
+          await tg.sendMessage(msg.chat.id, '⚠️ ' + escapeHtml((e as Error).message) + '\\n\\nEnvie assim:\\n<code>/mlprevia https://meli.la/SEU-LINK</code>');
+        }
+        break;
+      }
       case '/geral':
         state.telegram.manualTarget = 'geral';
         await tg.sendMessage(msg.chat.id, 'Os próximos links manuais irão para o canal Geral.');
