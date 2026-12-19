@@ -91,15 +91,20 @@ export function parseMercadoLivreProductHtml(html: string): MercadoLivreProductD
   }
 
   const price = numeric(meta(html, 'product:price:amount') ?? meta(html, 'og:price:amount') ?? offers?.price);
-  const originalPrice = firstNumber(html, [
+  const originalRaw = firstNumber(html, [
     /["'](?:original_price|originalPrice|price_before_discount|priceBeforeDiscount)["']\s*:\s*["']?(\d+(?:[.,]\d+)?)/i,
     /(?:preço\s+original|preço\s+sem\s+desconto)[^\d]{0,30}(\d+[.,]\d{2})/i,
   ]);
+  const originalPrice = price !== null && originalRaw !== null
+    ? [originalRaw, originalRaw / 100, originalRaw / 1000, originalRaw / 100000]
+        .map(value => Math.round(value * 100) / 100)
+        .filter(value => value > price && value <= price * 20)
+        .sort((x, y) => x - y)[0] ?? null
+    : null;
   const rating = numeric(meta(html, 'rating') ?? aggregate?.ratingValue);
-  const sales = firstNumber(html, [
-    /["'](?:sold_quantity|soldQuantity|sales|total_sold)["']\s*:\s*["']?(\d+)/i,
-    /(\d{1,3}(?:\.\d{3})*)\s+vendidos/i,
-  ]);
+  const soldRaw = html.match(/["'](?:sold_quantity|soldQuantity|sales|total_sold)["']\s*:\s*["']?(\d+)/i)?.[1];
+  const soldLabel = html.match(/(\d{1,3}(?:\.\d{3})*)\s+vendidos/i)?.[1];
+  const sales = soldRaw ? Number(soldRaw) : soldLabel ? Number(soldLabel.replace(/\./g, '')) : null;
   const image = meta(html, 'og:image') ?? (typeof product.image === 'string' ? product.image : Array.isArray(product.image) && typeof product.image[0] === 'string' ? product.image[0] : null);
   return {
     name,
