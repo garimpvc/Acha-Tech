@@ -90,7 +90,7 @@ export function reportText(state: State, config: Config, now: Date): string {
   ].join('\n');
 }
 
-export async function handleUpdates(updates: TgUpdate[], state: State, config: Config, env: Env, tg: TelegramClient, now: Date, persistState: () => Promise<void> = async () => {}): Promise<void> {
+export async function handleUpdates(updates: TgUpdate[], state: State, config: Config, env: Env, tg: TelegramClient, now: Date, persistState: () => Promise<void>): Promise<void> {
   for (const u of updates) {
     state.telegram.offset = Math.max(state.telegram.offset, u.update_id + 1);
 
@@ -255,11 +255,13 @@ export async function handleUpdates(updates: TgUpdate[], state: State, config: C
           await tg.sendMessage(msg.chat.id, 'Não publiquei: o canal ' + destinationName + ' não está conectado ao bot.');
           break;
         }
+        let persistedBeforeSend = false;
         try {
           // Grava o estado antes do envio. Se o processo cair após o Telegram aceitar,
           // o rascunho continuará bloqueado como resultado incerto, sem reenvio automático.
           pending.publicationStatus = 'publicando';
           await persistState();
+          persistedBeforeSend = true;
           if (pending.image) {
             await tg.sendOffer(destinationId, pending.caption, pending.affiliateUrl, 'Ver no Mercado Livre', pending.image);
           } else {
@@ -271,7 +273,12 @@ export async function handleUpdates(updates: TgUpdate[], state: State, config: C
           log(state, 'info', 'Oferta do Mercado Livre publicada no canal ' + destinationName + ': ' + pending.name, now);
           await tg.sendMessage(msg.chat.id, '✅ Oferta publicada no canal ' + destinationName + '.');
         } catch (e) {
-          await tg.sendMessage(msg.chat.id, '⚠️ Não consegui confirmar o resultado da publicação. Para evitar duplicidade, bloqueei uma nova tentativa automática. Confira o canal antes de qualquer nova ação. Detalhe: ' + escapeHtml((e as Error).message));
+          if (!persistedBeforeSend) {
+            pending.publicationStatus = 'pendente';
+            await tg.sendMessage(msg.chat.id, '⚠️ Não enviei a oferta porque não consegui salvar a proteção contra duplicidade. Tente novamente mais tarde. Detalhe: ' + escapeHtml((e as Error).message));
+          } else {
+            await tg.sendMessage(msg.chat.id, '⚠️ Não consegui confirmar o resultado da publicação. Para evitar duplicidade, bloqueei uma nova tentativa automática. Confira o canal antes de qualquer nova ação. Detalhe: ' + escapeHtml((e as Error).message));
+          }
         }
         break;
       }
