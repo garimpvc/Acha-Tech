@@ -34,12 +34,14 @@ describe('extração pública do Mercado Livre', () => {
     });
   });
 
+  it('usa título da página e entende vendas compactas em milhares e milhões', () => {
+    const thousands = parseMercadoLivreProductHtml('<title>Brinquedo educativo infantil - Mercado Livre</title><div>2,5 mil vendidos</div>');
+    expect(thousands.name).toBe('Brinquedo educativo infantil');
+    expect(thousands.sales).toBe(2500);
+    expect(thousands.niche).toBe('infantil');
 
-  it('usa título da página e entende vendas compactas quando os metadados não existem', () => {
-    const data = parseMercadoLivreProductHtml('<title>Brinquedo educativo infantil - Mercado Livre</title><div>2,5 mil vendidos</div>');
-    expect(data.name).toBe('Brinquedo educativo infantil');
-    expect(data.sales).toBe(2500);
-    expect(data.niche).toBe('infantil');
+    const millions = parseMercadoLivreProductHtml('<title>Garrafa térmica inox - Mercado Livre</title><div>1,2 milhões vendidos</div>');
+    expect(millions.sales).toBe(1_200_000);
   });
 
   it('não inventa dados ausentes e usa canal geral quando não é infantil', () => {
