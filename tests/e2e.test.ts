@@ -74,7 +74,7 @@ describe('Um dia inteiro do robô (simulado)', () => {
     // os links que você mandou ao bot saem primeiro, exatamente como vieram
     expect(ok[0].link).toBe('https://s.shopee.com.br/demoLink1');
     expect(ok[1].link).toBe('https://s.shopee.com.br/demoLink2');
-    expect(ok[0].name).toBe('Ventilador Turbo Demonstração'); // nome que você mandou
+    expect(ok[0].name).toBe('Organizador de Gaveta Demonstração'); // nome que você mandou
     expect(ok[0].price).toBe(189.9);
     expect(ok[1].name).toBe('Luminária LED Recarregável de Mesa'); // nome lido da página
     expect(s.queue.every((q) => q.status === 'postado')).toBe(true);
@@ -99,7 +99,7 @@ describe('Um dia inteiro do robô (simulado)', () => {
 
     // arquivo salvo só abre com a senha
     const sealed = JSON.parse(readFileSync(dataPath, 'utf8'));
-    expect(JSON.stringify(sealed)).not.toContain('Ventilador');
+    expect(JSON.stringify(sealed)).not.toContain('Organizador de Gaveta');
     const reopened = await open<State>(sealed, 'teste');
     expect(reopened.posts.length).toBe(s.posts.length);
   }, 120_000);
