@@ -187,33 +187,33 @@ export async function handleUpdates(updates: TgUpdate[], state: State, config: C
         break;
       case '/mlprevia': {
         try {
-          const affiliateUrl = text.replace(/^\\/mlprevia(@\\w+)?\\s*/i, '').trim();
-          if (!affiliateUrl || /\\s/.test(affiliateUrl)) {
+          const affiliateUrl = text.replace(/^\/mlprevia(@\w+)?\s*/i, '').trim();
+          if (!affiliateUrl || /\s/.test(affiliateUrl)) {
             throw new Error('Envie somente o link curto de afiliada do Mercado Livre.');
           }
           const preview = await prepareMercadoLivreLinkPreview(affiliateUrl);
           const details = [
-            `<b>Produto identificado:</b> ${escapeHtml(preview.name)}`,
-            `<b>Canal sugerido:</b> ${preview.niche === 'infantil' ? 'Infantil' : 'Geral'}`,
-            `<b>Preço atual:</b> ${preview.price !== null ? brl(preview.price) : 'não localizado na página'}`,
-            `<b>Preço anterior:</b> ${preview.originalPrice !== null ? brl(preview.originalPrice) : 'não localizado na página'}`,
-            `<b>Avaliação:</b> ${preview.rating !== null && preview.rating !== undefined ? preview.rating.toFixed(1).replace('.', ',') : 'não localizada'}`,
-            `<b>Vendas:</b> ${preview.sales !== null && preview.sales !== undefined ? preview.sales.toLocaleString('pt-BR') : 'não localizadas'}`,
+            \`<b>Produto identificado:</b> \${escapeHtml(preview.name)}\`,
+            \`<b>Canal sugerido:</b> \${preview.niche === 'infantil' ? 'Infantil' : 'Geral'}\`,
+            \`<b>Preço atual:</b> \${preview.price !== null ? brl(preview.price) : 'não localizado na página'}\`,
+            \`<b>Preço anterior:</b> \${preview.originalPrice !== null ? brl(preview.originalPrice) : 'não localizado na página'}\`,
+            \`<b>Avaliação:</b> \${preview.rating !== null && preview.rating !== undefined ? preview.rating.toFixed(1).replace('.', ',') : 'não localizada'}\`,
+            \`<b>Vendas:</b> \${preview.sales !== null && preview.sales !== undefined ? preview.sales.toLocaleString('pt-BR') : 'não localizadas'}\`,
           ];
           await tg.sendMessage(msg.chat.id, [
             '<b>🧪 PRÉVIA DO MERCADO LIVRE — NÃO PUBLICADA</b>',
             '',
             ...details,
             '',
-            `<b>Destino identificado:</b> ${escapeHtml(preview.productUrl)}`,
+            \`<b>Destino identificado:</b> \${escapeHtml(preview.productUrl)}\`,
             '<b>Link de afiliado preservado:</b> ' + escapeHtml(preview.affiliateUrl),
             '',
             preview.caption,
             '',
             '⚠️ Esta é somente uma prévia privada. Nada foi enviado aos canais nem entrou na fila. Confira os dados antes de qualquer publicação.',
-          ].join('\\n'));
+          ].join('\n'));
         } catch (e) {
-          await tg.sendMessage(msg.chat.id, '⚠️ ' + escapeHtml((e as Error).message) + '\\n\\nEnvie assim:\\n<code>/mlprevia https://meli.la/SEU-LINK</code>');
+          await tg.sendMessage(msg.chat.id, '⚠️ ' + escapeHtml((e as Error).message) + '\n\nEnvie assim:\n<code>/mlprevia https://meli.la/SEU-LINK</code>');
         }
         break;
       }
