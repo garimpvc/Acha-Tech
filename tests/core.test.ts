@@ -174,13 +174,14 @@ describe('Criptografia', () => {
   });
 });
 
-describe('Chamadas por nicho', () => {
-  it('não usa chamada de rotina para produtos infantis', () => {
-    const wipes = Array.from({ length: 12 }, (_, seed) => pickHook('infantil', seed, 'Lenço umedecido'));
-    expect(wipes.some((hook) => /mamãe|maternidade|enxoval/i.test(hook))).toBe(false);
-    expect(wipes.some((hook) => /higiene|cuidados|rotina do bebê/i.test(hook))).toBe(true);
-    expect(pickHook('infantil', 0, 'Body bebê')).toContain('babies');
-    expect(pickHook('infantil', 0, 'Bolsa maternidade')).toContain('Mamãe');
+describe('Chamada padronizada', () => {
+  it('usa exatamente a mesma frase neutra para qualquer nicho e produto', () => {
+    const expected = '🛍️ Olha só este achadinho!';
+    expect(pickHook('infantil', 0, 'Bolsa maternidade')).toBe(expected);
+    expect(pickHook('cozinha', 5, 'Panela')).toBe(expected);
+    expect(pickHook('organizacao', 12, 'Caixa organizadora')).toBe(expected);
+    expect(pickHook('decoracao', 99, 'Luminária')).toBe(expected);
+    expect(pickHook('manual', 2, 'Produto qualquer')).toBe(expected);
   });
 });
 
