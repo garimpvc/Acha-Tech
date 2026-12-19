@@ -17,6 +17,7 @@ on:
       - 'tests/mercadolivre-approval.test.ts'
       - 'tests/github-checkpoint.test.ts'
       - '.github/workflows/mercadolivre-short-link-tests.yml'
+      - '.github/workflows/acha-tech.yml'
   push:
     branches:
       - feature/ml-preview-current-main
@@ -35,6 +36,7 @@ on:
       - 'tests/mercadolivre-approval.test.ts'
       - 'tests/github-checkpoint.test.ts'
       - '.github/workflows/mercadolivre-short-link-tests.yml'
+      - '.github/workflows/acha-tech.yml'
 
 permissions:
   contents: read
