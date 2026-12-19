@@ -7,7 +7,7 @@ import { ShopeeClient, type FetchLike } from './shopee.ts';
 import { TelegramClient } from './telegram.ts';
 import { refreshCatalog, normalizeOffer, scoreProduct, passesFilters, matchesNiche } from './catalog.ts';
 import { shouldPost, pickCandidates, registerPost } from './scheduler.ts';
-import { aiHook, buildCaption, escapeHtml, pickHook } from './copy.ts';
+import { buildCaption, escapeHtml, pickHook } from './copy.ts';
 import { downloadImage, renderCard } from './card.ts';
 import { enrichShopee } from './shopeelink.ts';
 import { APP_TAG, fetchReport } from './reports.ts';
@@ -274,11 +274,8 @@ async function postShopee(
 
     base.link = link;
 
-    const fallbackHook = pickHook(p.niche, Math.floor(random() * 1000), p.name);
-    // No Infantil, a frase é determinística por categoria; a IA não pode trocar bebê por mãe ou inventar contexto.
-    const hook = p.niche === 'infantil'
-      ? fallbackHook
-      : await aiHook(env.anthropicKey, p.name, fallbackHook, fetcher);
+    // Chamada padronizada e neutra para todos os produtos; sem geração contextual por IA.
+    const hook = pickHook(p.niche, 0, p.name);
 
     const caption = buildCaption({
       hook,
