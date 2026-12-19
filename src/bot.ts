@@ -6,6 +6,7 @@ import { brl, escapeHtml } from './copy.ts';
 import { summarize } from './reports.ts';
 import { localDay } from './time.ts';
 import { log } from './store.ts';
+import { prepareMercadoLivrePreview, parseMercadoLivrePreviewCommand } from './mercadolivre-preview.ts';
 
 export const HELP = [
   '<b>Garimpei pra Você — comandos</b>',
@@ -15,6 +16,7 @@ export const HELP = [
   '/pausar — para de postar',
   '/retomar — volta a postar',
   '/agora — posta na próxima rodada, sem esperar o intervalo',
+  '/mlprevia LINK | NOME | PREÇO | PREÇO ANTERIOR | NOTA | VENDAS | NICHO — monta uma prévia privada do Mercado Livre, sem publicar',
   '/fila — mostra os links que você mandou e ainda vão sair',
   '/limpar — esvazia a fila de links',
   '',
@@ -155,6 +157,25 @@ export async function handleUpdates(updates: TgUpdate[], state: State, config: C
         state.schedule.nextPostAt = null;
         await tg.sendMessage(msg.chat.id, 'Ok! Vou postar na próxima rodada (se estiver dentro da janela de horário).');
         break;
+      case '/mlprevia': {
+        try {
+          const input = parseMercadoLivrePreviewCommand(text);
+          const preview = await prepareMercadoLivrePreview(input);
+          await tg.sendMessage(msg.chat.id, [
+            '<b>🧪 PRÉVIA DO MERCADO LIVRE — NÃO PUBLICADA</b>',
+            '',
+            `<b>Destino identificado:</b> ${escapeHtml(preview.productUrl)}`,
+            `<b>Link de afiliado preservado:</b> ${escapeHtml(preview.affiliateUrl)}`,
+            '',
+            preview.caption,
+            '',
+            '⚠️ Esta é somente uma prévia privada. Nada foi enviado aos canais nem entrou na fila.',
+          ].join('\\n'));
+        } catch (e) {
+          await tg.sendMessage(msg.chat.id, `⚠️ ${escapeHtml((e as Error).message)}\\n\\nExemplo:\\n<code>/mlprevia https://meli.la/SEU-LINK | Nome do produto | 52,90 | 78,99 | 4,6 | 50000 | infantil</code>`);
+        }
+        break;
+      }
       case '/fila': {
         const pend = state.queue.filter((m) => m.status === 'pendente');
         await tg.sendMessage(
