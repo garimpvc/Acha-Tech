@@ -185,7 +185,7 @@ export async function handleUpdates(updates: TgUpdate[], state: State, config: C
             '⚠️ Esta é somente uma prévia privada. Nada foi enviado aos canais nem entrou na fila. Confira os dados antes de qualquer publicação.',
           ].join('\n'));
         } catch (e) {
-          await tg.sendMessage(msg.chat.id, \`⚠️ \${escapeHtml((e as Error).message)}\n\nEnvie assim:\n<code>/mlprevia https://meli.la/SEU-LINK</code>\`);
+          await tg.sendMessage(msg.chat.id, '⚠️ ' + escapeHtml((e as Error).message) + '\n\nEnvie assim:\n<code>/mlprevia https://meli.la/SEU-LINK</code>');
         }
         break;
       }
