@@ -129,4 +129,20 @@ describe('aprovação de ofertas Mercado Livre', () => {
     expect(tg.sendText).not.toHaveBeenCalled();
     expect(state.mercadoLivrePending).toHaveLength(1);
   });
+
+  
+  it('consulta prévia com publicação incerta sem reenviar', async () => {
+    const { state, tg, config, env } = setup();
+    state.mercadoLivrePending[0].publicationStatus = 'publicando';
+
+    await handleUpdates(update('/mlstatus draft-1'), state, config, env, tg, now, async () => {});
+
+    expect(tg.sendMessage).toHaveBeenCalledWith(
+      123,
+      expect.stringContaining('PUBLICAÇÃO INCERTA'),
+    );
+    expect(tg.sendOffer).not.toHaveBeenCalled();
+    expect(tg.sendText).not.toHaveBeenCalled();
+    expect(state.mercadoLivrePending).toHaveLength(1);
+  });
 });
