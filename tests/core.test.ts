@@ -451,3 +451,50 @@ describe('Regressões da deduplicação', () => {
     expect(pickCandidates(s, config, now, 2, 'geral')).toHaveLength(1);
   });
 });
+
+
+describe('Diversidade de produtos e famílias saturadas', () => {
+  it('não publica outro escorredor quando um escorredor saiu nos últimos cinco dias', () => {
+    const s = emptyState(new Date());
+    s.telegram.channelId = -100;
+    const now = new Date('2026-11-08T15:00:00Z');
+    s.posts = [{
+      id: 'old', at: new Date('2026-11-07T14:00:00Z').toISOString(), channel: 'telegram',
+      marketplace: 'shopee', productId: 'shopee:old', name: 'Escorredor de Pratos Inox 2 Andares',
+      price: 80, link: '', niche: 'cozinha', index: 80, ok: true,
+    }];
+    s.catalog.products = [
+      product({ id: 'shopee:new1', name: 'Escorredor de Louça Retrátil para Pia', niche: 'cozinha', index: 99 }),
+      product({ id: 'shopee:new2', name: 'Escorredor de Pratos Dobrável', niche: 'cozinha', index: 98 }),
+      product({ id: 'shopee:other', name: 'Porta Temperos Giratório', niche: 'cozinha', index: 70 }),
+    ];
+    expect(pickCandidates(s, config, now, 1, 'geral').map((x) => x.kind === 'shopee' ? x.product.id : x.item.id))
+      .toEqual(['shopee:other']);
+  });
+
+  it('não publica outra colmeia quando uma colmeia saiu nos últimos cinco dias', () => {
+    const s = emptyState(new Date());
+    s.telegram.channelId = -100;
+    const now = new Date('2026-11-08T15:00:00Z');
+    s.posts = [{
+      id: 'old', at: new Date('2026-11-07T14:00:00Z').toISOString(), channel: 'telegram',
+      marketplace: 'shopee', productId: 'shopee:old', name: 'Colmeia Organizadora para Gaveta 10 Nichos',
+      price: 20, link: '', niche: 'organizacao', index: 80, ok: true,
+    }];
+    s.catalog.products = [
+      product({ id: 'shopee:new1', name: 'Organizador Colmeia de Roupas Dobrável', niche: 'organizacao', index: 99 }),
+      product({ id: 'shopee:other', name: 'Prateleira Organizadora Multiuso', niche: 'organizacao', index: 70 }),
+    ];
+    expect(pickCandidates(s, config, now, 1, 'geral').map((x) => x.kind === 'shopee' ? x.product.id : x.item.id))
+      .toEqual(['shopee:other']);
+  });
+});
+
+describe('Novas buscas infantis', () => {
+  it('classifica corretamente os novos termos de busca infantil', () => {
+    expect(classifyInfantProduct('Brinquedo sensorial para bebê')).toBe('brinquedos');
+    expect(classifyInfantProduct('Tapete de atividades bebê')).toBe('brinquedos');
+    expect(classifyInfantProduct('Organizador de carrinho bebê')).toBe('passeio_bebe');
+    expect(classifyInfantProduct('Kit alimentação infantil')).toBe('alimentacao_bebe');
+  });
+});
