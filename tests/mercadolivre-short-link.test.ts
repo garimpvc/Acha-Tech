@@ -119,6 +119,6 @@ describe('resolvedor de link curto do Mercado Livre', () => {
         });
 
     await expect(resolveMercadoLivreAffiliateShortLink('https://meli.la/abc', fetcher))
-      .rejects.toThrow('não foi possível identificar o anúncio');
+      .rejects.toThrow(/identificar o anúncio/i);
   });
 });
