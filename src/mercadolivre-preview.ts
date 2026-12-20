@@ -86,8 +86,31 @@ export function parseMercadoLivrePreviewCommand(text: string): MercadoLivrePrevi
 export async function prepareMercadoLivreLinkPreview(
   affiliateUrl: string,
   fetcher: MercadoLivreLinkFetch = fetch,
+  fallbackProductUrl?: string,
 ): Promise<MercadoLivrePreview> {
-  const resolved = await resolveMercadoLivreAffiliateShortLink(affiliateUrl, fetcher);
+  let resolved: { affiliateUrl: string; productUrl: string };
+  try {
+    resolved = await resolveMercadoLivreAffiliateShortLink(affiliateUrl, fetcher);
+  } catch (error) {
+    const message = error instanceof Error ? error.message : '';
+    if (!fallbackProductUrl || !message.includes('HTTP 403')) throw error;
+
+    // O link público alternativo serve apenas para consultar o anúncio.
+    // O link especial original continua sendo o único link da legenda/botão.
+    let product: URL;
+    try {
+      product = new URL(fallbackProductUrl);
+    } catch {
+      throw new Error('Informe também um link público válido do anúncio do Mercado Livre.');
+    }
+    const host = product.hostname.toLowerCase();
+    if (product.protocol !== 'https:' || product.username || product.password ||
+        (product.port && product.port !== '443') ||
+        !(host === 'mercadolivre.com.br' || host.endsWith('.mercadolivre.com.br'))) {
+      throw new Error('O link alternativo precisa ser HTTPS e pertencer ao domínio oficial mercadolivre.com.br.');
+    }
+    resolved = { affiliateUrl: affiliateUrl.trim(), productUrl: product.toString() };
+  }
   const html = await fetchMercadoLivreProductPage(resolved.productUrl, fetcher);
   const data = parseMercadoLivreProductHtml(html);
   const discount = data.price !== null && data.originalPrice !== null
