@@ -122,7 +122,7 @@ describe('extração pública do Mercado Livre', () => {
     let productHits = 0;
     const fetcher = async (url: string) => {
       if (url === 'https://meli.la/abc') {
-        return new Response(null, { status: 302, headers: { location: 'https://www.mercadolivre.com.br/p/MLB123' } });
+        return new Response(null, { status: 302, headers: { location: 'https://www.mercadolivre.com.br/p/MLB123456' } });
       }
       productHits++;
       if (productHits === 1) return new Response(null, { status: 200 });
