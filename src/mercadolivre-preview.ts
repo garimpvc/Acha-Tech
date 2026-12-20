@@ -88,6 +88,7 @@ export async function prepareMercadoLivreLinkPreview(
   affiliateUrl: string,
   fetcher: MercadoLivreLinkFetch = fetch,
   fallbackProductUrl?: string,
+  mercadoLivreAccessToken?: string,
 ): Promise<MercadoLivrePreview> {
   let resolved: { affiliateUrl: string; productUrl: string };
   try {
@@ -114,7 +115,7 @@ export async function prepareMercadoLivreLinkPreview(
   }
   // A API oficial pode fornecer preço, desconto e imagens mesmo quando o HTML público
   // entrega apenas o título ou uma página parcial para acessos automatizados.
-  const apiResult = await fetchMercadoLivreProductApi(resolved.productUrl, fetcher);
+  const apiResult = await fetchMercadoLivreProductApi(resolved.productUrl, fetcher, mercadoLivreAccessToken);
   const apiData = apiResult.data;
   const diagnostics: string[] = apiResult.diagnostic ? [apiResult.diagnostic] : [];
   let htmlData: ReturnType<typeof parseMercadoLivreProductHtml> | null = null;
