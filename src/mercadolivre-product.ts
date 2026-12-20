@@ -260,31 +260,41 @@ export function parseMercadoLivreProductHtml(html: string): MercadoLivreProductD
 }
 
 /** Consulta primeiro a API pública oficial de itens; o HTML fica como fonte complementar. */
+export interface MercadoLivreProductApiResult {
+  data: Partial<MercadoLivreProductData> | null;
+  diagnostic: string | null;
+}
+
 export async function fetchMercadoLivreProductApi(
   productUrl: string,
   fetcher: MercadoLivreLinkFetch = fetch,
-): Promise<Partial<MercadoLivreProductData> | null> {
+  accessToken?: string,
+): Promise<MercadoLivreProductApiResult> {
   let itemId: string | null = null;
   try {
     const url = new URL(productUrl);
     const match = (url.pathname + url.search).match(/\bMLB-?(\d{6,})\b/i);
     if (match) itemId = 'MLB' + match[1];
-  } catch { return null; }
-  if (!itemId) return null;
+  } catch { return { data: null, diagnostic: 'Não foi possível interpretar o endereço do anúncio.' }; }
+  if (!itemId) return { data: null, diagnostic: 'O ID MLB do anúncio não foi encontrado no endereço público.' };
 
   try {
+    const headers: Record<string, string> = {
+      'accept': 'application/json',
+      'user-agent': 'GarimpeiPraVoce/1.0 (product preview)',
+    };
+    if (accessToken) headers.authorization = `Bearer ${accessToken}`;
     const response = await fetcher(`https://api.mercadolibre.com/items/${itemId}`, {
       method: 'GET',
-      headers: {
-        'accept': 'application/json',
-        'user-agent': 'GarimpeiPraVoce/1.0 (public item preview)',
-      },
+      headers,
       signal: AbortSignal.timeout(10000),
     });
-    if (!response.ok) return null;
+    if (!response.ok) return { data: null, diagnostic: `API oficial do Mercado Livre respondeu HTTP ${response.status}.` };
     const item = await response.json() as Record<string, unknown>;
     if (typeof item.id !== 'string' || item.id.toUpperCase() !== itemId ||
-        typeof item.title !== 'string' || item.title.trim().length < 4) return null;
+        typeof item.title !== 'string' || item.title.trim().length < 4) {
+      return { data: null, diagnostic: 'A API oficial respondeu, mas não trouxe os campos esperados do anúncio.' };
+    }
 
     const pictures = Array.isArray(item.pictures) ? item.pictures : [];
     const image = safeProductImage(item.thumbnail) ??
@@ -296,16 +306,19 @@ export async function fetchMercadoLivreProductApi(
       ? item.sold_quantity : null;
 
     return {
-      name: item.title.trim(),
-      price,
-      originalPrice,
-      sales,
-      image,
-      niche: inferMercadoLivreNiche(item.title),
+      data: {
+        name: item.title.trim(),
+        price,
+        originalPrice,
+        sales,
+        image,
+        niche: inferMercadoLivreNiche(item.title),
+      },
+      diagnostic: null,
     };
-  } catch {
-    // A API pública pode limitar a consulta; o parser do HTML continua como fallback.
-    return null;
+  } catch (error) {
+    const reason = error instanceof Error ? error.message : 'falha inesperada';
+    return { data: null, diagnostic: `Falha ao consultar a API oficial: ${reason.slice(0, 140)}.` };
   }
 }
 
