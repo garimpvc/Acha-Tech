@@ -1,6 +1,6 @@
 import { resolveMercadoLivreAffiliateShortLink, type MercadoLivreLinkFetch } from './mercadolivre-short-link.ts';
 import { buildCaption, pickHook } from './copy.ts';
-import { fetchMercadoLivreProductPage, parseMercadoLivreProductHtml } from './mercadolivre-product.ts';
+import { fetchMercadoLivreProductApi, fetchMercadoLivreProductPage, parseMercadoLivreProductHtml } from './mercadolivre-product.ts';
 
 export interface MercadoLivrePreviewInput {
   affiliateUrl: string;
@@ -111,8 +111,26 @@ export async function prepareMercadoLivreLinkPreview(
     }
     resolved = { affiliateUrl: affiliateUrl.trim(), productUrl: product.toString() };
   }
-  const html = await fetchMercadoLivreProductPage(resolved.productUrl, fetcher);
-  const data = parseMercadoLivreProductHtml(html);
+  // A API oficial pode fornecer preço, desconto e imagens mesmo quando o HTML público
+  // entrega apenas o título ou uma página parcial para acessos automatizados.
+  const apiData = await fetchMercadoLivreProductApi(resolved.productUrl, fetcher);
+  let htmlData: ReturnType<typeof parseMercadoLivreProductHtml> | null = null;
+  try {
+    const html = await fetchMercadoLivreProductPage(resolved.productUrl, fetcher);
+    htmlData = parseMercadoLivreProductHtml(html);
+  } catch (error) {
+    if (!apiData?.name) throw error;
+  }
+
+  const data = {
+    name: apiData?.name ?? htmlData!.name,
+    price: apiData?.price ?? htmlData?.price ?? null,
+    originalPrice: apiData?.originalPrice ?? htmlData?.originalPrice ?? null,
+    rating: apiData?.rating ?? htmlData?.rating ?? null,
+    sales: apiData?.sales ?? htmlData?.sales ?? null,
+    niche: apiData?.niche ?? htmlData?.niche ?? 'geral',
+    image: apiData?.image ?? htmlData?.image ?? null,
+  };
   const discount = data.price !== null && data.originalPrice !== null
     ? Math.round((1 - data.price / data.originalPrice) * 100) : 0;
   const generatedCaption = buildCaption({
