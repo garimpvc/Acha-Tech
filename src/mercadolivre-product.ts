@@ -164,9 +164,9 @@ function productImageFromHtml(html: string): string | null {
   const candidates: string[] = [];
 
   // Metadados e imagens com carregamento tardio (lazy loading).
-  for (const match of normalized.matchAll(/<(?:meta|img|source)\\b[^>]*>/gi)) {
+  for (const match of normalized.matchAll(/<(?:meta|img|source)\b[^>]*>/gi)) {
     const attrs = attributes(match[0]);
-    const tag = match[0].slice(1).split(/[\\s>]/, 1)[0].toLowerCase();
+    const tag = match[0].slice(1).split(/[\s>]/, 1)[0].toLowerCase();
     if (tag === 'meta') {
       const key = (attrs.property ?? attrs.name ?? attrs.itemprop ?? '').toLowerCase();
       if (['og:image', 'og:image:url', 'twitter:image', 'twitter:image:src', 'image'].includes(key)) {
@@ -178,7 +178,7 @@ function productImageFromHtml(html: string): string | null {
       }
       if (attrs.srcset) {
         for (const entry of attrs.srcset.split(',')) {
-          const url = entry.trim().split(/\\s+/)[0];
+          const url = entry.trim().split(/\s+/)[0];
           if (url) candidates.push(url);
         }
       }
@@ -186,7 +186,7 @@ function productImageFromHtml(html: string): string | null {
   }
 
   // Alguns layouts guardam a URL da foto somente no estado JavaScript.
-  const imageUrls = /(?:https?:)?\\/\\/(?:[a-z0-9-]+\\.)*mlstatic\\.com\\/[^"'\\s<>\\\\]+/gi;
+  const imageUrls = /(?:https?:)?\/\/(?:[a-z0-9-]+\.)*mlstatic\.com\/[^"'\s<>\\]+/gi;
   for (const match of normalized.matchAll(imageUrls)) {
     candidates.push(match[0].replace(/[),;]+$/, ''));
   }
