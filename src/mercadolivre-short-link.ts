@@ -85,6 +85,10 @@ export async function resolveMercadoLivreAffiliateShortLink(
     if (current.protocol !== 'https:' || !isAllowedHost(current.hostname) || !hasSafePort(current) || current.username || current.password) {
       throw new Error('O redirecionamento saiu dos domínios oficiais permitidos.');
     }
+    if (current.hostname.toLowerCase().endsWith('mercadolivre.com.br') &&
+        /\bMLB-?\d{6,}\b/i.test(current.pathname + current.search)) {
+      return { affiliateUrl, productUrl: current.toString() };
+    }
 
     const response = await fetcher(current.toString(), {
       method: 'GET',
@@ -120,12 +124,6 @@ export async function resolveMercadoLivreAffiliateShortLink(
     }
     if (!current.hostname.toLowerCase().endsWith('mercadolivre.com.br')) {
       throw new Error('O link curto não terminou em um endereço oficial do Mercado Livre Brasil.');
-    }
-
-    // Se o redirecionamento já chegou a uma URL com ID MLB, este é o anúncio.
-    // Não devemos rejeitá-la nem fazer uma segunda leitura desnecessária.
-    if (/\bMLB-?\d{6,}\b/i.test(current.pathname + current.search)) {
-      return { affiliateUrl, productUrl: current.toString() };
     }
 
     // Destinos intermediários (por exemplo /social/...) só são aceitos se
