@@ -133,6 +133,10 @@ function safeProductImage(value: unknown): string | null {
     if (url.protocol !== 'https:' || url.username || url.password ||
         (url.port && url.port !== '443') ||
         !(url.hostname === 'mlstatic.com' || url.hostname.endsWith('.mlstatic.com'))) return null;
+    // Imagens genéricas podem estar hospedadas no mesmo CDN do Mercado Livre.
+    // Não tratar logos, ícones, banners ou placeholders como foto do anúncio.
+    const path = decodeURIComponent(url.pathname).toLowerCase();
+    if (/(?:^|[\/_-])(logo|icon|favicon|avatar|banner|placeholder|no[-_]?image|sprite)(?:[\/_-]|\.)/.test(path)) return null;
     return url.toString();
   } catch { return null; }
 }
@@ -163,27 +167,34 @@ function productImageFromHtml(html: string): string | null {
     .replace(/\\x2f/gi, '/');
   const candidates: string[] = [];
 
-  // Metadados e imagens com carregamento tardio (lazy loading).
+  const productImages: string[] = [];
+  const metadataImages: string[] = [];
+  // Fotos em tags de produto têm prioridade sobre og:image, que às vezes é o logo do site.
   for (const match of normalized.matchAll(/<(?:meta|img|source)\b[^>]*>/gi)) {
     const attrs = attributes(match[0]);
     const tag = match[0].slice(1).split(/[\s>]/, 1)[0].toLowerCase();
     if (tag === 'meta') {
       const key = (attrs.property ?? attrs.name ?? attrs.itemprop ?? '').toLowerCase();
       if (['og:image', 'og:image:url', 'twitter:image', 'twitter:image:src', 'image'].includes(key)) {
-        if (attrs.content) candidates.push(attrs.content);
+        if (attrs.content) metadataImages.push(attrs.content);
       }
     } else {
-      for (const key of ['src', 'data-src', 'data-original', 'data-lazy-src', 'data-zoom', 'data-image']) {
-        if (attrs[key]) candidates.push(attrs[key]);
-      }
-      if (attrs.srcset) {
-        for (const entry of attrs.srcset.split(',')) {
-          const url = entry.trim().split(/\s+/)[0];
-          if (url) candidates.push(url);
+      const alt = (attrs.alt ?? attrs.title ?? '').toLowerCase();
+      const genericAlt = /logo|ícone|icone|banner|avatar|placeholder/.test(alt);
+      if (!genericAlt) {
+        for (const key of ['data-src', 'data-original', 'data-lazy-src', 'data-zoom', 'data-image', 'src']) {
+          if (attrs[key]) productImages.push(attrs[key]);
+        }
+        if (attrs.srcset) {
+          for (const entry of attrs.srcset.split(',')) {
+            const url = entry.trim().split(/\s+/)[0];
+            if (url) productImages.push(url);
+          }
         }
       }
     }
   }
+  candidates.push(...productImages, ...metadataImages);
 
   // Alguns layouts guardam a URL da foto somente no estado JavaScript.
   const imageUrls = /(?:https?:)?\/\/(?:[a-z0-9-]+\.)*mlstatic\.com\/[^"'\s<>\\]+/gi;
@@ -309,9 +320,8 @@ export function parseMercadoLivreProductHtml(html: string): MercadoLivreProductD
     salesLabelNumber !== null && Number.isFinite(salesLabelNumber) ? Math.round(salesLabelNumber * salesMultiplier) : null;
 
   const imageFromState = stateProducts.map(productImageFromObject).find(value => value !== null) ?? null;
-  const rawImage = meta(html, 'og:image') ?? meta(html, 'twitter:image') ?? product.image;
-  const image = safeProductImage(rawImage) ?? productImageFromObject(product) ??
-    imageFromState ?? productImageFromHtml(html);
+  // Preferir imagens associadas a objetos Product; metadados sociais ficam por último.
+  const image = productImageFromObject(product) ?? imageFromState ?? productImageFromHtml(html);
   return {
     name, price, originalPrice: price !== null && originalPrice !== null && originalPrice > price ? originalPrice : null,
     rating: rating !== null && rating <= 5 ? rating : null, sales, niche: inferMercadoLivreNiche(name), image,
