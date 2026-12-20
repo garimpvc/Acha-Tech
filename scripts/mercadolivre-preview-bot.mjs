@@ -36,7 +36,7 @@ console.log('Bot isolado de prévias iniciado. Nenhum comando de publicação es
 // pendentes são processadas normalmente; o dono recebe um aviso de prontidão.
 let offset = 0;
 const deadline = Date.now() + 8 * 60_000;
-await send(ownerId, '🟢 Bot de prévias do Mercado Livre está pronto!\nEnvie: /mlprevia https://meli.la/SEU-LINK\nSe o encurtador der HTTP 403, envie: /mlprevia https://meli.la/SEU-LINK | https://www.mercadolivre.com.br/ LINK-PUBLICO-DO-ANUNCIO\n\nEsta sessão ficará disponível por aproximadamente 8 minutos. Nenhuma publicação será feita.');
+await send(ownerId, '🟢 Bot de prévias do Mercado Livre está pronto!\nEnvie: /mlprevia https://meli.la/SEU-LINK\nSe o encurtador der HTTP 403, envie: /mlprevia https://meli.la/SEU-LINK | https://www.mercadolivre.com.br/SEU-PRODUTO\n\nEsta sessão ficará disponível por aproximadamente 8 minutos. Nenhuma publicação será feita.');
 
 while (Date.now() < deadline) {
   const updates = await telegram('getUpdates', {
@@ -54,7 +54,7 @@ while (Date.now() < deadline) {
     const command = text.split(/\s+/)[0].toLowerCase().replace(/@\w+$/, '');
     if (command === '/start' || command === '/ajuda') {
       await send(ownerId,
-        '👋 Bot isolado do Garimpei pra Você.\n\nEnvie /mlprevia https://meli.la/SEU-LINK. Se receber HTTP 403, tente /mlprevia https://meli.la/SEU-LINK | https://www.mercadolivre.com.br/ LINK-PUBLICO-DO-ANUNCIO.\n\nEste ambiente apenas consulta e mostra os dados. Publicação está desabilitada.');
+        '👋 Bot isolado do Garimpei pra Você.\n\nEnvie /mlprevia https://meli.la/SEU-LINK. Se receber HTTP 403, tente /mlprevia https://meli.la/SEU-LINK | https://www.mercadolivre.com.br/SEU-PRODUTO.\n\nEste ambiente apenas consulta e mostra os dados. Publicação está desabilitada.');
       continue;
     }
     if (command === '/mlaprovar' || command === '/mlcancelar') {
