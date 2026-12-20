@@ -51,7 +51,12 @@
         "divisoria de gaveta",
         "sapateira",
         "organizador de banheiro",
-        "organizador de maquiagem"
+        "organizador de maquiagem",
+        "organizador de geladeira",
+        "prateleira organizadora",
+        "suporte multiuso",
+        "porta objetos",
+        "organizador de cabos"
       ]
     },
     {
@@ -68,7 +73,12 @@
         "ralador de cozinha",
         "cortador de legumes",
         "acessorio air fryer",
-        "organizador de cozinha"
+        "organizador de cozinha",
+        "dispenser de detergente",
+        "porta temperos",
+        "utensilios de silicone",
+        "suporte para panelas",
+        "escova de limpeza cozinha"
       ]
     },
     {
@@ -126,7 +136,12 @@
         "livro infantil",
         "mochila infantil",
         "bicicleta infantil",
-        "patinete infantil"
+        "patinete infantil",
+        "brinquedo sensorial bebe",
+        "livro de atividades infantil",
+        "tapete de atividades bebe",
+        "organizador de carrinho bebe",
+        "kit alimentacao infantil"
       ]
     },
     {
@@ -143,7 +158,12 @@
         "almofada decorativa",
         "enfeite decorativo",
         "papel de parede",
-        "espelho decorativo"
+        "espelho decorativo",
+        "luminaria led decorativa",
+        "vaso para plantas",
+        "cortina blackout",
+        "espelho de parede",
+        "quadro decorativo moderno"
       ]
     }
   ]
