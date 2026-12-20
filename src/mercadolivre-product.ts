@@ -156,6 +156,48 @@ function productImageFromObject(product: Record<string, unknown>): string | null
   return null;
 }
 
+/** Procura imagens do anúncio em atributos HTML e URLs embutidas em scripts. */
+function productImageFromHtml(html: string): string | null {
+  const normalized = decode(html)
+    .replace(/\\u0026/gi, '&')
+    .replace(/\\x2f/gi, '/');
+  const candidates: string[] = [];
+
+  // Metadados e imagens com carregamento tardio (lazy loading).
+  for (const match of normalized.matchAll(/<(?:meta|img|source)\\b[^>]*>/gi)) {
+    const attrs = attributes(match[0]);
+    const tag = match[0].slice(1).split(/[\\s>]/, 1)[0].toLowerCase();
+    if (tag === 'meta') {
+      const key = (attrs.property ?? attrs.name ?? attrs.itemprop ?? '').toLowerCase();
+      if (['og:image', 'og:image:url', 'twitter:image', 'twitter:image:src', 'image'].includes(key)) {
+        if (attrs.content) candidates.push(attrs.content);
+      }
+    } else {
+      for (const key of ['src', 'data-src', 'data-original', 'data-lazy-src', 'data-zoom', 'data-image']) {
+        if (attrs[key]) candidates.push(attrs[key]);
+      }
+      if (attrs.srcset) {
+        for (const entry of attrs.srcset.split(',')) {
+          const url = entry.trim().split(/\\s+/)[0];
+          if (url) candidates.push(url);
+        }
+      }
+    }
+  }
+
+  // Alguns layouts guardam a URL da foto somente no estado JavaScript.
+  const imageUrls = /(?:https?:)?\\/\\/(?:[a-z0-9-]+\\.)*mlstatic\\.com\\/[^"'\\s<>\\\\]+/gi;
+  for (const match of normalized.matchAll(imageUrls)) {
+    candidates.push(match[0].replace(/[),;]+$/, ''));
+  }
+
+  for (const candidate of candidates) {
+    const image = safeProductImage(candidate);
+    if (image) return image;
+  }
+  return null;
+}
+
 function findProductObjects(html: string): Record<string, unknown>[] {
   const candidates: Record<string, unknown>[] = [];
   for (const root of parsedJsonScripts(html)) {
@@ -268,7 +310,8 @@ export function parseMercadoLivreProductHtml(html: string): MercadoLivreProductD
 
   const imageFromState = stateProducts.map(productImageFromObject).find(value => value !== null) ?? null;
   const rawImage = meta(html, 'og:image') ?? meta(html, 'twitter:image') ?? product.image;
-  const image = safeProductImage(rawImage) ?? productImageFromObject(product) ?? imageFromState;
+  const image = safeProductImage(rawImage) ?? productImageFromObject(product) ??
+    imageFromState ?? productImageFromHtml(html);
   return {
     name, price, originalPrice: price !== null && originalPrice !== null && originalPrice > price ? originalPrice : null,
     rating: rating !== null && rating <= 5 ? rating : null, sales, niche: inferMercadoLivreNiche(name), image,
