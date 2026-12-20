@@ -229,7 +229,7 @@ export function parseMercadoLivreProductHtml(html: string): MercadoLivreProductD
       const fraction = html.match(/andes-money-amount__fraction[^>]*>([\d.]+)<\/span>/i)?.[1];
       const cents = html.match(/andes-money-amount__cents[^>]*>(\d{1,2})<\/span>/i)?.[1];
       return fraction ? numeric(fraction + (cents ? ',' + cents : '')) : null;
-    }})() ?? cleanedTitle?.trailingPrice ?? null;
+    })() ?? cleanedTitle?.trailingPrice ?? null;
 
   const originalState = stateProducts.map(item =>
     nestedNumber(item.original_price ?? item.originalPrice ?? item.price_before_discount ??
