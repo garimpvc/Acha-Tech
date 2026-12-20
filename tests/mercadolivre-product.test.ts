@@ -231,8 +231,10 @@ describe('extração pública do Mercado Livre', () => {
       .toBe('https://http2.mlstatic.com/D_NQ_NP_987654-MLB.webp');
   });
 
-  it('bloqueia HTML sem nome identificável', () => {
+  it('bloqueia HTML sem nome identificável, inclusive a página genérica em espanhol', () => {
     expect(() => parseMercadoLivreProductHtml('<html><title>Mercado Livre</title></html>'))
+      .toThrow('identificar o nome do produto');
+    expect(() => parseMercadoLivreProductHtml('<html><title>Mercado Libre</title><meta property="og:image" content="https://http2.mlstatic.com/logo.webp"></html>'))
       .toThrow('identificar o nome do produto');
   });
 });
