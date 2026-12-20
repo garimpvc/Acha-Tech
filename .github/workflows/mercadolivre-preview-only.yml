@@ -1,41 +1,19 @@
-# Disparo de teste para validar os secrets renovados.
-name: Prévia isolada do Mercado Livre
+name: Prévia isolada do Mercado Livre (desativada)
 
+# O recebimento das mensagens do bot é feito pelo webhook da Cloudflare.
+# Este workflow antigo usava getUpdates (polling), incompatível com webhook.
+# Mantido apenas como acionamento manual informativo para evitar reativação acidental.
 on:
-  push:
-    branches:
-      - feature/ml-preview-current-main
-    paths:
-      - '.github/workflows/mercadolivre-preview-only.yml'
-      - 'scripts/mercadolivre-preview-bot.mjs'
-      - 'src/mercadolivre-preview.ts'
-      - 'src/mercadolivre-product.ts'
-      - 'src/mercadolivre-short-link.ts'
+  workflow_dispatch:
 
 permissions:
   contents: read
 
-# Só uma sessão de polling pode usar este bot por vez.
-# Um novo disparo cancela a sessão anterior antes de iniciar outra.
-concurrency:
-  group: mercadolivre-preview-only
-  cancel-in-progress: true
-
 jobs:
-  preview-only:
+  retired:
     runs-on: ubuntu-latest
-    timeout-minutes: 10
     steps:
-      - uses: actions/checkout@v4
-        with:
-          ref: feature/ml-preview-current-main
-      - uses: actions/setup-node@v4
-        with:
-          node-version: 22
-          cache: npm
-      - run: npm ci
-      - name: Executar bot isolado (somente prévias)
-        env:
-          TELEGRAM_ML_PREVIEW_TOKEN: ${{ secrets.TELEGRAM_ML_PREVIEW_TOKEN }}
-          TELEGRAM_ML_PREVIEW_OWNER_ID: ${{ secrets.TELEGRAM_ML_PREVIEW_OWNER_ID }}
-        run: npx tsx scripts/mercadolivre-preview-bot.mjs
+      - name: Informar fluxo substituto
+        run: |
+          echo "Este fluxo de polling foi desativado para evitar conflito HTTP 409 com o webhook."
+          echo "Use o bot de prévias conectado ao Worker Cloudflare; nenhuma mensagem foi consultada ou publicada."
