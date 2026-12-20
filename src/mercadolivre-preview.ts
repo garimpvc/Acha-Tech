@@ -140,10 +140,17 @@ export async function prepareMercadoLivreLinkPreview(
   if (priceConflict) {
     diagnostics.push('Preço divergente entre API e página do anúncio; foi priorizado o valor da página pública.');
   }
+  const currentPrice = htmlData?.price ?? apiData?.price ?? null;
+  // Se API e página discordam no preço atual, não misturar o preço anterior da API
+  // com o preço atual do HTML: isso poderia fabricar um desconto incorreto.
+  const candidateOriginalPrice = priceConflict
+    ? htmlData?.originalPrice ?? null
+    : htmlData?.originalPrice ?? apiData?.originalPrice ?? null;
   const data = {
     name: htmlData?.name ?? apiData?.name ?? '',
-    price: htmlData?.price ?? apiData?.price ?? null,
-    originalPrice: htmlData?.originalPrice ?? apiData?.originalPrice ?? null,
+    price: currentPrice,
+    originalPrice: currentPrice !== null && candidateOriginalPrice !== null &&
+      candidateOriginalPrice > currentPrice ? candidateOriginalPrice : null,
     rating: apiData?.rating ?? htmlData?.rating ?? null,
     sales: apiData?.sales ?? htmlData?.sales ?? null,
     niche: apiData?.niche ?? htmlData?.niche ?? 'geral',
