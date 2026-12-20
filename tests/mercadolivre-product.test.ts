@@ -95,7 +95,7 @@ describe('extração pública do Mercado Livre', () => {
       .rejects.toThrow('domínios oficiais');
   });
 
-  it('aceita somente imagens HTTPS hospedadas na infraestrutura de imagens do Mercado Livre', () => {
+  it('aceita imagens oficiais e normaliza URLs HTTP da infraestrutura do Mercado Livre', () => {
     const safe = parseMercadoLivreProductHtml('<meta property="og:title" content="Patinete infantil"><meta property="og:image" content="https://http2.mlstatic.com/D_NQ_NP_123.webp">');
     expect(safe.image).toBe('https://http2.mlstatic.com/D_NQ_NP_123.webp');
 
@@ -103,7 +103,7 @@ describe('extração pública do Mercado Livre', () => {
     expect(external.image).toBeNull();
 
     const insecure = parseMercadoLivreProductHtml('<meta property="og:title" content="Patinete infantil"><meta property="og:image" content="http://http2.mlstatic.com/image.jpg">');
-    expect(insecure.image).toBeNull();
+    expect(insecure.image).toBe('https://http2.mlstatic.com/image.jpg');
   });
 
   it('aceita imagem JSON-LD em objeto somente quando a URL é confiável', () => {
