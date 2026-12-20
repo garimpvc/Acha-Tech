@@ -127,7 +127,7 @@ export async function prepareMercadoLivreLinkPreview(
   });
   // O aviso de preço ausente vai apenas no diagnóstico privado, nunca na legenda da oferta.
   const caption = data.price === null
-    ? generatedCaption.split('\\n').filter(line => line !== '💰 Confira o preço atualizado no link').join('\\n')
+    ? generatedCaption.replace('💰 Confira o preço atualizado no link', '')
     : generatedCaption;
   return {
     affiliateUrl: resolved.affiliateUrl,
