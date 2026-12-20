@@ -184,6 +184,17 @@ export function inferMercadoLivreNiche(name: string): 'infantil' | 'geral' {
   return childTerms.some((pattern) => pattern.test(normalized)) ? 'infantil' : 'geral';
 }
 
+/** Remove um preço promocional que alguns títulos/metadados acrescentam ao final do nome. */
+function cleanProductTitle(value: string): { name: string; trailingPrice: number | null } {
+  const match = value.match(/\s*(?:[-–—|:]\s*)?R\$\s*((?:\d{1,3}(?:\.\d{3})*|\d+)(?:[,.]\d{2})?)\s*$/i);
+  if (!match || match.index === undefined) return { name: value.trim(), trailingPrice: null };
+  const name = value.slice(0, match.index).trim();
+  const trailingPrice = numeric(match[1]);
+  return name.length >= 4 && trailingPrice !== null
+    ? { name, trailingPrice }
+    : { name: value.trim(), trailingPrice: null };
+}
+
 /** Extrai dados estruturados e metadados presentes no HTML público do anúncio. */
 export function parseMercadoLivreProductHtml(html: string): MercadoLivreProductData {
   const products = jsonLdProducts(html);
@@ -195,7 +206,9 @@ export function parseMercadoLivreProductHtml(html: string): MercadoLivreProductD
   const rawName = meta(html, 'og:title') ?? meta(html, 'twitter:title') ??
     (typeof product.name === 'string' ? product.name : null) ??
     (titleTag ? decode(titleTag.replace(/<[^>]+>/g, '')).trim() : null);
-  const name = rawName?.replace(/\s*[|–-]\s*Mercado Livre.*$/i, '').replace(/\s*\|\s*MercadoLibre.*$/i, '').trim();
+  const titleWithoutSite = rawName?.replace(/\s*[|–-]\s*Mercado Livre.*$/i, '').replace(/\s*\|\s*MercadoLibre.*$/i, '').trim();
+  const cleanedTitle = titleWithoutSite ? cleanProductTitle(titleWithoutSite) : null;
+  const name = cleanedTitle?.name;
   if (!name || name.length < 4 || /^(mercado livre|mercadolivre)$/i.test(name)) {
     throw new Error('Não consegui identificar o nome do produto na página pública.');
   }
@@ -216,7 +229,7 @@ export function parseMercadoLivreProductHtml(html: string): MercadoLivreProductD
       const fraction = html.match(/andes-money-amount__fraction[^>]*>([\d.]+)<\/span>/i)?.[1];
       const cents = html.match(/andes-money-amount__cents[^>]*>(\d{1,2})<\/span>/i)?.[1];
       return fraction ? numeric(fraction + (cents ? ',' + cents : '')) : null;
-    })();
+    }})() ?? cleanedTitle?.trailingPrice ?? null;
 
   const originalState = stateProducts.map(item =>
     nestedNumber(item.original_price ?? item.originalPrice ?? item.price_before_discount ??
@@ -307,7 +320,7 @@ export async function fetchMercadoLivreProductApi(
 
     return {
       data: {
-        name: item.title.trim(),
+        name: cleanProductTitle(item.title.trim()).name,
         price,
         originalPrice,
         sales,
