@@ -101,4 +101,34 @@ describe('prévia automática pelo link do Mercado Livre', () => {
     expect(preview.image).toBeNull();
     expect(preview.affiliateUrl).toBe('https://meli.la/2VdgeQr');
   });
+
+  it('usa link público alternativo somente após HTTP 403 e preserva o link de afiliado', async () => {
+    const publicUrl = 'https://www.mercadolivre.com.br/patinete/p/MLB123456';
+    const fetcher = async (url: string) => {
+      if (url === 'https://meli.la/2VdgeQr') return new Response(null, { status: 403 });
+      if (url === publicUrl) {
+        return new Response(productHtml('https://http2.mlstatic.com/foto.webp'), {
+          status: 200, headers: { 'content-type': 'text/html; charset=utf-8' },
+        });
+      }
+      throw new Error('URL inesperada: ' + url);
+    };
+
+    const preview = await prepareMercadoLivreLinkPreview(
+      'https://meli.la/2VdgeQr', fetcher, publicUrl,
+    );
+
+    expect(preview.productUrl).toBe(publicUrl);
+    expect(preview.affiliateUrl).toBe('https://meli.la/2VdgeQr');
+    expect(preview.buttonUrl).toBe('https://meli.la/2VdgeQr');
+    expect(preview.caption).toContain('https://meli.la/2VdgeQr');
+    expect(preview.name).toBe('Patinete Infantil 3 Rodas');
+  });
+
+  it('não aceita link alternativo fora do domínio oficial', async () => {
+    const fetcher = async () => new Response(null, { status: 403 });
+    await expect(prepareMercadoLivreLinkPreview(
+      'https://meli.la/2VdgeQr', fetcher, 'https://site-falso.example/produto',
+    )).rejects.toThrow('domínio oficial mercadolivre.com.br');
+  });
 });
