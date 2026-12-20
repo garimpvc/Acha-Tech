@@ -18,6 +18,7 @@ on:
       - 'tests/github-checkpoint.test.ts'
       - '.github/workflows/mercadolivre-short-link-tests.yml'
       - '.github/workflows/acha-tech.yml'
+      - 'scripts/mercadolivre-link-diagnostic.mjs'
       - '.github/workflows/mercadolivre-preview-only.yml'
       - 'scripts/mercadolivre-preview-bot.mjs'
       - 'scripts/mercadolivre-link-diagnostic.mjs'
