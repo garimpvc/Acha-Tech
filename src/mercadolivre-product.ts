@@ -251,7 +251,7 @@ export function parseMercadoLivreProductHtml(html: string): MercadoLivreProductD
   const titleWithoutSite = rawName?.replace(/\s*[|–-]\s*Mercado Livre.*$/i, '').replace(/\s*\|\s*MercadoLibre.*$/i, '').trim();
   const cleanedTitle = titleWithoutSite ? cleanProductTitle(titleWithoutSite) : null;
   const name = cleanedTitle?.name;
-  if (!name || name.length < 4 || /^(mercado livre|mercadolivre)$/i.test(name)) {
+  if (!name || name.length < 4 || /^(mercado livre|mercadolivre|mercado libre|mercadolibre)$/i.test(name)) {
     throw new Error('Não consegui identificar o nome do produto na página pública.');
   }
 
