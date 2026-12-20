@@ -20,6 +20,7 @@ on:
       - '.github/workflows/acha-tech.yml'
       - '.github/workflows/mercadolivre-preview-only.yml'
       - 'scripts/mercadolivre-preview-bot.mjs'
+      - 'scripts/mercadolivre-link-diagnostic.mjs'
   push:
     branches:
       - feature/ml-preview-current-main
