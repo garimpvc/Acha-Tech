@@ -11,15 +11,15 @@ export interface MercadoLivreProductData {
 }
 
 const decode = (s: string) => s
-  .replace(/\\\\u002F/gi, '/').replace(/\\\\u003C/gi, '<').replace(/\\\\u003E/gi, '>')
-  .replace(/\\\\\//g, '/').replace(/&amp;/g, '&').replace(/&quot;/g, '"').replace(/&#39;/g, "'")
+  .replace(/\\u002F/gi, '/').replace(/\\u003C/gi, '<').replace(/\\u003E/gi, '>')
+  .replace(/\\\//g, '/').replace(/&amp;/g, '&').replace(/&quot;/g, '"').replace(/&#39;/g, "'")
   .replace(/&lt;/g, '<').replace(/&gt;/g, '>')
-  .replace(/&#x([\\da-f]+);/gi, (_, h: string) => String.fromCodePoint(parseInt(h, 16)))
-  .replace(/&#(\\d+);/g, (_, n: string) => String.fromCodePoint(Number(n)));
+  .replace(/&#x([\da-f]+);/gi, (_, h: string) => String.fromCodePoint(parseInt(h, 16)))
+  .replace(/&#(\d+);/g, (_, n: string) => String.fromCodePoint(Number(n)));
 
 function attributes(tag: string): Record<string, string> {
   const result: Record<string, string> = {};
-  for (const match of tag.matchAll(/([\\w:-]+)\\s*=\\s*(?:"([^"]*)"|'([^']*)'|([^\\s>]+))/g)) {
+  for (const match of tag.matchAll(/([\w:-]+)\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s>]+))/g)) {
     result[match[1].toLowerCase()] = decode(match[2] ?? match[3] ?? match[4] ?? '');
   }
   return result;
@@ -27,7 +27,7 @@ function attributes(tag: string): Record<string, string> {
 
 function meta(html: string, key: string): string | null {
   const wanted = key.toLowerCase();
-  for (const match of html.matchAll(/<meta\\b[^>]*>/gi)) {
+  for (const match of html.matchAll(/<meta\b[^>]*>/gi)) {
     const attrs = attributes(match[0]);
     if ([attrs.property, attrs.name, attrs.itemprop].some(value => value?.toLowerCase() === wanted) && attrs.content) {
       return attrs.content.trim();
@@ -38,11 +38,11 @@ function meta(html: string, key: string): string | null {
 
 function parsedJsonScripts(html: string): unknown[] {
   const values: unknown[] = [];
-  for (const match of html.matchAll(/<script\\b([^>]*)>([\\s\\S]*?)<\\/script>/gi)) {
+  for (const match of html.matchAll(/<script\b([^>]*)>([\s\S]*?)<\/script>/gi)) {
     const attrs = attributes('<script ' + match[1] + '>');
     const type = (attrs.type ?? '').toLowerCase();
     const body = decode(match[2].trim());
-    if (type.includes('json') || /(?:__PRELOADED_STATE__|__INITIAL_STATE__|__NEXT_DATA__)\\s*=/.test(body)) {
+    if (type.includes('json') || /(?:__PRELOADED_STATE__|__INITIAL_STATE__|__NEXT_DATA__)\s*=/.test(body)) {
       const start = body.indexOf('{');
       const end = body.lastIndexOf('}');
       if (start >= 0 && end > start) {
@@ -79,17 +79,17 @@ function jsonLdProducts(html: string): Record<string, unknown>[] {
 function numeric(value: unknown): number | null {
   if (typeof value === 'number' && Number.isFinite(value) && value > 0) return value;
   if (typeof value !== 'string') return null;
-  const cleaned = value.replace(/[^\\d,.]/g, '');
+  const cleaned = value.replace(/[^\d,.]/g, '');
   if (!cleaned) return null;
   let normalized = cleaned;
   if (cleaned.includes(',') && cleaned.includes('.')) {
     normalized = cleaned.lastIndexOf(',') > cleaned.lastIndexOf('.')
-      ? cleaned.replace(/\\./g, '').replace(',', '.')
+      ? cleaned.replace(/\./g, '').replace(',', '.')
       : cleaned.replace(/,/g, '');
   } else if (cleaned.includes(',')) {
-    normalized = cleaned.replace(/\\./g, '').replace(',', '.');
-  } else if (/^\\d{1,3}(?:\\.\\d{3})+$/.test(cleaned)) {
-    normalized = cleaned.replace(/\\./g, '');
+    normalized = cleaned.replace(/\./g, '').replace(',', '.');
+  } else if (/^\d{1,3}(?:\.\d{3})+$/.test(cleaned)) {
+    normalized = cleaned.replace(/\./g, '');
   }
   const parsed = Number(normalized);
   return Number.isFinite(parsed) && parsed > 0 ? parsed : null;
@@ -172,14 +172,14 @@ function findProductObjects(html: string): Record<string, unknown>[] {
 }
 
 export function inferMercadoLivreNiche(name: string): 'infantil' | 'geral' {
-  const normalized = name.normalize('NFD').replace(/[\\u0300-\\u036f]/g, '').toLowerCase();
+  const normalized = name.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
   const childTerms = [
-    /\\binfantil\\b/, /\\bcrianca(s)?\\b/, /\\bbebe(s)?\\b/, /\\bmenino\\b/, /\\bmenina\\b/,
-    /\\bfralda(s)?\\b/, /\\bmamadeira(s)?\\b/, /\\bchupeta(s)?\\b/, /\\bbrinquedo(s)?\\b/,
-    /\\bmaternidade\\b/, /\\bbody\\b.*\\bbebe\\b/, /\\broupa(s)?\\b.*\\bbebe\\b/,
-    /\\bkit\\b.*\\bbebe\\b/, /\\bcadeira(s)? de alimentacao\\b/, /\\bpatinete\\b.*\\binfantil\\b/,
-    /\\bcarrinho\\b.*\\b(bebe|crianca)\\b/, /\\bbebe conforto\\b/, /\\bberco\\b/,
-    /\\bcadeirinha\\b.*\\bcarro\\b/, /\\bbanheira\\b.*\\bbebe\\b/,
+    /\binfantil\b/, /\bcrianca(s)?\b/, /\bbebe(s)?\b/, /\bmenino\b/, /\bmenina\b/,
+    /\bfralda(s)?\b/, /\bmamadeira(s)?\b/, /\bchupeta(s)?\b/, /\bbrinquedo(s)?\b/,
+    /\bmaternidade\b/, /\bbody\b.*\bbebe\b/, /\broupa(s)?\b.*\bbebe\b/,
+    /\bkit\b.*\bbebe\b/, /\bcadeira(s)? de alimentacao\b/, /\bpatinete\b.*\binfantil\b/,
+    /\bcarrinho\b.*\b(bebe|crianca)\b/, /\bbebe conforto\b/, /\bberco\b/,
+    /\bcadeirinha\b.*\bcarro\b/, /\bbanheira\b.*\bbebe\b/,
   ];
   return childTerms.some((pattern) => pattern.test(normalized)) ? 'infantil' : 'geral';
 }
@@ -191,11 +191,11 @@ export function parseMercadoLivreProductHtml(html: string): MercadoLivreProductD
   const offersRaw = product.offers;
   const offers = Array.isArray(offersRaw) ? (offersRaw[0] as Record<string, unknown> | undefined) : offersRaw as Record<string, unknown> | undefined;
   const aggregate = product.aggregateRating as Record<string, unknown> | undefined;
-  const titleTag = html.match(/<title[^>]*>([\\s\\S]*?)<\\/title>/i)?.[1];
+  const titleTag = html.match(/<title[^>]*>([\s\S]*?)<\/title>/i)?.[1];
   const rawName = meta(html, 'og:title') ?? meta(html, 'twitter:title') ??
     (typeof product.name === 'string' ? product.name : null) ??
     (titleTag ? decode(titleTag.replace(/<[^>]+>/g, '')).trim() : null);
-  const name = rawName?.replace(/\\s*[|–-]\\s*Mercado Livre.*$/i, '').replace(/\\s*\\|\\s*MercadoLibre.*$/i, '').trim();
+  const name = rawName?.replace(/\s*[|–-]\s*Mercado Livre.*$/i, '').replace(/\s*\|\s*MercadoLibre.*$/i, '').trim();
   if (!name || name.length < 4 || /^(mercado livre|mercadolivre)$/i.test(name)) {
     throw new Error('Não consegui identificar o nome do produto na página pública.');
   }
@@ -207,14 +207,14 @@ export function parseMercadoLivreProductHtml(html: string): MercadoLivreProductD
   const price = numeric(meta(html, 'product:price:amount') ?? meta(html, 'og:price:amount')) ??
     nestedNumber(offers?.price) ?? currentFromState ??
     firstNumber(html, [
-      /"price"\\s*:\\s*\\{\\s*"amount"\\s*:\\s*"?([\\d.,]+)/i,
-      /"price"\\s*:\\s*"?([\\d]+[.,]\\d{1,2})"?/i,
+      /"price"\s*:\s*\{\s*"amount"\s*:\s*"?([\d.,]+)/i,
+      /"price"\s*:\s*"?([\d]+[.,]\d{1,2})"?/i,
       /itemprop=["']price["'][^>]*content=["']([^"']+)/i,
       /content=["']([^"']+)["'][^>]*itemprop=["']price["']/i,
     ]) ??
     (() => {
-      const fraction = html.match(/andes-money-amount__fraction[^>]*>([\\d.]+)<\\/span>/i)?.[1];
-      const cents = html.match(/andes-money-amount__cents[^>]*>(\\d{1,2})<\\/span>/i)?.[1];
+      const fraction = html.match(/andes-money-amount__fraction[^>]*>([\d.]+)<\/span>/i)?.[1];
+      const cents = html.match(/andes-money-amount__cents[^>]*>(\d{1,2})<\/span>/i)?.[1];
       return fraction ? numeric(fraction + (cents ? ',' + cents : '')) : null;
     })();
 
@@ -224,8 +224,8 @@ export function parseMercadoLivreProductHtml(html: string): MercadoLivreProductD
       item.base_price ?? item.basePrice ?? item.old_price ?? item.oldPrice)
   ).find(value => value !== null) ?? null;
   const originalRaw = originalState ?? firstNumber(html, [
-    /["'](?:original_price|originalPrice|price_before_discount|priceBeforeDiscount|price_without_discount|priceWithoutDiscount|base_price|basePrice|old_price|oldPrice)["']\\s*:\\s*["']?([\\d.,]+)/i,
-    /(?:preço\\s+original|preço\\s+sem\\s+desconto)[^\\d]{0,50}(\\d[\\d.,]*[,\\.]\\d{2})/i,
+    /["'](?:original_price|originalPrice|price_before_discount|priceBeforeDiscount|price_without_discount|priceWithoutDiscount|base_price|basePrice|old_price|oldPrice)["']\s*:\s*["']?([\d.,]+)/i,
+    /(?:preço\s+original|preço\s+sem\s+desconto)[^\d]{0,50}(\d[\d.,]*[,\.]\d{2})/i,
   ]);
   const originalPrice = price !== null && originalRaw !== null
     ? [originalRaw, originalRaw / 100, originalRaw / 1000, originalRaw / 100000]
@@ -237,14 +237,14 @@ export function parseMercadoLivreProductHtml(html: string): MercadoLivreProductD
   const ratingState = stateProducts.map(item => nestedNumber(item.rating ?? item.rating_average ?? item.ratingAverage))
     .find(value => value !== null) ?? null;
   const rating = numeric(meta(html, 'product:rating:average') ?? meta(html, 'rating') ?? aggregate?.ratingValue) ?? ratingState;
-  const soldRaw = html.match(/["'](?:sold_quantity|soldQuantity|sales|total_sold)["']\\s*:\\s*["']?(\\d+)/i)?.[1];
-  const soldLabel = html.match(/([\\d.,]+)\\s*(mil|milhão|milhões)?\\s+vendidos/i);
+  const soldRaw = html.match(/["'](?:sold_quantity|soldQuantity|sales|total_sold)["']\s*:\s*["']?(\d+)/i)?.[1];
+  const soldLabel = html.match(/([\d.,]+)\s*(mil|milhão|milhões)?\s+vendidos/i);
   const salesLabelNumber = soldLabel
     ? (soldLabel[1].includes(',')
-      ? Number(soldLabel[1].replace(/\\./g, '').replace(',', '.'))
-      : soldLabel[1].includes('.') && !/\\.\\d{3}$/.test(soldLabel[1])
+      ? Number(soldLabel[1].replace(/\./g, '').replace(',', '.'))
+      : soldLabel[1].includes('.') && !/\.\d{3}$/.test(soldLabel[1])
         ? Number(soldLabel[1])
-        : Number(soldLabel[1].replace(/\\./g, '')))
+        : Number(soldLabel[1].replace(/\./g, '')))
     : null;
   const salesMultiplier = /^milh/i.test(soldLabel?.[2] ?? '') ? 1_000_000 : /^mil/i.test(soldLabel?.[2] ?? '') ? 1000 : 1;
   const sales = soldRaw ? Number(soldRaw) :
@@ -267,7 +267,7 @@ export async function fetchMercadoLivreProductApi(
   let itemId: string | null = null;
   try {
     const url = new URL(productUrl);
-    const match = (url.pathname + url.search).match(/\\bMLB-?(\\d{6,})\\b/i);
+    const match = (url.pathname + url.search).match(/\bMLB-?(\d{6,})\b/i);
     if (match) itemId = 'MLB' + match[1];
   } catch { return null; }
   if (!itemId) return null;
