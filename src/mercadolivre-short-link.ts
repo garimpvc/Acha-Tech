@@ -89,7 +89,11 @@ export async function resolveMercadoLivreAffiliateShortLink(
     const response = await fetcher(current.toString(), {
       method: 'GET',
       redirect: 'manual',
-      headers: { accept: 'text/html,application/xhtml+xml,application/json;q=0.9,*/*;q=0.8' },
+      headers: {
+        'user-agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Chrome/131.0.0.0 Safari/537.36',
+        'accept': 'text/html,application/xhtml+xml,application/json;q=0.9,*/*;q=0.8',
+        'accept-language': 'pt-BR,pt;q=0.9,en-US;q=0.8,en;q=0.7',
+      },
       signal: AbortSignal.timeout(10000),
     });
 
@@ -119,7 +123,7 @@ export async function resolveMercadoLivreAffiliateShortLink(
     }
 
     if (/\bMLB-?\d{6,}\b/i.test(current.pathname + current.search)) {
-      return { affiliateUrl, productUrl: current.toString() };
+      throw new Error('Não foi possível identificar o anúncio no destino do link curto.');
     }
 
     const contentType = response.headers.get('content-type') ?? '';
