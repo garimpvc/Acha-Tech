@@ -79,7 +79,7 @@ async function handleMessage(env: Env, update: TelegramUpdate) {
     return;
   }
 
-  const raw = command === '/mlprevia' ? text : text;
+  const raw = text;
   if (command !== '/mlprevia' && !/^https:\/\/meli\.la\//i.test(text)) {
     await send(env, ownerId, 'Envie somente um link https://meli.la/ do Mercado Livre. Não precisa escrever /mlprevia.');
     return;
