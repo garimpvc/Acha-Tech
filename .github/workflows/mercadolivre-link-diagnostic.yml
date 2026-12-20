@@ -1,6 +1,14 @@
 name: Diagnóstico real do link curto Mercado Livre
 
 on:
+  pull_request:
+    branches: [main]
+    paths:
+      - 'scripts/mercadolivre-link-diagnostic.mjs'
+      - '.github/workflows/mercadolivre-link-diagnostic.yml'
+      - 'src/mercadolivre-preview.ts'
+      - 'src/mercadolivre-short-link.ts'
+      - 'src/mercadolivre-product.ts'
   push:
     branches:
       - feature/ml-preview-current-main
