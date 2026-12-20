@@ -113,6 +113,28 @@ describe('extração pública do Mercado Livre', () => {
     expect(untrusted.image).toBeNull();
   });
 
+  it('extrai imagem, preço atual e preço anterior de estruturas alternativas da página', () => {
+    const html = `
+      <meta property="og:title" content="Patinete Infantil 3 Rodas LED">
+      <script type="application/json">
+        {"item":{"id":"MLB123456","title":"Patinete Infantil 3 Rodas LED","price":{"amount":52.9},"original_price":78.99,"pictures":[{"secure_url":"http://http2.mlstatic.com/patinete.webp"}]}}
+      </script>`;
+    expect(parseMercadoLivreProductHtml(html)).toMatchObject({
+      name: 'Patinete Infantil 3 Rodas LED',
+      price: 52.9,
+      originalPrice: 78.99,
+      image: 'https://http2.mlstatic.com/patinete.webp',
+    });
+  });
+
+  it('interpreta fração e centavos do componente de preço do Mercado Livre', () => {
+    const html = `
+      <title>Patinete Infantil - Mercado Livre</title>
+      <span class="andes-money-amount__fraction">1.299</span>
+      <span class="andes-money-amount__cents">90</span>`;
+    expect(parseMercadoLivreProductHtml(html).price).toBe(1299.9);
+  });
+
   it('bloqueia HTML sem nome identificável', () => {
     expect(() => parseMercadoLivreProductHtml('<html><title>Mercado Livre</title></html>'))
       .toThrow('identificar o nome do produto');
