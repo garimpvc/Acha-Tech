@@ -95,7 +95,12 @@ export async function prepareMercadoLivreLinkPreview(
     resolved = await resolveMercadoLivreAffiliateShortLink(affiliateUrl, fetcher);
   } catch (error) {
     const message = error instanceof Error ? error.message : '';
-    if (!fallbackProductUrl || !message.includes('HTTP 403')) throw error;
+    const needsFallback = message.includes('HTTP 403') ||
+      message.includes('identificar o anúncio no destino do link curto');
+    if (!needsFallback) throw error;
+    if (!fallbackProductUrl) {
+      throw new Error('O link curto não revelou o anúncio. Envie novamente no formato: link de afiliada | link público do produto.');
+    }
 
     // O link público alternativo serve apenas para consultar o anúncio.
     // O link especial original continua sendo o único link da legenda/botão.
