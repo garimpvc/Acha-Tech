@@ -112,7 +112,7 @@ export async function resolveMercadoLivreAffiliateShortLink(
     }
 
     if (!response.ok) {
-      throw new Error(\`Não foi possível abrir o link curto (HTTP \${response.status}).\`);
+      throw new Error(`Não foi possível abrir o link curto (HTTP ${response.status}).`);
     }
     if (!current.hostname.toLowerCase().endsWith('mercadolivre.com.br')) {
       throw new Error('O link curto não terminou em um endereço oficial do Mercado Livre Brasil.');
