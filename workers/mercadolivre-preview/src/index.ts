@@ -5,6 +5,7 @@ interface Env {
   TELEGRAM_OWNER_ID: string;
   WEBHOOK_SECRET: string;
   SETUP_SECRET: string;
+  MERCADOLIVRE_ACCESS_TOKEN?: string;
 }
 
 interface TelegramUpdate {
@@ -96,7 +97,7 @@ async function handleMessage(env: Env, update: TelegramUpdate) {
 
   await send(env, ownerId, '🔎 Consultando o anúncio público do Mercado Livre…');
   try {
-    const preview = await prepareMercadoLivreLinkPreview(input.affiliateUrl, fetch, input.fallbackProductUrl);
+    const preview = await prepareMercadoLivreLinkPreview(input.affiliateUrl, fetch, input.fallbackProductUrl, env.MERCADOLIVRE_ACCESS_TOKEN);
     if (!preview.image) {
       await send(env, ownerId, [
         '⚠️ <b>Não consegui montar uma oferta pronta para postar.</b>',
