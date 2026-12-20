@@ -104,7 +104,7 @@ async function handleMessage(env: Env, update: TelegramUpdate) {
         'O anúncio foi identificado, mas não consegui obter uma imagem válida do produto. Para evitar uma publicação incompleta, não enviei a oferta.',
         '',
         '🔒 Nenhuma publicação foi realizada.',
-      ].join('\\n'));
+      ].join('\n'));
       const missing = [
         preview.price === null ? '• Preço atual não identificado na página consultada.' : '',
         preview.originalPrice === null ? '• Preço anterior não identificado na página consultada.' : '',
@@ -112,7 +112,7 @@ async function handleMessage(env: Env, update: TelegramUpdate) {
         preview.sales == null ? '• Quantidade de vendas não identificada.' : '',
         '• Imagem do produto indisponível para envio.',
       ].filter(Boolean);
-      await send(env, ownerId, '<b>ℹ️ Dados não localizados</b>\\n' + missing.join('\\n'));
+      await send(env, ownerId, '<b>ℹ️ Dados não localizados</b>\n' + missing.join('\n'));
       return;
     }
 
@@ -141,11 +141,11 @@ async function handleMessage(env: Env, update: TelegramUpdate) {
       '<b>Link de afiliada:</b> ' + escapeHtml(preview.affiliateUrl),
       '',
       missing.length
-        ? '<b>ℹ️ Dados não localizados (não incluídos na oferta):</b>\\n' + missing.join('\\n')
+        ? '<b>ℹ️ Dados não localizados (não incluídos na oferta):</b>\n' + missing.join('\n')
         : '✅ Todos os dados principais foram identificados.',
       '',
       '🔒 Esta é apenas uma prévia enviada no privado. Aprovação e publicação continuam desabilitadas.',
-    ].join('\\n');
+    ].join('\n');
     await send(env, ownerId, status);
   } catch (error) {
     await send(env, ownerId, '⚠️ Não consegui gerar a prévia: ' + escapeHtml(error instanceof Error ? error.message : 'erro desconhecido'));
