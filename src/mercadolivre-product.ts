@@ -11,53 +11,99 @@ export interface MercadoLivreProductData {
 }
 
 const decode = (s: string) => s
-  .replace(/&amp;/g, '&').replace(/&quot;/g, '"').replace(/&#39;/g, "'")
+  .replace(/\\\\u002F/gi, '/').replace(/\\\\u003C/gi, '<').replace(/\\\\u003E/gi, '>')
+  .replace(/\\\\\//g, '/').replace(/&amp;/g, '&').replace(/&quot;/g, '"').replace(/&#39;/g, "'")
   .replace(/&lt;/g, '<').replace(/&gt;/g, '>')
-  .replace(/&#x([\da-f]+);/gi, (_, h: string) => String.fromCodePoint(parseInt(h, 16)))
-  .replace(/&#(\d+);/g, (_, n: string) => String.fromCodePoint(Number(n)));
+  .replace(/&#x([\\da-f]+);/gi, (_, h: string) => String.fromCodePoint(parseInt(h, 16)))
+  .replace(/&#(\\d+);/g, (_, n: string) => String.fromCodePoint(Number(n)));
+
+function attributes(tag: string): Record<string, string> {
+  const result: Record<string, string> = {};
+  for (const match of tag.matchAll(/([\\w:-]+)\\s*=\\s*(?:"([^"]*)"|'([^']*)'|([^\\s>]+))/g)) {
+    result[match[1].toLowerCase()] = decode(match[2] ?? match[3] ?? match[4] ?? '');
+  }
+  return result;
+}
 
 function meta(html: string, key: string): string | null {
-  const escaped = key.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-  const patterns = [
-    new RegExp(`<meta[^>]+(?:property|name|itemprop)=["']${escaped}["'][^>]*content=["']([^"']+)["'][^>]*>`, 'i'),
-    new RegExp(`<meta[^>]+content=["']([^"']+)["'][^>]*(?:property|name|itemprop)=["']${escaped}["'][^>]*>`, 'i'),
-  ];
-  for (const pattern of patterns) {
-    const match = html.match(pattern);
-    if (match?.[1]) return decode(match[1]).trim();
+  const wanted = key.toLowerCase();
+  for (const match of html.matchAll(/<meta\\b[^>]*>/gi)) {
+    const attrs = attributes(match[0]);
+    if ([attrs.property, attrs.name, attrs.itemprop].some(value => value?.toLowerCase() === wanted) && attrs.content) {
+      return attrs.content.trim();
+    }
   }
   return null;
 }
 
+function parsedJsonScripts(html: string): unknown[] {
+  const values: unknown[] = [];
+  for (const match of html.matchAll(/<script\\b([^>]*)>([\\s\\S]*?)<\\/script>/gi)) {
+    const attrs = attributes('<script ' + match[1] + '>');
+    const type = (attrs.type ?? '').toLowerCase();
+    const body = decode(match[2].trim());
+    if (type.includes('json') || /(?:__PRELOADED_STATE__|__INITIAL_STATE__|__NEXT_DATA__)\\s*=/.test(body)) {
+      const start = body.indexOf('{');
+      const end = body.lastIndexOf('}');
+      if (start >= 0 && end > start) {
+        try { values.push(JSON.parse(body.slice(start, end + 1))); } catch { /* tenta outros blocos */ }
+      }
+    }
+  }
+  return values;
+}
+
+function collectObjects(node: unknown, found: Record<string, unknown>[] = []): Record<string, unknown>[] {
+  if (!node || typeof node !== 'object') return found;
+  if (Array.isArray(node)) {
+    for (const child of node) collectObjects(child, found);
+    return found;
+  }
+  const item = node as Record<string, unknown>;
+  found.push(item);
+  for (const child of Object.values(item)) collectObjects(child, found);
+  return found;
+}
+
 function jsonLdProducts(html: string): Record<string, unknown>[] {
   const found: Record<string, unknown>[] = [];
-  for (const match of html.matchAll(/<script[^>]+type=["']application\/ld\+json["'][^>]*>([\s\S]*?)<\/script>/gi)) {
-    try {
-      const value: unknown = JSON.parse(decode(match[1].trim()));
-      const visit = (node: unknown) => {
-        if (!node || typeof node !== 'object') return;
-        if (Array.isArray(node)) { node.forEach(visit); return; }
-        const item = node as Record<string, unknown>;
-        const type = item['@type'];
-        if (type === 'Product' || (Array.isArray(type) && type.includes('Product'))) found.push(item);
-        if (item['@graph']) visit(item['@graph']);
-        if (item.mainEntity) visit(item.mainEntity);
-      };
-      visit(value);
-    } catch { /* JSON-LD inválido: tenta os metadados públicos */ }
+  for (const root of parsedJsonScripts(html)) {
+    for (const item of collectObjects(root, [])) {
+      const type = item['@type'];
+      if (type === 'Product' || (Array.isArray(type) && type.includes('Product'))) found.push(item);
+    }
   }
   return found;
 }
 
 function numeric(value: unknown): number | null {
   if (typeof value === 'number' && Number.isFinite(value) && value > 0) return value;
-  if (typeof value === 'string') {
-    const cleaned = value.replace(/[^\d,.]/g, '');
-    const normalized = cleaned.includes(',') ? cleaned.replace(/\./g, '').replace(',', '.') : cleaned;
-    const parsed = Number(normalized);
-    return Number.isFinite(parsed) && parsed > 0 ? parsed : null;
+  if (typeof value !== 'string') return null;
+  const cleaned = value.replace(/[^\\d,.]/g, '');
+  if (!cleaned) return null;
+  let normalized = cleaned;
+  if (cleaned.includes(',') && cleaned.includes('.')) {
+    normalized = cleaned.lastIndexOf(',') > cleaned.lastIndexOf('.')
+      ? cleaned.replace(/\\./g, '').replace(',', '.')
+      : cleaned.replace(/,/g, '');
+  } else if (cleaned.includes(',')) {
+    normalized = cleaned.replace(/\\./g, '').replace(',', '.');
+  } else if (/^\\d{1,3}(?:\\.\\d{3})+$/.test(cleaned)) {
+    normalized = cleaned.replace(/\\./g, '');
   }
-  return null;
+  const parsed = Number(normalized);
+  return Number.isFinite(parsed) && parsed > 0 ? parsed : null;
+}
+
+function nestedNumber(value: unknown): number | null {
+  if (value && typeof value === 'object' && !Array.isArray(value)) {
+    const item = value as Record<string, unknown>;
+    for (const key of ['amount', 'value', 'number', 'price']) {
+      const result = numeric(item[key]);
+      if (result !== null) return result;
+    }
+  }
+  return numeric(value);
 }
 
 function firstNumber(html: string, patterns: RegExp[]): number | null {
@@ -74,12 +120,16 @@ function firstNumber(html: string, patterns: RegExp[]): number | null {
 function safeProductImage(value: unknown): string | null {
   const candidate = typeof value === 'string'
     ? value
-    : value && typeof value === 'object' && typeof (value as Record<string, unknown>).url === 'string'
-      ? (value as Record<string, unknown>).url as string
+    : value && typeof value === 'object'
+      ? String((value as Record<string, unknown>).secure_url ?? (value as Record<string, unknown>).url ??
+          (value as Record<string, unknown>).src ?? (value as Record<string, unknown>).original ?? '')
       : null;
   if (!candidate) return null;
   try {
-    const url = new URL(candidate);
+    const url = new URL(candidate.startsWith('//') ? 'https:' + candidate : candidate);
+    if (url.protocol === 'http:' && (url.hostname === 'mlstatic.com' || url.hostname.endsWith('.mlstatic.com'))) {
+      url.protocol = 'https:';
+    }
     if (url.protocol !== 'https:' || url.username || url.password ||
         (url.port && url.port !== '443') ||
         !(url.hostname === 'mlstatic.com' || url.hostname.endsWith('.mlstatic.com'))) return null;
@@ -87,44 +137,95 @@ function safeProductImage(value: unknown): string | null {
   } catch { return null; }
 }
 
+function productImageFromObject(product: Record<string, unknown>): string | null {
+  const direct = [product.image, product.images, product.pictures, product.thumbnail, product.secure_thumbnail];
+  for (const value of direct) {
+    const list = Array.isArray(value) ? value : [value];
+    for (const entry of list) {
+      const image = safeProductImage(entry);
+      if (image) return image;
+      if (entry && typeof entry === 'object') {
+        const nested = entry as Record<string, unknown>;
+        for (const key of ['secure_url', 'url', 'src', 'original', 'max_size']) {
+          const candidate = safeProductImage(nested[key]);
+          if (candidate) return candidate;
+        }
+      }
+    }
+  }
+  return null;
+}
+
+function findProductObjects(html: string): Record<string, unknown>[] {
+  const candidates: Record<string, unknown>[] = [];
+  for (const root of parsedJsonScripts(html)) {
+    for (const item of collectObjects(root, [])) {
+      const type = item['@type'];
+      const looksLikeProduct = type === 'Product' ||
+        (Array.isArray(type) && type.includes('Product')) ||
+        (typeof item.id === 'string' && /^MLB/i.test(item.id) &&
+          (item.price !== undefined || item.pictures !== undefined || item.thumbnail !== undefined));
+      if (looksLikeProduct) candidates.push(item);
+    }
+  }
+  return candidates;
+}
+
 export function inferMercadoLivreNiche(name: string): 'infantil' | 'geral' {
-  const normalized = name.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+  const normalized = name.normalize('NFD').replace(/[\\u0300-\\u036f]/g, '').toLowerCase();
   const childTerms = [
-    /\binfantil\b/, /\bcrianca(s)?\b/, /\bbebe(s)?\b/, /\bmenino\b/, /\bmenina\b/,
-    /\bfralda(s)?\b/, /\bmamadeira(s)?\b/, /\bchupeta(s)?\b/, /\bbrinquedo(s)?\b/,
-    /\bmaternidade\b/, /\bbody\b.*\bbebe\b/, /\broupa(s)?\b.*\bbebe\b/,
-    /\bkit\b.*\bbebe\b/, /\bcadeira(s)? de alimentacao\b/, /\bpatinete\b.*\binfantil\b/,
-    /\bcarrinho\b.*\b(bebe|crianca)\b/, /\bbebe conforto\b/, /\bberco\b/,
-    /\bcadeirinha\b.*\bcarro\b/, /\bbanheira\b.*\bbebe\b/,
+    /\\binfantil\\b/, /\\bcrianca(s)?\\b/, /\\bbebe(s)?\\b/, /\\bmenino\\b/, /\\bmenina\\b/,
+    /\\bfralda(s)?\\b/, /\\bmamadeira(s)?\\b/, /\\bchupeta(s)?\\b/, /\\bbrinquedo(s)?\\b/,
+    /\\bmaternidade\\b/, /\\bbody\\b.*\\bbebe\\b/, /\\broupa(s)?\\b.*\\bbebe\\b/,
+    /\\bkit\\b.*\\bbebe\\b/, /\\bcadeira(s)? de alimentacao\\b/, /\\bpatinete\\b.*\\binfantil\\b/,
+    /\\bcarrinho\\b.*\\b(bebe|crianca)\\b/, /\\bbebe conforto\\b/, /\\bberco\\b/,
+    /\\bcadeirinha\\b.*\\bcarro\\b/, /\\bbanheira\\b.*\\bbebe\\b/,
   ];
   return childTerms.some((pattern) => pattern.test(normalized)) ? 'infantil' : 'geral';
 }
 
-/** Extrai somente dados presentes na página pública; campo ausente permanece null. */
+/** Extrai dados estruturados e metadados presentes no HTML público do anúncio. */
 export function parseMercadoLivreProductHtml(html: string): MercadoLivreProductData {
   const products = jsonLdProducts(html);
   const product = products[0] ?? {};
   const offersRaw = product.offers;
   const offers = Array.isArray(offersRaw) ? (offersRaw[0] as Record<string, unknown> | undefined) : offersRaw as Record<string, unknown> | undefined;
   const aggregate = product.aggregateRating as Record<string, unknown> | undefined;
-
-  const titleTag = html.match(/<title[^>]*>([\s\S]*?)<\/title>/i)?.[1];
-  const rawName = meta(html, 'og:title') ?? meta(html, 'twitter:title') ?? (typeof product.name === 'string' ? product.name : null) ?? (titleTag ? decode(titleTag.replace(/<[^>]+>/g, '')).trim() : null);
-  const name = rawName?.replace(/\s*[|–-]\s*Mercado Livre.*$/i, '').replace(/\s*\|\s*MercadoLibre.*$/i, '').trim();
+  const titleTag = html.match(/<title[^>]*>([\\s\\S]*?)<\\/title>/i)?.[1];
+  const rawName = meta(html, 'og:title') ?? meta(html, 'twitter:title') ??
+    (typeof product.name === 'string' ? product.name : null) ??
+    (titleTag ? decode(titleTag.replace(/<[^>]+>/g, '')).trim() : null);
+  const name = rawName?.replace(/\\s*[|–-]\\s*Mercado Livre.*$/i, '').replace(/\\s*\\|\\s*MercadoLibre.*$/i, '').trim();
   if (!name || name.length < 4 || /^(mercado livre|mercadolivre)$/i.test(name)) {
     throw new Error('Não consegui identificar o nome do produto na página pública.');
   }
 
-  const price = numeric(meta(html, 'product:price:amount') ?? meta(html, 'og:price:amount') ?? offers?.price)
-    ?? firstNumber(html, [
-      /"price"\s*:\s*\{\s*"amount"\s*:\s*"?([\d.,]+)/i,
-      /"price"\s*:\s*"?([\d]+[.,]\d{1,2})"?/i,
+  const stateProducts = findProductObjects(html);
+  const currentFromState = stateProducts.map(item =>
+    nestedNumber(item.price ?? item.sale_price ?? item.salePrice ?? item.current_price ?? item.currentPrice)
+  ).find(value => value !== null) ?? null;
+  const price = numeric(meta(html, 'product:price:amount') ?? meta(html, 'og:price:amount')) ??
+    nestedNumber(offers?.price) ?? currentFromState ??
+    firstNumber(html, [
+      /"price"\\s*:\\s*\\{\\s*"amount"\\s*:\\s*"?([\\d.,]+)/i,
+      /"price"\\s*:\\s*"?([\\d]+[.,]\\d{1,2})"?/i,
       /itemprop=["']price["'][^>]*content=["']([^"']+)/i,
       /content=["']([^"']+)["'][^>]*itemprop=["']price["']/i,
-    ]);
-    const originalRaw = firstNumber(html, [
-    /["'](?:original_price|originalPrice|price_before_discount|priceBeforeDiscount|price_without_discount|priceWithoutDiscount|base_price|basePrice|old_price|oldPrice)["']\s*:\s*["']?(\d+(?:[.,]\d+)?)/i,
-    /(?:preço\s+original|preço\s+sem\s+desconto)[^\d]{0,50}(\d+[.,]\d{2})/i,
+    ]) ??
+    (() => {
+      const fraction = html.match(/andes-money-amount__fraction[^>]*>([\\d.]+)<\\/span>/i)?.[1];
+      const cents = html.match(/andes-money-amount__cents[^>]*>(\\d{1,2})<\\/span>/i)?.[1];
+      return fraction ? numeric(fraction + (cents ? ',' + cents : '')) : null;
+    })();
+
+  const originalState = stateProducts.map(item =>
+    nestedNumber(item.original_price ?? item.originalPrice ?? item.price_before_discount ??
+      item.priceBeforeDiscount ?? item.price_without_discount ?? item.priceWithoutDiscount ??
+      item.base_price ?? item.basePrice ?? item.old_price ?? item.oldPrice)
+  ).find(value => value !== null) ?? null;
+  const originalRaw = originalState ?? firstNumber(html, [
+    /["'](?:original_price|originalPrice|price_before_discount|priceBeforeDiscount|price_without_discount|priceWithoutDiscount|base_price|basePrice|old_price|oldPrice)["']\\s*:\\s*["']?([\\d.,]+)/i,
+    /(?:preço\\s+original|preço\\s+sem\\s+desconto)[^\\d]{0,50}(\\d[\\d.,]*[,\\.]\\d{2})/i,
   ]);
   const originalPrice = price !== null && originalRaw !== null
     ? [originalRaw, originalRaw / 100, originalRaw / 1000, originalRaw / 100000]
@@ -132,32 +233,29 @@ export function parseMercadoLivreProductHtml(html: string): MercadoLivreProductD
         .filter(value => value > price && value <= price * 20)
         .sort((x, y) => x - y)[0] ?? null
     : null;
-  const rating = numeric(meta(html, 'product:rating:average') ?? meta(html, 'rating') ?? aggregate?.ratingValue);
-  const soldRaw = html.match(/["'](?:sold_quantity|soldQuantity|sales|total_sold)["']\s*:\s*["']?(\d+)/i)?.[1];
-  const soldLabel = html.match(/([\d.,]+)\s*(mil|milhão|milhões)?\s+vendidos/i);
+
+  const ratingState = stateProducts.map(item => nestedNumber(item.rating ?? item.rating_average ?? item.ratingAverage))
+    .find(value => value !== null) ?? null;
+  const rating = numeric(meta(html, 'product:rating:average') ?? meta(html, 'rating') ?? aggregate?.ratingValue) ?? ratingState;
+  const soldRaw = html.match(/["'](?:sold_quantity|soldQuantity|sales|total_sold)["']\\s*:\\s*["']?(\\d+)/i)?.[1];
+  const soldLabel = html.match(/([\\d.,]+)\\s*(mil|milhão|milhões)?\\s+vendidos/i);
   const salesLabelNumber = soldLabel
     ? (soldLabel[1].includes(',')
-      ? Number(soldLabel[1].replace(/\./g, '').replace(',', '.'))
-      : soldLabel[1].includes('.') && !/\.\d{3}$/.test(soldLabel[1])
+      ? Number(soldLabel[1].replace(/\\./g, '').replace(',', '.'))
+      : soldLabel[1].includes('.') && !/\\.\\d{3}$/.test(soldLabel[1])
         ? Number(soldLabel[1])
-        : Number(soldLabel[1].replace(/\./g, '')))
+        : Number(soldLabel[1].replace(/\\./g, '')))
     : null;
   const salesMultiplier = /^milh/i.test(soldLabel?.[2] ?? '') ? 1_000_000 : /^mil/i.test(soldLabel?.[2] ?? '') ? 1000 : 1;
-  const sales = soldRaw
-    ? Number(soldRaw)
-    : salesLabelNumber !== null && Number.isFinite(salesLabelNumber)
-      ? Math.round(salesLabelNumber * salesMultiplier)
-      : null;
-  const rawImage = meta(html, 'og:image') ?? product.image;
-  const image = safeProductImage(Array.isArray(rawImage) ? rawImage[0] : rawImage);
+  const sales = soldRaw ? Number(soldRaw) :
+    salesLabelNumber !== null && Number.isFinite(salesLabelNumber) ? Math.round(salesLabelNumber * salesMultiplier) : null;
+
+  const imageFromState = stateProducts.map(productImageFromObject).find(value => value !== null) ?? null;
+  const rawImage = meta(html, 'og:image') ?? meta(html, 'twitter:image') ?? product.image;
+  const image = safeProductImage(rawImage) ?? productImageFromObject(product) ?? imageFromState;
   return {
-    name,
-    price,
-    originalPrice: price !== null && originalPrice !== null && originalPrice > price ? originalPrice : null,
-    rating: rating !== null && rating <= 5 ? rating : null,
-    sales,
-    niche: inferMercadoLivreNiche(name),
-    image,
+    name, price, originalPrice: price !== null && originalPrice !== null && originalPrice > price ? originalPrice : null,
+    rating: rating !== null && rating <= 5 ? rating : null, sales, niche: inferMercadoLivreNiche(name), image,
   };
 }
 
@@ -175,9 +273,12 @@ export async function fetchMercadoLivreProductPage(
       throw new Error('A página tentou sair dos domínios oficiais do Mercado Livre.');
     }
     const response = await fetcher(current.toString(), {
-      method: 'GET',
-      redirect: 'manual',
-      headers: { 'user-agent': 'Mozilla/5.0 (compatible; GarimpeiPraVoce/1.0)', 'accept-language': 'pt-BR,pt;q=0.9' },
+      method: 'GET', redirect: 'manual',
+      headers: {
+        'user-agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Chrome/131.0.0.0 Safari/537.36',
+        'accept': 'text/html,application/xhtml+xml,application/xml;q=0.9,image/avif,image/webp,*/*;q=0.8',
+        'accept-language': 'pt-BR,pt;q=0.9,en-US;q=0.8,en;q=0.7',
+      },
       signal: AbortSignal.timeout(12000),
     });
     if ([301, 302, 303, 307, 308].includes(response.status)) {
@@ -190,8 +291,8 @@ export async function fetchMercadoLivreProductPage(
     const type = response.headers.get('content-type') ?? '';
     if (type && !type.includes('text/html')) throw new Error('O endereço não retornou uma página de produto em HTML.');
     const length = Number(response.headers.get('content-length') ?? 0);
-    if (length > 1_500_000) throw new Error('A página do produto é grande demais para processar com segurança.');
-    return (await response.text()).slice(0, 1_500_000);
+    if (length > 2_500_000) throw new Error('A página do produto é grande demais para processar com segurança.');
+    return (await response.text()).slice(0, 2_500_000);
   }
   throw new Error('Não consegui abrir a página do produto.');
 }
