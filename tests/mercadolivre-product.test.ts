@@ -132,6 +132,24 @@ describe('extração pública do Mercado Livre', () => {
       .rejects.toThrow('domínios oficiais');
   });
 
+  it('prefere foto do anúncio a logo genérico do site', () => {
+    const html = `
+      <meta property="og:title" content="Patinete infantil">
+      <meta property="og:image" content="https://http2.mlstatic.com/logo.webp">
+      <img data-src="https://http2.mlstatic.com/D_NQ_NP_123456-MLB.webp" alt="Patinete infantil">
+    `;
+    expect(parseMercadoLivreProductHtml(html).image)
+      .toBe('https://http2.mlstatic.com/D_NQ_NP_123456-MLB.webp');
+  });
+
+  it('não aceita logo do Mercado Livre como foto do produto', () => {
+    const html = `
+      <meta property="og:title" content="Patinete infantil">
+      <meta property="og:image" content="https://http2.mlstatic.com/logo.webp">
+    `;
+    expect(parseMercadoLivreProductHtml(html).image).toBeNull();
+  });
+
   it('aceita imagens oficiais e normaliza URLs HTTP da infraestrutura do Mercado Livre', () => {
     const safe = parseMercadoLivreProductHtml('<meta property="og:title" content="Patinete infantil"><meta property="og:image" content="https://http2.mlstatic.com/D_NQ_NP_123.webp">');
     expect(safe.image).toBe('https://http2.mlstatic.com/D_NQ_NP_123.webp');
