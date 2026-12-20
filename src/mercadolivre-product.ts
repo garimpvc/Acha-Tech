@@ -259,6 +259,56 @@ export function parseMercadoLivreProductHtml(html: string): MercadoLivreProductD
   };
 }
 
+/** Consulta primeiro a API pública oficial de itens; o HTML fica como fonte complementar. */
+export async function fetchMercadoLivreProductApi(
+  productUrl: string,
+  fetcher: MercadoLivreLinkFetch = fetch,
+): Promise<Partial<MercadoLivreProductData> | null> {
+  let itemId: string | null = null;
+  try {
+    const url = new URL(productUrl);
+    const match = (url.pathname + url.search).match(/\\bMLB-?(\\d{6,})\\b/i);
+    if (match) itemId = 'MLB' + match[1];
+  } catch { return null; }
+  if (!itemId) return null;
+
+  try {
+    const response = await fetcher(`https://api.mercadolibre.com/items/${itemId}`, {
+      method: 'GET',
+      headers: {
+        'accept': 'application/json',
+        'user-agent': 'GarimpeiPraVoce/1.0 (public item preview)',
+      },
+      signal: AbortSignal.timeout(10000),
+    });
+    if (!response.ok) return null;
+    const item = await response.json() as Record<string, unknown>;
+    if (typeof item.id !== 'string' || item.id.toUpperCase() !== itemId ||
+        typeof item.title !== 'string' || item.title.trim().length < 4) return null;
+
+    const pictures = Array.isArray(item.pictures) ? item.pictures : [];
+    const image = safeProductImage(item.thumbnail) ??
+      pictures.map(safeProductImage).find((value): value is string => value !== null) ?? null;
+    const price = numeric(item.price);
+    const rawOriginal = numeric(item.original_price) ?? numeric(item.base_price);
+    const originalPrice = price !== null && rawOriginal !== null && rawOriginal > price ? rawOriginal : null;
+    const sales = typeof item.sold_quantity === 'number' && Number.isFinite(item.sold_quantity)
+      ? item.sold_quantity : null;
+
+    return {
+      name: item.title.trim(),
+      price,
+      originalPrice,
+      sales,
+      image,
+      niche: inferMercadoLivreNiche(item.title),
+    };
+  } catch {
+    // A API pública pode limitar a consulta; o parser do HTML continua como fallback.
+    return null;
+  }
+}
+
 const allowed = (url: URL) => url.protocol === 'https:' &&
   (!url.port || url.port === '443') &&
   (url.hostname === 'mercadolivre.com.br' || url.hostname.endsWith('.mercadolivre.com.br'));
