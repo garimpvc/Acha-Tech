@@ -108,7 +108,7 @@ describe('resolvedor de link curto do Mercado Livre', () => {
           status: 200, headers: { 'content-type': 'text/html' },
         });
 
-    const result = await resolveMercadoLivreAffiliateShortLink('https://meli.la/abc', fetcher);
-    expect(result.productUrl).toBe('https://www.mercadolivre.com.br/social/abc');
+    await expect(resolveMercadoLivreAffiliateShortLink('https://meli.la/abc', fetcher))
+      .rejects.toThrow('não foi possível identificar o anúncio');
   });
 });
