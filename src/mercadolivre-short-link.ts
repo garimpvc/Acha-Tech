@@ -21,37 +21,33 @@ function extractProductUrlFromLandingPage(html: string, landingUrl: URL): string
     .replace(/\\\//g, '/')
     .replace(/&amp;/g, '&');
 
-  // Metadados canônicos têm prioridade sobre links de produtos recomendados.
   const preferred: string[] = [];
-  for (const match of source.matchAll(/<(?:link|meta)\\b[^>]*>/gi)) {
+  for (const match of source.matchAll(/<(?:link|meta)\b[^>]*>/gi)) {
     const tag = match[0];
-    const rel = tag.match(/\\brel\\s*=\\s*["']([^"']+)["']/i)?.[1]?.toLowerCase() ?? '';
-    const property = tag.match(/\\b(?:property|name)\\s*=\\s*["']([^"']+)["']/i)?.[1]?.toLowerCase() ?? '';
-    const href = tag.match(/\\bhref\\s*=\\s*["']([^"']+)["']/i)?.[1];
-    const content = tag.match(/\\bcontent\\s*=\\s*["']([^"']+)["']/i)?.[1];
-    if ((rel.split(/\\s+/).includes('canonical') || property === 'og:url') && (href || content)) {
+    const rel = tag.match(/\brel\s*=\s*["']([^"']+)["']/i)?.[1]?.toLowerCase() ?? '';
+    const property = tag.match(/\b(?:property|name)\s*=\s*["']([^"']+)["']/i)?.[1]?.toLowerCase() ?? '';
+    const href = tag.match(/\bhref\s*=\s*["']([^"']+)["']/i)?.[1];
+    const content = tag.match(/\bcontent\s*=\s*["']([^"']+)["']/i)?.[1];
+    if ((rel.split(/\s+/).includes('canonical') || property === 'og:url') && (href || content)) {
       preferred.push(href ?? content!);
     }
   }
 
   const candidates = [
     ...preferred,
-    ...(source.match(/https?:\\?\\?\\?\\?\\/\\/[^"'\\s<>]+/gi) ?? []),
-    ...(source.match(/(?:href|url|canonical)\\s*[:=]\\s*["']([^"']+)["']/gi) ?? []),
+    ...(source.match(/https?:\/\/[^"'\s<>]+/gi) ?? []),
   ];
 
   for (const candidate of candidates) {
-    const raw = candidate.replace(/^(?:href|url|canonical)\\s*[:=]\\s*["']/i, '').replace(/["']$/, '');
     try {
-      const url = new URL(raw, landingUrl);
+      const url = new URL(candidate, landingUrl);
       if (url.protocol !== 'https:' || !isAllowedHost(url.hostname) || !hasSafePort(url) ||
-          url.username || url.password || !/\\bMLB-?\\d{6,}\\b/i.test(url.pathname + url.search)) continue;
+          url.username || url.password || !/\bMLB-?\d{6,}\b/i.test(url.pathname + url.search)) continue;
       return url.toString();
     } catch { /* ignora URLs incompletas e continua procurando */ }
   }
 
-  // Algumas páginas expõem somente o ID no estado JSON, sem URL canônica.
-  const id = source.match(/\\bMLB-?(\\d{6,})\\b/i)?.[1];
+  const id = source.match(/\bMLB-?(\d{6,})\b/i)?.[1];
   return id ? new URL('/p/MLB' + id, 'https://www.mercadolivre.com.br').toString() : null;
 }
 
@@ -83,7 +79,6 @@ export async function resolveMercadoLivreAffiliateShortLink(
     throw new Error('Por segurança, este resolvedor aceita somente links https://meli.la/.');
   }
 
-  // No máximo cinco saltos; cada destino é validado ANTES de ser acessado.
   for (let hop = 0; hop <= 5; hop++) {
     if (current.protocol !== 'https:' || !isAllowedHost(current.hostname) || !hasSafePort(current) || current.username || current.password) {
       throw new Error('O redirecionamento saiu dos domínios oficiais permitidos.');
@@ -115,13 +110,13 @@ export async function resolveMercadoLivreAffiliateShortLink(
     }
 
     if (!response.ok) {
-      throw new Error(`Não foi possível abrir o link curto (HTTP ${response.status}).`);
+      throw new Error(\`Não foi possível abrir o link curto (HTTP \${response.status}).\`);
     }
     if (!current.hostname.toLowerCase().endsWith('mercadolivre.com.br')) {
       throw new Error('O link curto não terminou em um endereço oficial do Mercado Livre Brasil.');
     }
 
-    if (/\\bMLB-?\\d{6,}\\b/i.test(current.pathname + current.search)) {
+    if (/\bMLB-?\d{6,}\b/i.test(current.pathname + current.search)) {
       return { affiliateUrl, productUrl: current.toString() };
     }
 
@@ -132,8 +127,6 @@ export async function resolveMercadoLivreAffiliateShortLink(
       if (extracted) return { affiliateUrl, productUrl: extracted };
     }
 
-    // Mantém o destino para que a etapa seguinte produza um diagnóstico claro
-    // caso a página não revele o identificador do anúncio.
     return { affiliateUrl, productUrl: current.toString() };
   }
 
