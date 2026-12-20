@@ -97,26 +97,56 @@ async function handleMessage(env: Env, update: TelegramUpdate) {
   await send(env, ownerId, '🔎 Consultando o anúncio público do Mercado Livre…');
   try {
     const preview = await prepareMercadoLivreLinkPreview(input.affiliateUrl, fetch, input.fallbackProductUrl);
-    const details = [
+    if (!preview.image) {
+      await send(env, ownerId, [
+        '⚠️ <b>Não consegui montar uma oferta pronta para postar.</b>',
+        '',
+        'O anúncio foi identificado, mas não consegui obter uma imagem válida do produto. Para evitar uma publicação incompleta, não enviei a oferta.',
+        '',
+        '🔒 Nenhuma publicação foi realizada.',
+      ].join('\\n'));
+      const missing = [
+        preview.price === null ? '• Preço atual não identificado na página consultada.' : '',
+        preview.originalPrice === null ? '• Preço anterior não identificado na página consultada.' : '',
+        preview.rating == null ? '• Avaliação não identificada.' : '',
+        preview.sales == null ? '• Quantidade de vendas não identificada.' : '',
+        '• Imagem do produto indisponível para envio.',
+      ].filter(Boolean);
+      await send(env, ownerId, '<b>ℹ️ Dados não localizados</b>\\n' + missing.join('\\n'));
+      return;
+    }
+
+    // Envia a foto real do anúncio com a legenda pronta e botão para o link de afiliada.
+    await telegram(env, 'sendPhoto', {
+      chat_id: ownerId,
+      photo: preview.image,
+      caption: preview.caption,
+      parse_mode: 'HTML',
+      reply_markup: {
+        inline_keyboard: [[{ text: '🛒 PEGUE O SEU AQUI', url: preview.affiliateUrl }]],
+      },
+    });
+
+    const missing = [
+      preview.price === null ? '• Preço atual não identificado na página consultada.' : '',
+      preview.originalPrice === null ? '• Preço anterior não identificado na página consultada.' : '',
+      preview.rating == null ? '• Avaliação não identificada.' : '',
+      preview.sales == null ? '• Quantidade de vendas não identificada.' : '',
+    ].filter(Boolean);
+    const status = [
       '<b>🧪 PRÉVIA DO MERCADO LIVRE — NADA SERÁ PUBLICADO</b>',
       '',
       '<b>Produto:</b> ' + escapeHtml(preview.name),
       '<b>Canal sugerido:</b> ' + (preview.niche === 'infantil' ? 'Infantil' : 'Geral'),
-      '<b>Preço atual:</b> ' + money(preview.price),
-      '<b>Preço anterior:</b> ' + money(preview.originalPrice),
-      '<b>Avaliação:</b> ' + (preview.rating == null ? 'não localizada' : preview.rating.toLocaleString('pt-BR')),
-      '<b>Vendas:</b> ' + (preview.sales == null ? 'não localizadas' : preview.sales.toLocaleString('pt-BR')),
-      '<b>Imagem:</b> ' + (preview.image ? 'localizada' : 'não localizada'),
+      '<b>Link de afiliada:</b> ' + escapeHtml(preview.affiliateUrl),
       '',
-      '<b>Link de afiliada preservado:</b>',
-      escapeHtml(preview.affiliateUrl),
+      missing.length
+        ? '<b>ℹ️ Dados não localizados (não incluídos na oferta):</b>\\n' + missing.join('\\n')
+        : '✅ Todos os dados principais foram identificados.',
       '',
-      '<b>Legenda sugerida:</b>',
-      preview.caption,
-      '',
-      '🔒 Aprovação e publicação continuam desabilitadas neste teste.',
-    ].join('\n');
-    await send(env, ownerId, details);
+      '🔒 Esta é apenas uma prévia enviada no privado. Aprovação e publicação continuam desabilitadas.',
+    ].join('\\n');
+    await send(env, ownerId, status);
   } catch (error) {
     await send(env, ownerId, '⚠️ Não consegui gerar a prévia: ' + escapeHtml(error instanceof Error ? error.message : 'erro desconhecido'));
   }
