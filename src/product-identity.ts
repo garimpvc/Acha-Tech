@@ -24,7 +24,7 @@ const ALIASES: Record<string, string> = {
   panelas: 'panela', potes: 'pote', caixas: 'caixa', cestos: 'cesto',
   tapetes: 'tapete', luminarias: 'luminaria', brinquedos: 'brinquedo',
   roupas: 'roupa', telefones: 'celular', telefone: 'celular',
-  smartphones: 'celular', telemovel: 'celular',
+  smartphones: 'celular', telemovel: 'celular', escorredores: 'escorredor',
 };
 
 function tokensOf(value: string): Set<string> {
@@ -42,11 +42,17 @@ function numbersOf(value: string): string[] {
 function compatibleNumbers(a: string, b: string): boolean {
   const na = numbersOf(a);
   const nb = numbersOf(b);
-  // Se ambos os títulos informam números, exige a mesma variante numérica completa.
-  // É preferível não bloquear uma variante diferente por coincidência de outro número.
   return na.length === 0 || nb.length === 0 || (
     na.length === nb.length && na.every((n, index) => n === nb[index])
   );
+}
+
+/** Família de produto usada para impedir saturação de itens que dominam o catálogo. */
+export function productFamily(name: string): string | null {
+  const title = normalize(name);
+  if (/\bcolmeia\b/.test(title)) return 'colmeia-organizadora';
+  if (/\bescorredor\b/.test(title) || /\bporta pratos\b/.test(title)) return 'escorredor-de-louca';
+  return null;
 }
 
 export function sameProductIdentity(
@@ -55,6 +61,11 @@ export function sameProductIdentity(
 ): boolean {
   if (a.id && b.id && a.id === b.id) return true;
   if (!compatibleNumbers(a.name, b.name)) return false;
+
+  const familyA = productFamily(a.name);
+  const familyB = productFamily(b.name);
+  // Títulos de vendedores diferentes podem compartilhar apenas o nome central do item.
+  if (familyA && familyA === familyB) return true;
 
   const ta = tokensOf(a.name);
   const tb = tokensOf(b.name);
@@ -65,7 +76,5 @@ export function sameProductIdentity(
   const smaller = Math.min(ta.size, tb.size);
   const containment = overlap / smaller;
   const jaccard = overlap / (ta.size + tb.size - overlap);
-
-  // Comparação geral: títulos muito diferentes não são bloqueados só por categoria.
   return overlap >= 2 && containment >= 0.75 && jaccard >= 0.5;
 }
