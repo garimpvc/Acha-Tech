@@ -1,0 +1,5 @@
+{
+  "extends": "./tsconfig.json",
+  "include": ["src", "tests/core.test.ts"],
+  "exclude": ["tests/mercadolivre-product.test.ts"]
+}

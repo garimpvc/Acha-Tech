@@ -11,7 +11,9 @@
     "start": "tsx src/run.ts",
     "demo": "ACHA_DEMO=1 DASHBOARD_PASSWORD=demo tsx src/run.ts",
     "test": "vitest run",
+    "test:shopee": "vitest run tests/core.test.ts",
     "typecheck": "tsc --noEmit",
+    "typecheck:shopee": "tsc --noEmit -p tsconfig.shopee.json",
     "preview": "node scripts/preview.mjs"
   },
   "dependencies": {

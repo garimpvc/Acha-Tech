@@ -9,6 +9,7 @@ import { parseLinks, isShopeeUrl, nameFromShopeeUrl, parsePrice, originalPriceFr
 import { aggregate, APP_TAG } from '../src/reports.ts';
 import { shouldPost, pickCandidates, registerPost } from '../src/scheduler.ts';
 import { emptyState } from '../src/store.ts';
+import { sameProductIdentity } from '../src/product-identity.ts';
 import { loadConfig, validateConfig, loadEnv } from '../src/config.ts';
 import type { Config, Product } from '../src/types.ts';
 
@@ -253,6 +254,45 @@ describe('Relatórios', () => {
   });
 });
 
+describe('Identidade semântica de produtos', () => {
+  it('reconhece a mesma colmeia e o mesmo escorredor com títulos e IDs de vendedores diferentes', () => {
+    expect(sameProductIdentity(
+      { id: 'shopee:1', name: 'Colmeia Organizadora para Gaveta de Roupas 10 Nichos' },
+      { id: 'shopee:99', name: 'Organizador Colmeia Gaveta 10 Nichos Dobrável' },
+    )).toBe(true);
+    expect(sameProductIdentity(
+      { id: 'shopee:2', name: 'Escorredor de Pratos Inox 2 Andares' },
+      { id: 'shopee:88', name: 'Escorredor de Louça Aço Inox 2 Andares' },
+    )).toBe(true);
+  });
+
+  it('não bloqueia produtos diferentes só por pertencerem à mesma categoria', () => {
+    expect(sameProductIdentity(
+      { id: 'shopee:3', name: 'Organizador de Gaveta com Divisórias' },
+      { id: 'shopee:4', name: 'Colmeia Organizadora para Roupas' },
+    )).toBe(false);
+    expect(sameProductIdentity(
+      { id: 'shopee:5', name: 'Escorredor de Pratos Inox 2 Andares' },
+      { id: 'shopee:6', name: 'Escorredor de Pratos Inox 1 Andar' },
+    )).toBe(false);
+  });
+});
+
+  it('reconhece equivalentes de outras categorias sem depender de uma lista fixa', () => {
+    expect(sameProductIdentity(
+      { id: 'shopee:101', name: 'Suporte articulado para celular de mesa ajustável' },
+      { id: 'shopee:202', name: 'Suporte de mesa ajustável articulado para telefone' },
+    )).toBe(true);
+    expect(sameProductIdentity(
+      { id: 'shopee:303', name: 'Tapete antiderrapante para cozinha 40x60' },
+      { id: 'shopee:404', name: 'Tapete de cozinha antiderrapante 40x60' },
+    )).toBe(true);
+    expect(sameProductIdentity(
+      { id: 'shopee:505', name: 'Garrafa térmica inox 1 litro' },
+      { id: 'shopee:606', name: 'Garrafa térmica inox 2 litros' },
+    )).toBe(false);
+  });
+
 describe('Agendador', () => {
   const at = (iso: string) => new Date(iso);
   const ready = () => {
@@ -288,6 +328,38 @@ describe('Agendador', () => {
     expect(mins).toBeLessThanOrEqual(config.disparo.intervaloMaxMinutos);
   });
 
+
+  it('bloqueia duplicata semântica do catálogo mesmo com ID de outro vendedor', () => {
+    const s = ready();
+    const now = at('2026-11-08T15:00:00Z');
+    s.posts = [{
+      id: 'old', at: at('2026-11-08T14:00:00Z').toISOString(), channel: 'telegram',
+      marketplace: 'shopee', productId: 'shopee:old', name: 'Colmeia Organizadora para Gaveta 10 Nichos',
+      price: 20, link: '', niche: 'organizacao', index: 80, ok: true,
+    }];
+    s.catalog.products = [
+      product({ id: 'shopee:new', name: 'Organizador Colmeia Gaveta 10 Nichos Dobrável', niche: 'organizacao' }),
+      product({ id: 'shopee:other', name: 'Organizador de Gaveta com Divisórias', niche: 'organizacao', index: 70 }),
+    ];
+    expect(pickCandidates(s, config, now, 2).map((x) => x.kind === 'shopee' ? x.product.id : x.item.id)).toEqual(['shopee:other']);
+  });
+
+  it('aplica a deduplicação também à fila manual', () => {
+    const s = ready();
+    const now = at('2026-11-08T15:00:00Z');
+    s.posts = [{
+      id: 'old', at: at('2026-11-08T14:00:00Z').toISOString(), channel: 'telegram',
+      marketplace: 'shopee', productId: 'shopee:old', name: 'Escorredor de Pratos Inox 2 Andares',
+      price: 80, link: '', niche: 'cozinha', index: 80, ok: true,
+    }];
+    s.queue = [{
+      id: 'manual', link: 'https://s.shopee.com.br/outro-vendedor',
+      title: 'Escorredor de Louça Aço Inox 2 Andares', price: 80, image: null,
+      addedAt: now.toISOString(), status: 'pendente', target: 'geral',
+    }];
+    expect(pickCandidates(s, config, now, 1, 'geral')).toHaveLength(0);
+  });
+
   it('mantém agendas e catálogo separados entre Geral e Infantil', () => {
     const s = ready();
     s.telegram.infantilChannelId = -200;
@@ -310,7 +382,7 @@ describe('Agendador', () => {
     const now = at('2026-11-08T15:00:00Z');
     s.catalog.products = [
       product({ id: 'shopee:a', niche: config.nichos[0].id, index: 90 }),
-      product({ id: 'shopee:b', niche: config.nichos[0].id, index: 85 }),
+      product({ id: 'shopee:b', name: 'Caixa organizadora multiuso com tampa', niche: config.nichos[0].id, index: 85 }),
       product({ id: 'shopee:c', niche: config.nichos[1].id, index: 60 }),
     ];
     s.posts = [{ id: 'x', at: at('2026-11-08T14:00:00Z').toISOString(), channel: 'telegram', marketplace: 'shopee', productId: 'shopee:a', name: 'a', price: 1, link: '', niche: config.nichos[0].id, index: 90, ok: true }];
@@ -339,5 +411,43 @@ describe('Configuração', () => {
     expect(env.shopeeAppId).toBe('1');
     expect(env.shopeeSecret).toBeNull();
     expect(env.telegramOwnerId).toBe(123);
+  });
+});
+
+
+describe('Regressões da deduplicação', () => {
+  it('não confunde variantes quando um número coincide e outro muda', () => {
+    expect(sameProductIdentity(
+      { id: 'shopee:a', name: 'Escorredor inox 2 andares 10 pratos' },
+      { id: 'shopee:b', name: 'Escorredor inox 3 andares 10 pratos' },
+    )).toBe(false);
+  });
+
+  it('não bloqueia link manual de um canal por postagem do outro canal', () => {
+    const s = emptyState(new Date());
+    const now = new Date('2026-11-08T15:00:00Z');
+    s.telegram.channelId = -100;
+    s.telegram.infantilChannelId = -200;
+    s.posts = [{
+      id: 'old', at: new Date('2026-11-08T14:00:00Z').toISOString(), channel: 'telegram',
+      marketplace: 'shopee', productId: 'manual:mesmo-link', name: 'Produto sem título',
+      price: null, link: 'https://s.shopee.com.br/mesmo', niche: 'organizacao', index: null, ok: true,
+    }];
+    s.queue = [{
+      id: 'infantil', link: 'https://s.shopee.com.br/mesmo', title: null, price: null,
+      image: null, addedAt: now.toISOString(), status: 'pendente', target: 'infantil',
+    }];
+    expect(pickCandidates(s, config, now, 1, 'infantil')).toHaveLength(1);
+  });
+
+  it('não seleciona duas vezes o mesmo link sem título na fila do mesmo canal', () => {
+    const s = emptyState(new Date());
+    const now = new Date('2026-11-08T15:00:00Z');
+    s.telegram.channelId = -100;
+    s.queue = [1, 2].map((n) => ({
+      id: String(n), link: 'https://s.shopee.com.br/igual', title: null, price: null,
+      image: null, addedAt: now.toISOString(), status: 'pendente' as const, target: 'geral' as const,
+    }));
+    expect(pickCandidates(s, config, now, 2, 'geral')).toHaveLength(1);
   });
 });

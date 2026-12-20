@@ -1,5 +1,6 @@
 import type { Config, QueueItem, Product, State } from './types.ts';
 import { addMinutes, inWindow, localDay } from './time.ts';
+import { sameProductIdentity } from './product-identity.ts';
 
 export type TargetChannel = 'geral' | 'infantil';
 export type Decision = { post: true; slots: number } | { post: false; reason: string };
@@ -9,7 +10,6 @@ const targetNiches = (target: TargetChannel) => target === 'infantil'
   ? new Set(['infantil'])
   : new Set(['organizacao', 'cozinha', 'decoracao']);
 
-/** Decide se esta rodada pode postar, respeitando regras independentes por canal. */
 export function shouldPost(state: State, config: Config, now: Date, target: TargetChannel = 'geral'): Decision {
   const d = config.disparo;
   const channelId = target === 'infantil' ? state.telegram.infantilChannelId : state.telegram.channelId;
@@ -40,35 +40,84 @@ export function registerPost(state: State, config: Config, now: Date, random: ()
 
 export type Candidate = { kind: 'manual'; item: QueueItem } | { kind: 'shopee'; product: Product };
 
-/** Seleciona apenas produtos do canal solicitado, sem misturar nichos nem filas manuais. */
+function belongsToTarget(niche: string, target: TargetChannel): boolean {
+  // Registros manuais antigos não guardavam o canal; por segurança, valem como histórico global.
+  return niche === 'manual' || targetNiches(target).has(niche);
+}
+
+function alreadyPosted(state: State, target: TargetChannel, cutoff: number, candidate: { id?: string; name: string }): boolean {
+  return state.posts.some((post) =>
+    post.ok &&
+    new Date(post.at).getTime() >= cutoff &&
+    belongsToTarget(post.niche, target) &&
+    sameProductIdentity(
+      { id: post.productId, name: post.name },
+      candidate,
+    ),
+  );
+}
+
+function linkAlreadyPosted(state: State, target: TargetChannel, cutoff: number, link: string): boolean {
+  return state.posts.some((post) =>
+    post.ok &&
+    new Date(post.at).getTime() >= cutoff &&
+    belongsToTarget(post.niche, target) &&
+    post.link === link,
+  );
+}
+
+/** Seleciona itens manuais e automáticos com a mesma proteção semântica, isolada por canal. */
 export function pickCandidates(state: State, config: Config, now: Date, slots: number, target: TargetChannel = 'geral'): Candidate[] {
   const out: Candidate[] = [];
+  const cutoff = now.getTime() - config.disparo.naoRepetirProdutoPorDias * 86_400_000;
+  const chosen: Array<{ id?: string; name: string }> = [];
+  const chosenLinks = new Set<string>();
+
   for (const item of state.queue.filter((q) => q.status === 'pendente' && (q.target ?? 'geral') === target)) {
     if (out.length >= slots) break;
+    if (chosenLinks.has(item.link) || linkAlreadyPosted(state, target, cutoff, item.link)) continue;
+
+    if (!item.title) {
+      // Sem título não há comparação semântica; o link é a proteção disponível.
+      out.push({ kind: 'manual', item });
+      chosenLinks.add(item.link);
+      continue;
+    }
+    const candidate = { id: `manual:${item.link}`, name: item.title };
+    if (alreadyPosted(state, target, cutoff, candidate) || chosen.some((p) => sameProductIdentity(p, candidate))) continue;
     out.push({ kind: 'manual', item });
+    chosen.push(candidate);
+    chosenLinks.add(item.link);
   }
-  if (out.length >= slots) return out;
-  const cutoff = now.getTime() - config.disparo.naoRepetirProdutoPorDias * 86_400_000;
-  const recent = new Set(state.posts.filter((p) => p.ok && new Date(p.at).getTime() >= cutoff).map((p) => p.productId));
+
   const allowed = targetNiches(target);
   const lastByNiche = new Map<string, number>();
   for (const p of state.posts) {
-    if (!p.ok) continue;
+    if (!p.ok || !belongsToTarget(p.niche, target)) continue;
     const t = new Date(p.at).getTime();
     if ((lastByNiche.get(p.niche) ?? 0) < t) lastByNiche.set(p.niche, t);
   }
   const activeNiches = config.nichos.filter((n) => n.ativo && allowed.has(n.id)).map((n) => n.id);
-  const pool = state.catalog.products.filter((p) => !recent.has(p.id) && allowed.has(p.niche) && activeNiches.includes(p.niche));
-  const chosen = new Set<string>();
+  const pool = state.catalog.products.filter((p) =>
+    allowed.has(p.niche) &&
+    activeNiches.includes(p.niche) &&
+    !alreadyPosted(state, target, cutoff, { id: p.id, name: p.name }) &&
+    !chosen.some((c) => sameProductIdentity(c, { id: p.id, name: p.name })),
+  );
+  const selected: Product[] = [];
   while (out.length < slots) {
     const order = [...activeNiches].sort((a, b) => (lastByNiche.get(a) ?? 0) - (lastByNiche.get(b) ?? 0));
     let picked: Product | undefined;
     for (const niche of order) {
-      picked = pool.filter((p) => p.niche === niche && !chosen.has(p.id)).sort((a, b) => b.index - a.index)[0];
+      picked = pool.filter((p) =>
+        p.niche === niche &&
+        !selected.some((s) => sameProductIdentity({ id: s.id, name: s.name }, { id: p.id, name: p.name })),
+      ).sort((a, b) => b.index - a.index)[0];
       if (picked) break;
     }
     if (!picked) break;
-    chosen.add(picked.id);
+    selected.push(picked);
+    chosen.push({ id: picked.id, name: picked.name });
     lastByNiche.set(picked.niche, now.getTime() + out.length);
     out.push({ kind: 'shopee', product: picked });
   }
