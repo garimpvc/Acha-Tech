@@ -128,10 +128,17 @@ export async function prepareMercadoLivreLinkPreview(
     if (!apiData?.name) throw error;
   }
 
+  // O HTML da página do anúncio representa o preço exibido ao visitante.
+  // A API pode devolver o preço-base; quando há divergência, priorizamos a página.
+  const priceConflict = apiData?.price != null && htmlData?.price != null &&
+    Math.abs(apiData.price - htmlData.price) >= 0.01;
+  if (priceConflict) {
+    diagnostics.push('Preço divergente entre API e página do anúncio; foi priorizado o valor da página pública.');
+  }
   const data = {
-    name: apiData?.name ?? htmlData!.name,
-    price: apiData?.price ?? htmlData?.price ?? null,
-    originalPrice: apiData?.originalPrice ?? htmlData?.originalPrice ?? null,
+    name: htmlData?.name ?? apiData?.name ?? '',
+    price: htmlData?.price ?? apiData?.price ?? null,
+    originalPrice: htmlData?.originalPrice ?? apiData?.originalPrice ?? null,
     rating: apiData?.rating ?? htmlData?.rating ?? null,
     sales: apiData?.sales ?? htmlData?.sales ?? null,
     niche: apiData?.niche ?? htmlData?.niche ?? 'geral',
