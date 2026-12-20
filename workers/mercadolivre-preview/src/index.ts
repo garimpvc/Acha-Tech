@@ -56,7 +56,7 @@ function parseInput(raw: string): { affiliateUrl: string; fallbackProductUrl?: s
   if (parts.length > 2 || !/^https:\/\/meli\.la\//i.test(affiliateUrl) ||
       /\s/.test(affiliateUrl) || (fallbackProductUrl &&
       (!/^https:\/\/([a-z0-9-]+\.)*mercadolivre\.com\.br\//i.test(fallbackProductUrl) || /\s/.test(fallbackProductUrl)))) {
-    throw new Error('Envie somente o link curto do Mercado Livre. Se o encurtador retornar HTTP 403, acrescente | e o link público do anúncio.');
+    throw new Error('Envie o link curto do Mercado Livre. Se ele não identificar o anúncio ou retornar HTTP 403, acrescente | e o link público do anúncio.');
   }
   return { affiliateUrl, fallbackProductUrl };
 }
@@ -74,7 +74,7 @@ async function handleMessage(env: Env, update: TelegramUpdate) {
       '👋 <b>Bot de prévias do Garimpei pra Você</b>',
       '',
       'Agora você pode enviar somente o link curto de afiliada do Mercado Livre — sem comando.',
-      'Se o encurtador retornar HTTP 403, envie o link curto, uma barra vertical (|) e o link público do anúncio.',
+      'Se o link curto não identificar o anúncio ou retornar HTTP 403, envie o link curto, uma barra vertical (|) e o link público do anúncio.',
       '',
       '🔒 Este bot apenas consulta e mostra prévias. Não aprova nem publica ofertas.',
     ].join('\n'));
