@@ -117,16 +117,16 @@ export function parseMercadoLivreProductHtml(html: string): MercadoLivreProductD
 
   const price = numeric(meta(html, 'product:price:amount') ?? meta(html, 'og:price:amount') ?? offers?.price)
     ?? firstNumber(html, [
-      /"price"\\s*:\\s*\\{\\s*"amount"\\s*:\\s*"?([\\d.,]+)/i,
-      /"price"\\s*:\\s*"?([\\d]+[.,]\\d{1,2})"?/i,
+      /"price"\s*:\s*\{\s*"amount"\s*:\s*"?([\d.,]+)/i,
+      /"price"\s*:\s*"?([\d]+[.,]\d{1,2})"?/i,
       /itemprop=["']price["'][^>]*content=["']([^"']+)/i,
       /content=["']([^"']+)["'][^>]*itemprop=["']price["']/i,
-      /data-testid=["']price-part["'][^>]*>[\\s\\S]{0,180}?andes-money-amount__fraction[^>]*>([\\d.]+)/i,
+      /data-testid=["']price-part["'][^>]*>[\s\S]{0,180}?andes-money-amount__fraction[^>]*>([\d.]+)/i,
     ]);
     const originalRaw = firstNumber(html, [
-    /["'](?:original_price|originalPrice|price_before_discount|priceBeforeDiscount|price_without_discount|priceWithoutDiscount|base_price|basePrice|old_price|oldPrice)["']\\s*:\\s*["']?(\\d+(?:[.,]\\d+)?)/i,
-    /(?:preço\\s+original|preço\\s+sem\\s+desconto)[^\\d]{0,50}(\\d+[.,]\\d{2})/i,
-    /andes-money-amount--previous[\\s\\S]{0,300}?andes-money-amount__fraction[^>]*>([\\d.]+)/i,
+    /["'](?:original_price|originalPrice|price_before_discount|priceBeforeDiscount|price_without_discount|priceWithoutDiscount|base_price|basePrice|old_price|oldPrice)["']\s*:\s*["']?(\d+(?:[.,]\d+)?)/i,
+    /(?:preço\s+original|preço\s+sem\s+desconto)[^\d]{0,50}(\d+[.,]\d{2})/i,
+    /andes-money-amount--previous[\s\S]{0,300}?andes-money-amount__fraction[^>]*>([\d.]+)/i,
   ]);
   const originalPrice = price !== null && originalRaw !== null
     ? [originalRaw, originalRaw / 100, originalRaw / 1000, originalRaw / 100000]
