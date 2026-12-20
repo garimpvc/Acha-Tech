@@ -255,7 +255,7 @@ export function parseMercadoLivreProductHtml(html: string): MercadoLivreProductD
   const offersRaw = product.offers;
   const offers = Array.isArray(offersRaw) ? (offersRaw[0] as Record<string, unknown> | undefined) : offersRaw as Record<string, unknown> | undefined;
   const aggregate = product.aggregateRating as Record<string, unknown> | undefined;
-  const titleTag = html.match(/<title[^>]*>([\\s\\S]*?)<\\/title>/i)?.[1];
+  const titleTag = html.match(/<title[^>]*>([\s\S]*?)<\/title>/i)?.[1];
   const stateProducts = findProductObjects(html);
   // Alguns anúncios retornam og:title genérico ("Mercado Livre"), embora o
   // JSON-LD ou o estado da página ainda contenha o nome real do produto.
@@ -275,8 +275,8 @@ export function parseMercadoLivreProductHtml(html: string): MercadoLivreProductD
     .filter((value): value is string => typeof value === 'string' && value.trim().length >= 4)
     .map(value => {
       const withoutSite = value.trim()
-        .replace(/\\s*[|–-]\\s*Mercado Livre.*$/i, '')
-        .replace(/\\s*\\|\\s*MercadoLibre.*$/i, '')
+        .replace(/\s*[|–-]\s*Mercado Livre.*$/i, '')
+        .replace(/\s*\|\s*MercadoLibre.*$/i, '')
         .trim();
       return cleanProductTitle(withoutSite);
     })
