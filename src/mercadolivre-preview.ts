@@ -23,6 +23,7 @@ export interface MercadoLivrePreview {
   sales?: number | null;
   niche?: string;
   image?: string | null;
+  diagnostics?: string[];
 }
 
 export async function prepareMercadoLivrePreview(
@@ -113,12 +114,16 @@ export async function prepareMercadoLivreLinkPreview(
   }
   // A API oficial pode fornecer preço, desconto e imagens mesmo quando o HTML público
   // entrega apenas o título ou uma página parcial para acessos automatizados.
-  const apiData = await fetchMercadoLivreProductApi(resolved.productUrl, fetcher);
+  const apiResult = await fetchMercadoLivreProductApi(resolved.productUrl, fetcher);
+  const apiData = apiResult.data;
+  const diagnostics: string[] = apiResult.diagnostic ? [apiResult.diagnostic] : [];
   let htmlData: ReturnType<typeof parseMercadoLivreProductHtml> | null = null;
   try {
     const html = await fetchMercadoLivreProductPage(resolved.productUrl, fetcher);
     htmlData = parseMercadoLivreProductHtml(html);
   } catch (error) {
+    const reason = error instanceof Error ? error.message : 'falha ao consultar o HTML';
+    diagnostics.push(`Consulta HTML: ${reason.slice(0, 160)}.`);
     if (!apiData?.name) throw error;
   }
 
@@ -159,5 +164,6 @@ export async function prepareMercadoLivreLinkPreview(
     sales: data.sales,
     niche: data.niche,
     image: data.image,
+    diagnostics,
   };
 }
