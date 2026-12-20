@@ -255,18 +255,36 @@ export function parseMercadoLivreProductHtml(html: string): MercadoLivreProductD
   const offersRaw = product.offers;
   const offers = Array.isArray(offersRaw) ? (offersRaw[0] as Record<string, unknown> | undefined) : offersRaw as Record<string, unknown> | undefined;
   const aggregate = product.aggregateRating as Record<string, unknown> | undefined;
-  const titleTag = html.match(/<title[^>]*>([\s\S]*?)<\/title>/i)?.[1];
-  const rawName = meta(html, 'og:title') ?? meta(html, 'twitter:title') ??
-    (typeof product.name === 'string' ? product.name : null) ??
-    (titleTag ? decode(titleTag.replace(/<[^>]+>/g, '')).trim() : null);
-  const titleWithoutSite = rawName?.replace(/\s*[|–-]\s*Mercado Livre.*$/i, '').replace(/\s*\|\s*MercadoLibre.*$/i, '').trim();
-  const cleanedTitle = titleWithoutSite ? cleanProductTitle(titleWithoutSite) : null;
-  const name = cleanedTitle?.name;
-  if (!name || name.length < 4 || /^(mercado livre|mercadolivre|mercado libre|mercadolibre)$/i.test(name)) {
-    throw new Error('Não consegui identificar o nome do produto na página pública.');
-  }
-
+  const titleTag = html.match(/<title[^>]*>([\\s\\S]*?)<\\/title>/i)?.[1];
   const stateProducts = findProductObjects(html);
+  // Alguns anúncios retornam og:title genérico ("Mercado Livre"), embora o
+  // JSON-LD ou o estado da página ainda contenha o nome real do produto.
+  // Avaliar cada fonte separadamente evita que um metadado genérico bloqueie
+  // um título válido encontrado em outra parte do mesmo HTML.
+  const rawNameCandidates = [
+    meta(html, 'og:title'),
+    meta(html, 'twitter:title'),
+    typeof product.name === 'string' ? product.name : null,
+    ...stateProducts.flatMap(item => [
+      typeof item.title === 'string' ? item.title : null,
+      typeof item.name === 'string' ? item.name : null,
+    ]),
+    titleTag ? decode(titleTag.replace(/<[^>]+>/g, '')).trim() : null,
+  ];
+  const validTitles = rawNameCandidates
+    .filter((value): value is string => typeof value === 'string' && value.trim().length >= 4)
+    .map(value => {
+      const withoutSite = value.trim()
+        .replace(/\\s*[|–-]\\s*Mercado Livre.*$/i, '')
+        .replace(/\\s*\\|\\s*MercadoLibre.*$/i, '')
+        .trim();
+      return cleanProductTitle(withoutSite);
+    })
+    .filter(candidate => candidate.name.length >= 4 &&
+      !/^(mercado livre|mercadolivre|mercado libre|mercadolibre)$/i.test(candidate.name));
+  const cleanedTitle = validTitles[0] ?? null;
+  const name = cleanedTitle?.name ?? null;
+  if (!name) throw new Error('Não consegui identificar o nome do produto na página pública.');
   const currentFromState = stateProducts.map(item =>
     nestedNumber(item.price ?? item.sale_price ?? item.salePrice ?? item.current_price ?? item.currentPrice)
   ).find(value => value !== null) ?? null;
