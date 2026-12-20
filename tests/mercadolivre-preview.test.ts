@@ -154,6 +154,37 @@ describe('prévia automática pelo link do Mercado Livre', () => {
     expect(preview.caption).toContain('33%');
   });
 
+  it('monta prévia pela página pública quando a API oficial responde HTTP 403', async () => {
+    const productUrl = 'https://www.mercadolivre.com.br/patinete/p/MLB123456';
+    const fetcher = async (url: string) => {
+      if (url === 'https://meli.la/2VdgeQr') {
+        return new Response(null, { status: 302, headers: { location: productUrl } });
+      }
+      if (url === 'https://api.mercadolibre.com/items/MLB123456') {
+        return new Response(null, { status: 403 });
+      }
+      if (url === productUrl) {
+        return new Response(`
+          <html><head>
+            <meta property="og:title" content="Patinete Infantil LED ATENTU - R$ 52,90">
+            <meta property="product:price:amount" content="52.90">
+          </head><body>
+            <img data-src="//http2.mlstatic.com/D_NQ_NP_123456-MLB.webp">
+          </body></html>`, { status: 200, headers: { 'content-type': 'text/html' } });
+      }
+      throw new Error('URL inesperada: ' + url);
+    };
+
+    const preview = await prepareMercadoLivreLinkPreview('https://meli.la/2VdgeQr', fetcher);
+    expect(preview.name).toBe('Patinete Infantil LED ATENTU');
+    expect(preview.price).toBe(52.9);
+    expect(preview.originalPrice).toBeNull();
+    expect(preview.image).toBe('https://http2.mlstatic.com/D_NQ_NP_123456-MLB.webp');
+    expect(preview.caption).toContain('R$ 52,90');
+    expect(preview.caption).not.toContain('Era:');
+    expect(preview.diagnostics).toContain('API oficial do Mercado Livre respondeu HTTP 403.');
+  });
+
   it('não aceita link alternativo fora do domínio oficial', async () => {
     const fetcher = async () => new Response(null, { status: 403 });
     await expect(prepareMercadoLivreLinkPreview(
