@@ -14,7 +14,7 @@ const INFANT_PATTERNS: Array<[InfantCategory, RegExp]> = [
   ['fraldas', /\b(fr[a]ldas?|fralda descartavel|fralda de pano)\b/],
   ['higiene', /\b(lencos? umedecidos?|lenco umedecido|toalhas umedecidas|higiene bebe|algodao bebe|pomada assadura|kit higiene bebe)\b/],
   ['roupas_bebe', /\b(body bebe|roupa(s)? bebe|macacao bebe|pijama bebe|meia bebe|saida maternidade|conjunto bebe|vestido bebe)\b/],
-  ['alimentacao_bebe', /\b(mamadeira|chupeta|bico mamadeira|prato infantil|talher infantil|cadeira de alimentacao|cadeira alimentacao|babador|copo de transicao|introducao alimentar)\b/],
+  ['alimentacao_bebe', /\b(mamadeira|chupeta|bico mamadeira|prato infantil|talher infantil|cadeira de alimentacao|cadeira alimentacao|babador|copo de transicao|introducao alimentar|kit alimentacao infantil)\b/],
   ['passeio_bebe', /\b(carrinho bebe|carrinho de bebe|organizador de carrinho bebe|berco portatil|berco|cadeirinha (de )?carro|bebe conforto|banheira bebe|trocador)\b/],
   ['brinquedos', /\b(brinquedo(s)? (educativo|infantil|para crianca)|brinquedo para bebe|brinquedo sensorial para bebe|tapete de atividades bebe|organizador de brinquedos|bau de brinquedos|pelucia infantil|boneca infantil|cubo musical|mordedor|chocalho|jogo educativo infantil|jogo de tabuleiro infantil|livro infantil)\b/],
   ['roupas_crianca', /\b(roupa(s)? infantil|roupa(s)? menina(s)?|roupa(s)? menino(s)?|kit menina|kit menino|vestido infantil|fantasia infantil|tenis infantil|sapato infantil|mochila infantil|bicicleta infantil|patinete infantil)\b/],
