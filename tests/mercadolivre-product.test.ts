@@ -36,7 +36,7 @@ describe('extração pública do Mercado Livre', () => {
 
   it('remove preço anexado ao final do título e usa como preço atual apenas como fallback', () => {
     const data = parseMercadoLivreProductHtml(
-      '<meta property="og:title" content="Patinete Infantil 3 Rodas LED ATENTU Scooter - R$ 52,90">',
+      '<meta property="og:title" content="Patinete Infantil 3 Rodas LED ATENTU Scooter - R$ 52,90"><meta property="product:price:amount" content="78.99">',
     );
     expect(data.name).toBe('Patinete Infantil 3 Rodas LED ATENTU Scooter');
     expect(data.price).toBe(52.9);
@@ -58,7 +58,7 @@ describe('extração pública do Mercado Livre', () => {
         }), { status: 200, headers: { 'content-type': 'application/json' } });
       }
       return new Response(
-        '<meta property="og:title" content="Patinete Infantil 3 Rodas LED ATENTU Scooter - R$ 52,90">',
+        '<meta property="og:title" content="Patinete Infantil 3 Rodas LED ATENTU Scooter - R$ 52,90"><meta property="product:price:amount" content="78.99">',
         { status: 200, headers: { 'content-type': 'text/html' } },
       );
     };
