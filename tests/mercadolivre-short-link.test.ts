@@ -73,4 +73,42 @@ describe('resolvedor de link curto do Mercado Livre', () => {
     await expect(resolveMercadoLivreAffiliateShortLink('https://meli.la/abc', fetcher))
       .rejects.toThrow('não terminou em um endereço oficial');
   });
+
+  it('encontra o anúncio em uma página intermediária por URL canônica', async () => {
+    const fetcher = async (url: string) => {
+      if (url === 'https://meli.la/abc') {
+        return new Response(null, { status: 302, headers: { location: 'https://www.mercadolivre.com.br/social/compartilhar/abc' } });
+      }
+      return new Response(
+        '<html><head><link rel="canonical" href="https://www.mercadolivre.com.br/patinete/p/MLB987654"><meta property="og:url" content="https://www.mercadolivre.com.br/patinete/p/MLB987654"></head></html>',
+        { status: 200, headers: { 'content-type': 'text/html' } },
+      );
+    };
+
+    const result = await resolveMercadoLivreAffiliateShortLink('https://meli.la/abc', fetcher);
+    expect(result.affiliateUrl).toBe('https://meli.la/abc');
+    expect(result.productUrl).toBe('https://www.mercadolivre.com.br/patinete/p/MLB987654');
+  });
+
+  it('encontra o ID MLB no estado da página intermediária quando não há URL canônica', async () => {
+    const fetcher = async (url: string) => url === 'https://meli.la/abc'
+      ? new Response(null, { status: 302, headers: { location: 'https://www.mercadolivre.com.br/social/abc' } })
+      : new Response('<script>window.__STATE__ = {"item_id":"MLB765432"}</script>', {
+          status: 200, headers: { 'content-type': 'text/html' },
+        });
+
+    const result = await resolveMercadoLivreAffiliateShortLink('https://meli.la/abc', fetcher);
+    expect(result.productUrl).toBe('https://www.mercadolivre.com.br/p/MLB765432');
+  });
+
+  it('não aceita URL canônica de domínio externo como anúncio', async () => {
+    const fetcher = async (url: string) => url === 'https://meli.la/abc'
+      ? new Response(null, { status: 302, headers: { location: 'https://www.mercadolivre.com.br/social/abc' } })
+      : new Response('<link rel="canonical" href="https://example.com/p/MLB123456">', {
+          status: 200, headers: { 'content-type': 'text/html' },
+        });
+
+    const result = await resolveMercadoLivreAffiliateShortLink('https://meli.la/abc', fetcher);
+    expect(result.productUrl).toBe('https://www.mercadolivre.com.br/social/abc');
+  });
 });
