@@ -217,7 +217,10 @@ export function parseMercadoLivreProductHtml(html: string): MercadoLivreProductD
   const currentFromState = stateProducts.map(item =>
     nestedNumber(item.price ?? item.sale_price ?? item.salePrice ?? item.current_price ?? item.currentPrice)
   ).find(value => value !== null) ?? null;
-  const price = numeric(meta(html, 'product:price:amount') ?? meta(html, 'og:price:amount')) ??
+  // Quando o título do anúncio termina explicitamente em "R$ ...", esse valor
+  // é o preço exibido junto ao produto e tem prioridade sobre preço-base/metadados.
+  const price = cleanedTitle?.trailingPrice ??
+    numeric(meta(html, 'product:price:amount') ?? meta(html, 'og:price:amount')) ??
     nestedNumber(offers?.price) ?? currentFromState ??
     firstNumber(html, [
       /"price"\s*:\s*\{\s*"amount"\s*:\s*"?([\d.,]+)/i,
@@ -229,7 +232,7 @@ export function parseMercadoLivreProductHtml(html: string): MercadoLivreProductD
       const fraction = html.match(/andes-money-amount__fraction[^>]*>([\d.]+)<\/span>/i)?.[1];
       const cents = html.match(/andes-money-amount__cents[^>]*>(\d{1,2})<\/span>/i)?.[1];
       return fraction ? numeric(fraction + (cents ? ',' + cents : '')) : null;
-    })() ?? cleanedTitle?.trailingPrice ?? null;
+    })() ?? null;
 
   const originalState = stateProducts.map(item =>
     nestedNumber(item.original_price ?? item.originalPrice ?? item.price_before_discount ??
