@@ -101,6 +101,16 @@ describe('resolvedor de link curto do Mercado Livre', () => {
     expect(result.productUrl).toBe('https://www.mercadolivre.com.br/p/MLB765432');
   });
 
+  it('rejeita página intermediária genérica sem ID ou URL de anúncio', async () => {
+    const fetcher = async (url: string) => url === 'https://meli.la/abc'
+      ? new Response(null, { status: 302, headers: { location: 'https://www.mercadolivre.com.br/social/compartilhar' } })
+      : new Response('<html><title>Mercado Libre</title><meta property="og:image" content="https://http2.mlstatic.com/logo.webp"></html>', {
+          status: 200, headers: { 'content-type': 'text/html' },
+        });
+    await expect(resolveMercadoLivreAffiliateShortLink('https://meli.la/abc', fetcher))
+      .rejects.toThrow('identificar o anúncio no destino do link curto');
+  });
+
   it('não aceita URL canônica de domínio externo como anúncio', async () => {
     const fetcher = async (url: string) => url === 'https://meli.la/abc'
       ? new Response(null, { status: 302, headers: { location: 'https://www.mercadolivre.com.br/social/abc' } })
