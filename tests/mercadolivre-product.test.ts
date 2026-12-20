@@ -151,13 +151,26 @@ describe('extração pública do Mercado Livre', () => {
     const data = await fetchMercadoLivreProductApi(
       'https://www.mercadolivre.com.br/patinete/p/MLB123456', api,
     );
-    expect(data).toMatchObject({
+    expect(data.data).toMatchObject({
       name: 'Patinete Infantil 3 Rodas LED',
       price: 52.9,
       originalPrice: 78.99,
       image: 'https://http2.mlstatic.com/patinete.webp',
       niche: 'infantil',
     });
+    expect(data.diagnostic).toBeNull();
+  });
+
+  it('registra quando a API oficial exige autorização', async () => {
+    const api = async (_url: string, init?: RequestInit) => {
+      expect((init?.headers as Record<string, string>).authorization).toBe('Bearer token-de-teste');
+      return new Response(null, { status: 401 });
+    };
+    const result = await fetchMercadoLivreProductApi(
+      'https://www.mercadolivre.com.br/patinete/p/MLB123456', api, 'token-de-teste',
+    );
+    expect(result.data).toBeNull();
+    expect(result.diagnostic).toContain('HTTP 401');
   });
 
   it('bloqueia HTML sem nome identificável', () => {
