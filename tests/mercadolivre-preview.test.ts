@@ -125,6 +125,35 @@ describe('prévia automática pelo link do Mercado Livre', () => {
     expect(preview.name).toBe('Patinete Infantil 3 Rodas');
   });
 
+  it('combina a API oficial com o HTML e monta oferta com preço, desconto e foto', async () => {
+    const productUrl = 'https://www.mercadolivre.com.br/patinete/p/MLB123456';
+    const fetcher = async (url: string) => {
+      if (url === 'https://meli.la/2VdgeQr') {
+        return new Response(null, { status: 302, headers: { location: productUrl } });
+      }
+      if (url === 'https://api.mercadolibre.com/items/MLB123456') {
+        return new Response(JSON.stringify({
+          id: 'MLB123456',
+          title: 'Patinete Infantil 3 Rodas LED',
+          price: 52.9,
+          original_price: 78.99,
+          thumbnail: 'https://http2.mlstatic.com/patinete.webp',
+        }), { status: 200, headers: { 'content-type': 'application/json' } });
+      }
+      return new Response('<meta property="og:title" content="Patinete Infantil 3 Rodas LED">', {
+        status: 200, headers: { 'content-type': 'text/html' },
+      });
+    };
+
+    const preview = await prepareMercadoLivreLinkPreview('https://meli.la/2VdgeQr', fetcher);
+    expect(preview.price).toBe(52.9);
+    expect(preview.originalPrice).toBe(78.99);
+    expect(preview.image).toBe('https://http2.mlstatic.com/patinete.webp');
+    expect(preview.caption).toContain('R$ 52,90');
+    expect(preview.caption).toContain('R$ 78,99');
+    expect(preview.caption).toContain('33%');
+  });
+
   it('não aceita link alternativo fora do domínio oficial', async () => {
     const fetcher = async () => new Response(null, { status: 403 });
     await expect(prepareMercadoLivreLinkPreview(
