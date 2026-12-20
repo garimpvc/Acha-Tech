@@ -122,10 +122,14 @@ export async function resolveMercadoLivreAffiliateShortLink(
       throw new Error('O link curto não terminou em um endereço oficial do Mercado Livre Brasil.');
     }
 
+    // Se o redirecionamento já chegou a uma URL com ID MLB, este é o anúncio.
+    // Não devemos rejeitá-la nem fazer uma segunda leitura desnecessária.
     if (/\bMLB-?\d{6,}\b/i.test(current.pathname + current.search)) {
-      throw new Error('Não foi possível identificar o anúncio no destino do link curto.');
+      return { affiliateUrl, productUrl: current.toString() };
     }
 
+    // Destinos intermediários (por exemplo /social/...) só são aceitos se
+    // o HTML revelar uma URL ou um ID real de anúncio.
     const contentType = response.headers.get('content-type') ?? '';
     if (contentType.includes('text/html') || !contentType || contentType.includes('json')) {
       const body = (await response.text()).slice(0, 2_000_000);
@@ -133,7 +137,7 @@ export async function resolveMercadoLivreAffiliateShortLink(
       if (extracted) return { affiliateUrl, productUrl: extracted };
     }
 
-    return { affiliateUrl, productUrl: current.toString() };
+    throw new Error('Não foi possível identificar o anúncio no destino do link curto.');
   }
 
   throw new Error('Não foi possível resolver o link curto.');
