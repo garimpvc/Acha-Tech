@@ -113,7 +113,10 @@ async function handleMessage(env: Env, update: TelegramUpdate) {
         preview.sales == null ? '• Quantidade de vendas não identificada.' : '',
         '• Imagem do produto indisponível para envio.',
       ].filter(Boolean);
-      await send(env, ownerId, '<b>ℹ️ Dados não localizados</b>\n' + missing.join('\n'));
+      const diagnostics = preview.diagnostics?.length
+        ? '\n\n<b>Diagnóstico técnico:</b>\n' + preview.diagnostics.map(escapeHtml).join('\n')
+        : '';
+      await send(env, ownerId, '<b>ℹ️ Dados não localizados</b>\n' + missing.join('\n') + diagnostics);
       return;
     }
 
@@ -146,6 +149,7 @@ async function handleMessage(env: Env, update: TelegramUpdate) {
         : '✅ Todos os dados principais foram identificados.',
       '',
       '🔒 Esta é apenas uma prévia enviada no privado. Aprovação e publicação continuam desabilitadas.',
+      ...(preview.diagnostics?.length ? ['', '<b>Diagnóstico técnico:</b>', ...preview.diagnostics.map(escapeHtml)] : []),
     ].join('\n');
     await send(env, ownerId, status);
   } catch (error) {
