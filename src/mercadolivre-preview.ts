@@ -115,7 +115,7 @@ export async function prepareMercadoLivreLinkPreview(
   const data = parseMercadoLivreProductHtml(html);
   const discount = data.price !== null && data.originalPrice !== null
     ? Math.round((1 - data.price / data.originalPrice) * 100) : 0;
-  const caption = buildCaption({
+  const generatedCaption = buildCaption({
     hook: pickHook(data.niche, 0),
     name: data.name,
     price: data.price,
@@ -125,6 +125,10 @@ export async function prepareMercadoLivreLinkPreview(
     sales: data.sales ?? 0,
     link: resolved.affiliateUrl,
   });
+  // O aviso de preço ausente vai apenas no diagnóstico privado, nunca na legenda da oferta.
+  const caption = data.price === null
+    ? generatedCaption.replace('💰 Confira o preço atualizado no link\\n', '')
+    : generatedCaption;
   return {
     affiliateUrl: resolved.affiliateUrl,
     productUrl: resolved.productUrl,
