@@ -211,6 +211,26 @@ describe('extração pública do Mercado Livre', () => {
     expect(result.diagnostic).toContain('HTTP 401');
   });
 
+  it('recupera imagem do anúncio em atributos de carregamento tardio', () => {
+    const html = `
+      <html><head><meta property="og:title" content="Patinete Infantil LED"></head>
+      <body>
+        <img data-src="//http2.mlstatic.com/D_NQ_NP_123456-MLB.webp" alt="produto">
+      </body></html>`;
+    expect(parseMercadoLivreProductHtml(html).image)
+      .toBe('https://http2.mlstatic.com/D_NQ_NP_123456-MLB.webp');
+  });
+
+  it('recupera imagem de URL oficial embutida em script e rejeita domínio externo', () => {
+    const html = `
+      <html><head><meta property="og:title" content="Patinete Infantil LED"></head>
+      <script>window.__DATA__ = {"picture":"https:\\/\\/http2.mlstatic.com\\/D_NQ_NP_987654-MLB.webp"}</script>
+      <img data-src="https://images.example/foto.webp">
+      </html>`;
+    expect(parseMercadoLivreProductHtml(html).image)
+      .toBe('https://http2.mlstatic.com/D_NQ_NP_987654-MLB.webp');
+  });
+
   it('bloqueia HTML sem nome identificável', () => {
     expect(() => parseMercadoLivreProductHtml('<html><title>Mercado Livre</title></html>'))
       .toThrow('identificar o nome do produto');
