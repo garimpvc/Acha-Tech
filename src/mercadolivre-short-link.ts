@@ -47,7 +47,7 @@ function extractProductUrlFromLandingPage(html: string, landingUrl: URL): string
     } catch { /* ignora URLs incompletas e continua procurando */ }
   }
 
-  if (preferred.some((candidate) => /\\bMLB-?\\d{6,}\\b/i.test(candidate))) return null;
+  if (preferred.some((candidate) => /\bMLB-?\d{6,}\b/i.test(candidate))) return null;
 
   const id = source.match(/\bMLB-?(\d{6,})\b/i)?.[1];
   return id ? new URL('/p/MLB' + id, 'https://www.mercadolivre.com.br').toString() : null;
