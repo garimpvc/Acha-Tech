@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { inferMercadoLivreNiche, parseMercadoLivreProductHtml } from '../src/mercadolivre-product.ts';
+import { fetchMercadoLivreProductApi, inferMercadoLivreNiche, parseMercadoLivreProductHtml } from '../src/mercadolivre-product.ts';
 import { prepareMercadoLivreLinkPreview } from '../src/mercadolivre-preview.ts';
 
 describe('extração pública do Mercado Livre', () => {
@@ -133,6 +133,30 @@ describe('extração pública do Mercado Livre', () => {
       <span class="andes-money-amount__fraction">1.299</span>
       <span class="andes-money-amount__cents">90</span>`;
     expect(parseMercadoLivreProductHtml(html).price).toBe(1299.9);
+  });
+
+  it('consulta a API pública oficial e recupera preço, preço anterior e foto', async () => {
+    const api = async (url: string) => {
+      expect(url).toBe('https://api.mercadolibre.com/items/MLB123456');
+      return new Response(JSON.stringify({
+        id: 'MLB123456',
+        title: 'Patinete Infantil 3 Rodas LED',
+        price: 52.9,
+        original_price: 78.99,
+        thumbnail: 'http://http2.mlstatic.com/patinete.webp',
+        pictures: [],
+      }), { status: 200, headers: { 'content-type': 'application/json' } });
+    };
+    const data = await fetchMercadoLivreProductApi(
+      'https://www.mercadolivre.com.br/patinete/p/MLB123456', api,
+    );
+    expect(data).toMatchObject({
+      name: 'Patinete Infantil 3 Rodas LED',
+      price: 52.9,
+      originalPrice: 78.99,
+      image: 'https://http2.mlstatic.com/patinete.webp',
+      niche: 'infantil',
+    });
   });
 
   it('bloqueia HTML sem nome identificável', () => {
