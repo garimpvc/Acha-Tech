@@ -1,6 +1,6 @@
 import type { Config, QueueItem, Product, State } from './types.ts';
 import { addMinutes, inWindow, localDay } from './time.ts';
-import { sameProductIdentity } from './product-identity.ts';
+import { productFamily, sameProductIdentity } from './product-identity.ts';
 
 export type TargetChannel = 'geral' | 'infantil';
 export type Decision = { post: true; slots: number } | { post: false; reason: string };
@@ -41,7 +41,6 @@ export function registerPost(state: State, config: Config, now: Date, random: ()
 export type Candidate = { kind: 'manual'; item: QueueItem } | { kind: 'shopee'; product: Product };
 
 function belongsToTarget(niche: string, target: TargetChannel): boolean {
-  // Registros manuais antigos não guardavam o canal; por segurança, valem como histórico global.
   return niche === 'manual' || targetNiches(target).has(niche);
 }
 
@@ -50,10 +49,18 @@ function alreadyPosted(state: State, target: TargetChannel, cutoff: number, cand
     post.ok &&
     new Date(post.at).getTime() >= cutoff &&
     belongsToTarget(post.niche, target) &&
-    sameProductIdentity(
-      { id: post.productId, name: post.name },
-      candidate,
-    ),
+    sameProductIdentity({ id: post.productId, name: post.name }, candidate),
+  );
+}
+
+function familyAlreadyPosted(state: State, target: TargetChannel, cutoff: number, name: string): boolean {
+  const family = productFamily(name);
+  if (!family) return false;
+  return state.posts.some((post) =>
+    post.ok &&
+    new Date(post.at).getTime() >= cutoff &&
+    belongsToTarget(post.niche, target) &&
+    productFamily(post.name) === family,
   );
 }
 
@@ -66,7 +73,7 @@ function linkAlreadyPosted(state: State, target: TargetChannel, cutoff: number, 
   );
 }
 
-/** Seleciona itens manuais e automáticos com a mesma proteção semântica, isolada por canal. */
+/** Seleciona itens manuais e automáticos com proteção semântica e rotação de famílias saturadas. */
 export function pickCandidates(state: State, config: Config, now: Date, slots: number, target: TargetChannel = 'geral'): Candidate[] {
   const out: Candidate[] = [];
   const cutoff = now.getTime() - config.disparo.naoRepetirProdutoPorDias * 86_400_000;
@@ -76,15 +83,17 @@ export function pickCandidates(state: State, config: Config, now: Date, slots: n
   for (const item of state.queue.filter((q) => q.status === 'pendente' && (q.target ?? 'geral') === target)) {
     if (out.length >= slots) break;
     if (chosenLinks.has(item.link) || linkAlreadyPosted(state, target, cutoff, item.link)) continue;
-
     if (!item.title) {
-      // Sem título não há comparação semântica; o link é a proteção disponível.
       out.push({ kind: 'manual', item });
       chosenLinks.add(item.link);
       continue;
     }
     const candidate = { id: `manual:${item.link}`, name: item.title };
-    if (alreadyPosted(state, target, cutoff, candidate) || chosen.some((p) => sameProductIdentity(p, candidate))) continue;
+    if (
+      alreadyPosted(state, target, cutoff, candidate) ||
+      familyAlreadyPosted(state, target, cutoff, candidate.name) ||
+      chosen.some((p) => sameProductIdentity(p, candidate) || (productFamily(p.name) && productFamily(p.name) === productFamily(candidate.name)))
+    ) continue;
     out.push({ kind: 'manual', item });
     chosen.push(candidate);
     chosenLinks.add(item.link);
@@ -102,17 +111,25 @@ export function pickCandidates(state: State, config: Config, now: Date, slots: n
     allowed.has(p.niche) &&
     activeNiches.includes(p.niche) &&
     !alreadyPosted(state, target, cutoff, { id: p.id, name: p.name }) &&
-    !chosen.some((c) => sameProductIdentity(c, { id: p.id, name: p.name })),
+    !familyAlreadyPosted(state, target, cutoff, p.name) &&
+    !chosen.some((c) => sameProductIdentity(c, { id: p.id, name: p.name }) ||
+      (productFamily(c.name) && productFamily(c.name) === productFamily(p.name))),
   );
   const selected: Product[] = [];
   while (out.length < slots) {
     const order = [...activeNiches].sort((a, b) => (lastByNiche.get(a) ?? 0) - (lastByNiche.get(b) ?? 0));
     let picked: Product | undefined;
     for (const niche of order) {
-      picked = pool.filter((p) =>
+      // Evita ficar preso sempre ao primeiro colocado: alterna entre os melhores candidatos disponíveis.
+      const ranked = pool.filter((p) =>
         p.niche === niche &&
-        !selected.some((s) => sameProductIdentity({ id: s.id, name: s.name }, { id: p.id, name: p.name })),
-      ).sort((a, b) => b.index - a.index)[0];
+        !selected.some((s) => sameProductIdentity({ id: s.id, name: s.name }, { id: p.id, name: p.name }) ||
+          (productFamily(s.name) && productFamily(s.name) === productFamily(p.name))),
+      ).sort((a, b) => b.index - a.index);
+      if (ranked.length) {
+        const rotation = Math.floor(now.getTime() / 900_000) % Math.min(ranked.length, 8);
+        picked = ranked.slice(0, Math.min(ranked.length, 8))[rotation];
+      }
       if (picked) break;
     }
     if (!picked) break;
