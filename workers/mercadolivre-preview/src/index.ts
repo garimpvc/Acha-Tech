@@ -32,7 +32,8 @@ async function telegram(env: Env, method: string, body: Record<string, unknown>)
   });
   const data = await response.json() as { ok?: boolean; description?: string };
   if (!response.ok || !data.ok) {
-    throw new Error(`Telegram falhou em ${method} (HTTP ${response.status}).`);
+    const reason = typeof data.description === 'string' ? data.description : 'resposta inválida da API';
+    throw new Error(`Telegram falhou em ${method} (HTTP ${response.status}): ${reason}`);
   }
   return data;
 }
@@ -144,8 +145,9 @@ export default {
           drop_pending_updates: false,
         });
         return Response.json({ ok: true, webhook: webhookUrl });
-      } catch {
-        return new Response('Could not configure Telegram webhook. Check the bot token and Worker logs.', { status: 502 });
+      } catch (error) {
+        const reason = error instanceof Error ? error.message : 'erro desconhecido ao configurar o webhook';
+        return Response.json({ ok: false, error: reason }, { status: 502 });
       }
     }
 
