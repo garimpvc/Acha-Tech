@@ -1,0 +1,4 @@
+name = "garimpei-ml-preview"
+main = "src/index.ts"
+compatibility_date = "2026-12-19"
+workers_dev = true
