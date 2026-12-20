@@ -54,5 +54,8 @@ jobs:
           node-version: 22
           cache: npm
       - run: npm ci
+      - name: Diagnóstico real do link curto (somente leitura, sem Telegram)
+        run: npx tsx scripts/mercadolivre-link-diagnostic.mjs
+        continue-on-error: true
       - run: npx vitest run tests/mercadolivre-short-link.test.ts tests/mercadolivre-preview.test.ts tests/mercadolivre-product.test.ts tests/mercadolivre-approval.test.ts tests/github-checkpoint.test.ts
       - run: npm run typecheck
