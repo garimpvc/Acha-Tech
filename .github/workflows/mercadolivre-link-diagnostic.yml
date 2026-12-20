@@ -1,0 +1,33 @@
+name: Diagnóstico real do link curto Mercado Livre
+
+on:
+  push:
+    branches:
+      - feature/ml-preview-current-main
+    paths:
+      - 'scripts/mercadolivre-link-diagnostic.mjs'
+      - '.github/workflows/mercadolivre-link-diagnostic.yml'
+      - 'src/mercadolivre-preview.ts'
+      - 'src/mercadolivre-short-link.ts'
+      - 'src/mercadolivre-product.ts'
+
+permissions:
+  contents: read
+
+jobs:
+  diagnose:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: feature/ml-preview-current-main
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - name: Consultar somente o link curto real
+        env:
+          ML_AFFILIATE_URL: https://meli.la/2VdgeQr
+        run: npx tsx scripts/mercadolivre-link-diagnostic.mjs
