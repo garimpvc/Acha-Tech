@@ -15,6 +15,12 @@ on:
 permissions:
   contents: read
 
+# Só uma sessão de polling pode usar este bot por vez.
+# Um novo disparo cancela a sessão anterior antes de iniciar outra.
+concurrency:
+  group: mercadolivre-preview-only
+  cancel-in-progress: true
+
 jobs:
   preview-only:
     runs-on: ubuntu-latest
