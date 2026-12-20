@@ -489,3 +489,12 @@ describe('Diversidade de produtos e famílias saturadas', () => {
       .toEqual(['shopee:other']);
   });
 });
+
+describe('Novas buscas infantis', () => {
+  it('classifica corretamente os novos termos de busca infantil', () => {
+    expect(classifyInfantProduct('Brinquedo sensorial para bebê')).toBe('brinquedos');
+    expect(classifyInfantProduct('Tapete de atividades bebê')).toBe('brinquedos');
+    expect(classifyInfantProduct('Organizador de carrinho bebê')).toBe('passeio_bebe');
+    expect(classifyInfantProduct('Kit alimentação infantil')).toBe('alimentacao_bebe');
+  });
+});
