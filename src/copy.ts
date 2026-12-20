@@ -52,8 +52,6 @@ export function buildCaption(i: CaptionInput): string {
     if (i.originalPrice && i.originalPrice > i.price && i.discount && i.discount >= 5) {
       lines.push(`🔥 ${Math.round((1 - i.price / i.originalPrice) * 100)}% de desconto`);
     }
-  } else {
-    lines.push('💰 Confira o preço atualizado no link');
   }
 
   const social: string[] = [];
