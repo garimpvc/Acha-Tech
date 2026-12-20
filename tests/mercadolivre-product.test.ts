@@ -275,6 +275,36 @@ describe('extração pública do Mercado Livre', () => {
       .toBe('https://http2.mlstatic.com/D_NQ_NP_987654-MLB.webp');
   });
 
+
+  it('ignora og:title genérico quando o JSON-LD contém o nome real do produto', () => {
+    const html = `
+      <meta property="og:title" content="Mercado Livre">
+      <meta property="twitter:title" content="Mercado Livre">
+      <script type="application/ld+json">
+        {"@type":"Product","name":"Patinete Infantil 3 Rodas LED","offers":{"price":"52.90"}}
+      </script>
+    `;
+    expect(parseMercadoLivreProductHtml(html)).toMatchObject({
+      name: 'Patinete Infantil 3 Rodas LED',
+      price: 52.9,
+      niche: 'infantil',
+    });
+  });
+
+  it('usa título do estado do produto quando os metadados sociais são genéricos', () => {
+    const html = `
+      <meta property="og:title" content="Mercado Livre">
+      <script type="application/json">
+        {"item":{"id":"MLB123456","title":"Patinete Infantil LED 3 Rodas","price":{"amount":52.9}}}
+      </script>
+    `;
+    expect(parseMercadoLivreProductHtml(html)).toMatchObject({
+      name: 'Patinete Infantil LED 3 Rodas',
+      price: 52.9,
+      niche: 'infantil',
+    });
+  });
+
   it('bloqueia HTML sem nome identificável, inclusive a página genérica em espanhol', () => {
     expect(() => parseMercadoLivreProductHtml('<html><title>Mercado Livre</title></html>'))
       .toThrow('identificar o nome do produto');
