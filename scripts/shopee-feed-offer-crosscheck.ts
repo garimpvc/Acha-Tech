@@ -11,7 +11,7 @@ const items = [
   { itemId: '3478040069', feedPrice: 72.90, feedSalePrice: 70.90, feedDiscount: 3 },
 ];
 
-async function main() {
+// Cross-check bounded to the three sample item IDs; no catalog-wide scan.\nasync function main() {
   const results = [];
   for (const item of items) {
     try {
