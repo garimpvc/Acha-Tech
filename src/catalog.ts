@@ -86,6 +86,29 @@ export function normalizeOffer(o: RawOffer, niche: string, nowIso: string): Prod
   };
 }
 
+/** Reclassifica o catálogo persistido com as regras atuais sem consultar a API nem publicar. */
+export function reclassifyCachedCatalog(products: Product[], config: Config): Product[] {
+  const infant = config.nichos.find((n) => n.id === 'infantil');
+  const infantFilters = {
+    ...config.filtros,
+    precoMinimo: config.filtros.precoMinimoInfantil,
+    precoMaximo: config.filtros.precoMaximoInfantil,
+  };
+
+  return products.flatMap((product) => {
+    const category = classifyInfantProduct(product.name);
+    if (category) {
+      if (!infant || !infant.ativo || !passesFilters(product, infantFilters)) return [];
+      return [{ ...product, niche: 'infantil' }];
+    }
+
+    // Um registro já marcado como infantil, mas cujo título não confirma a categoria,
+    // não pode migrar para o canal Geral por aproximação.
+    if (product.niche === 'infantil') return [];
+    return [product];
+  });
+}
+
 /** Índice de 0 a 100: comissão, vendas, nota e desconto, com pesos configuráveis. */
 export function scoreProduct(p: Product, weights: Config['pesosDoIndice']): number {
   const c = Math.min(p.commissionRate / 0.15, 1); // 15%+ = nota máxima
