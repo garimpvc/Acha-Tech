@@ -7,7 +7,7 @@ const secret = process.env.SHOPEE_SECRET;
 if (!appId || !secret) throw new Error('Credenciais Shopee ausentes no ambiente de teste.');
 
 const client = new ShopeeClient(appId, secret);
-const query = `{ productOfferV2(page: 1, limit: 20) { nodes { itemId productName productLink price priceMin priceMax priceDiscountRate } } }`;
+const query = \`{ productOfferV2(page: 1, limit: 20) { nodes { itemId productName productLink price priceMin priceMax priceDiscountRate } } }\`;
 const data = await client.gql<{ productOfferV2?: { nodes?: Array<{
   itemId: string | number;
   productName?: string;
@@ -68,13 +68,13 @@ try {
       const bodyText = await page.locator('body').innerText({ timeout: 15000 }).catch(() => '');
       entry.bodyTextLength = bodyText.length;
 
-      const matches = [...bodyText.matchAll(/.{0,65}R\\$\\s?[\\d.]+,\\d{2}.{0,65}/g)]
-        .map((match) => (match[0] ?? '').replace(/\\s+/g, ' ').trim());
+      const matches = [...bodyText.matchAll(/.{0,65}R\$\s?[\d.]+,\d{2}.{0,65}/g)]
+        .map((match) => (match[0] ?? '').replace(/\s+/g, ' ').trim());
       entry.visiblePriceTexts = [...new Set(matches)].slice(0, 12);
       entry.bodyTextExcerpt = bodyText.slice(0, 1800);
-      entry.screenshot = `artifacts/shopee-visual/${entry.itemId}.png`;
+      entry.screenshot = \`artifacts/shopee-visual/\${entry.itemId}.png\`;
       await page.screenshot({ path: entry.screenshot, fullPage: true, timeout: 30000 }).catch((error) => {
-        entry.error = `Screenshot: ${error instanceof Error ? error.message : String(error)}`;
+        entry.error = \`Screenshot: \${error instanceof Error ? error.message : String(error)}\`;
       });
     } catch (error) {
       entry.error = error instanceof Error ? error.message : String(error);
