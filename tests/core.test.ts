@@ -11,9 +11,59 @@ import { shouldPost, pickCandidates, registerPost } from '../src/scheduler.ts';
 import { emptyState, trim } from '../src/store.ts';
 import { sameProductIdentity } from '../src/product-identity.ts';
 import { loadConfig, validateConfig, loadEnv } from '../src/config.ts';
+import { sendShopeeOffer } from '../src/run.ts';
+import type { TelegramClient } from '../src/telegram.ts';
 import type { Config, Product } from '../src/types.ts';
 
 const config: Config = loadConfig();
+
+describe('Envio de ofertas Shopee ao Telegram', () => {
+  it('não tenta enviar a foto original novamente se o envio da arte falhar', async () => {
+    const attempts: unknown[][] = [];
+    const tg = {
+      sendOffer: async (...args: unknown[]) => {
+        attempts.push(args);
+        throw new Error('timeout após envio');
+      },
+      sendText: async () => {
+        throw new Error('não deveria enviar texto');
+      },
+    } as unknown as TelegramClient;
+
+    await expect(sendShopeeOffer(
+      tg,
+      -200,
+      'Oferta',
+      'https://s.shopee.com.br/link',
+      Buffer.from('arte'),
+      'https://img.example/produto.jpg',
+    )).rejects.toThrow('timeout após envio');
+
+    expect(attempts).toHaveLength(1);
+    expect(attempts[0]?.[4]).toBeInstanceOf(Buffer);
+  });
+
+  it('usa a imagem original quando a preparação da arte não gerou foto', async () => {
+    const attempts: unknown[][] = [];
+    const tg = {
+      sendOffer: async (...args: unknown[]) => { attempts.push(args); },
+      sendText: async () => { throw new Error('não deveria enviar texto'); },
+    } as unknown as TelegramClient;
+
+    await sendShopeeOffer(
+      tg,
+      -200,
+      'Oferta',
+      'https://s.shopee.com.br/link',
+      null,
+      'https://img.example/produto.jpg',
+    );
+
+    expect(attempts).toHaveLength(1);
+    expect(attempts[0]?.[4]).toBe('https://img.example/produto.jpg');
+  });
+});
+
 
 const product = (over: Partial<Product> = {}): Product => ({
   id: 'shopee:1',
