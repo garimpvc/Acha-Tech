@@ -65,3 +65,5 @@ console.log(JSON.stringify({
   products,
   safety:'Leitura integral somente do feed FULL oficial (limite de segurança 100 mil) e amostra da ProductOfferV2. DELETE ignorados. Sem persistência, publicação, alterações em D1 ou deploy.'
 },null,2));
+
+// Read-only official-feed coverage diagnostic; intentionally isolated from production.
