@@ -1,4 +1,5 @@
-import { ShopeeClient } from '../src/shopee.js';
+import { ShopeeClient, type RawOffer } from '../src/shopee.js';
+import { enrichShopee } from '../src/shopeelink.js';
 
 const appId = process.env.SHOPEE_APP_ID;
 const secret = process.env.SHOPEE_SECRET;
@@ -13,53 +14,79 @@ if (!appId || !secret) {
   process.exit(2);
 }
 
-const itemId = '23396710160';
 const client = new ShopeeClient(appId, secret);
-try {
-  const schemaQuery = `{ __type(name: "ProductOfferV2") { name fields { name type { kind name ofType { kind name ofType { kind name } } } } } }`;
-  let schemaFields: string[] | null = null;
-  let introspectionStatus = 'unavailable';
-  try {
-    const schema = await client.gql<{ __type?: { fields?: { name: string }[] } | null }>(schemaQuery);
-    schemaFields = schema.__type?.fields?.map((field) => field.name) ?? null;
-    introspectionStatus = schemaFields ? 'available' : 'type_not_found';
-  } catch (error) {
-    introspectionStatus = error instanceof Error ? error.message.slice(0, 240) : 'introspection_error';
-  }
+const sampleItemId = '23396710160';
+const categories = ['higiene bebê', 'organização cozinha', 'decoração casa', 'brinquedo infantil'];
 
-  const offers = await client.productOffers({ itemId, limit: 1 });
-  const offer = offers[0];
-  if (!offer) {
-    console.log(JSON.stringify({
-      ok: true,
-      found: false,
-      itemId,
-      note: 'A API não retornou oferta para este itemId. Nenhuma publicação foi feita.',
-    }, null, 2));
-    process.exit(0);
-  }
+type PreviewOffer = RawOffer & { price?: string | number };
+type PreviewResult = {
+  category: string;
+  itemId: string | null;
+  productName: string | null;
+  apiPrice: string | number | null;
+  priceMin: string | number | null;
+  priceMax: string | number | null;
+  discountRate: string | number | null;
+  pageTitleFound: boolean;
+  pageImageFound: boolean;
+  pageItemIdMatched: boolean;
+  originalPriceFoundOnPage: number | null;
+};
 
-  const result = {
-    ok: true,
-    found: true,
-    itemId: String(offer.itemId ?? itemId),
-    productNameAvailable: Boolean(offer.productName),
+async function queryOffers(args: string): Promise<PreviewOffer[]> {
+  const query = `{ productOfferV2(${args}) { nodes { itemId productName productLink price priceMin priceMax priceDiscountRate } } }`;
+  const data = await client.gql<{ productOfferV2?: { nodes?: PreviewOffer[] } }>(query);
+  return data.productOfferV2?.nodes ?? [];
+}
+
+async function inspectOffer(category: string, offer: PreviewOffer): Promise<PreviewResult> {
+  const current = Number(offer.priceMin);
+  const discount = Number(offer.priceDiscountRate);
+  const page = offer.productLink
+    ? await enrichShopee(offer.productLink, fetch, Number.isFinite(current) && current > 0 ? current : null, discount)
+    : { title: null, image: null, itemId: null, originalPrice: null, price: null };
+  return {
+    category,
+    itemId: offer.itemId == null ? null : String(offer.itemId),
+    productName: offer.productName ?? null,
+    apiPrice: offer.price ?? null,
     priceMin: offer.priceMin ?? null,
     priceMax: offer.priceMax ?? null,
-    priceDiscountRate: offer.priceDiscountRate ?? null,
-    explicitOriginalPriceFieldReturned: Object.keys(offer).some((key) =>
-      /^(originalPrice|priceBeforeDiscount|priceOriginal|price_before_discount)$/i.test(key)
-    ),
-    introspectionStatus,
-    schemaFields,
-    queriedFields: [
-      'itemId', 'productName', 'productLink', 'offerLink', 'imageUrl',
-      'priceMin', 'priceMax', 'priceDiscountRate', 'sales', 'ratingStar',
-      'commissionRate', 'commission', 'shopName',
-    ],
-    note: 'Consulta somente de leitura à Shopee Open API. Nenhuma postagem, link curto ou deploy foi executado.',
+    discountRate: offer.priceDiscountRate ?? null,
+    pageTitleFound: Boolean(page.title),
+    pageImageFound: Boolean(page.image),
+    pageItemIdMatched: Boolean(page.itemId && offer.itemId && String(page.itemId) === String(offer.itemId)),
+    originalPriceFoundOnPage: page.originalPrice,
   };
-  console.log(JSON.stringify(result, null, 2));
+}
+
+try {
+  const schemaQuery = `{ __type(name: "ProductOfferV2") { name fields { name type { kind name ofType { kind name ofType { kind name } } } } } }`;
+  const schema = await client.gql<{ __type?: { fields?: { name: string }[] } | null }>(schemaQuery);
+  const schemaFields = schema.__type?.fields?.map((field) => field.name) ?? null;
+
+  const results: PreviewResult[] = [];
+  const baseline = await queryOffers(`itemId: ${sampleItemId}, page: 1, limit: 1`);
+  if (baseline[0]) results.push(await inspectOffer('produto-base', baseline[0]));
+
+  for (const category of categories) {
+    const offers = await queryOffers(`keyword: ${JSON.stringify(category)}, page: 1, limit: 2`);
+    for (const offer of offers) {
+      results.push(await inspectOffer(category, offer));
+    }
+  }
+
+  console.log(JSON.stringify({
+    ok: true,
+    schemaIntrospection: schemaFields ? 'available' : 'type_not_found',
+    schemaHasOriginalPriceField: Boolean(schemaFields?.some((field) =>
+      /^(originalPrice|priceBeforeDiscount|priceOriginal|price_before_discount)$/i.test(field)
+    )),
+    schemaHasPriceField: Boolean(schemaFields?.includes('price')),
+    testedProducts: results.length,
+    results,
+    note: 'Consultas somente de leitura à Shopee e leitura das páginas dos produtos. Nenhuma publicação, geração de link curto, alteração de produção ou deploy foi executado. O campo price está sendo investigado; não é tratado como preço original sem validação.',
+  }, null, 2));
 } catch (error) {
   const message = error instanceof Error ? error.message : 'Erro desconhecido';
   console.error(JSON.stringify({
