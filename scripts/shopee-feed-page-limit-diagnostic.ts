@@ -1,3 +1,4 @@
+// Bounded read-only pagination probe; no full feed scan.
 import { ShopeeClient } from '../src/shopee.js';
 
 const appId = process.env.SHOPEE_APP_ID;
