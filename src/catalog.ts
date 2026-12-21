@@ -6,10 +6,37 @@ const normalizeText = (s: string) => s.normalize('NFD').replace(/[\u0300-\u036f]
 
 const NON_TARGET_RE = /\b(chave de fenda|chave phillips|chave allen|chave inglesa|parafusadeira|furadeira|broca|soquete|catraca|alicate|serra|serrote|martelo|marreta|torquimetro|esmerilhadeira|lixadeira|solda|soldador|compressor|ferramenta|kit ferramentas|jogo de ferramentas|porca sextavada|parafuso|arruela|bits|bit phillips)\b/i;
 
-/** Impede que a busca ampla da Shopee classifique qualquer produto como decoração/casa. */
+export type InfantCategory =
+  | 'fraldas' | 'higiene' | 'roupas_bebe' | 'alimentacao_bebe' | 'passeio_bebe'
+  | 'brinquedos' | 'roupas_crianca' | 'maternidade' | 'enxoval' | 'quarto_infantil';
+
+const INFANT_PATTERNS: Array<[InfantCategory, RegExp]> = [
+  ['fraldas', /\b(fraldas?|fralda descartavel|fralda de pano)\b/],
+  ['higiene', /\b(lencos? umedecidos?|toalhas? umedecidas?|pomada (para )?assadura|creme (para )?assadura|shampoo (para )?(bebe|infantil|crianca)|sabonete (liquido )?(para )?(bebe|infantil|crianca)|oleo (corporal )?(para )?bebe|hidratante (para )?bebe|kit (de )?higiene (para )?(bebe|infantil)|higiene (do )?bebe|algodao (para )?bebe|cotonete(s)? (para )?bebe|escova (de cabelo )?(para )?bebe|pente (para )?bebe|aspirador nasal (infantil|bebe)|toalha (de banho )?(com capuz )?(para )?bebe|roupao (infantil|de bebe)|esponja (de banho )?(infantil|de bebe))\b/],
+  ['roupas_bebe', /\b(body bebe|roupa(s)? bebe|macacao bebe|pijama bebe|meia bebe|saida maternidade|conjunto bebe|vestido bebe)\b/],
+  ['alimentacao_bebe', /\b(mamadeira|chupeta|bico mamadeira|prato infantil|talher infantil|cadeira de alimentacao|cadeira alimentacao|babador|copo de transicao|introducao alimentar|kit alimentacao infantil)\b/],
+  ['passeio_bebe', /\b(carrinho bebe|carrinho de bebe|organizador de carrinho bebe|berco portatil|berco|cadeirinha (de )?carro|bebe conforto|banheira bebe|trocador)\b/],
+  ['brinquedos', /\b(brinquedo(s)? (educativo|infantil|para crianca)|brinquedo para bebe|brinquedo sensorial para bebe|tapete de atividades bebe|organizador de brinquedos|bau de brinquedos|pelucia infantil|boneca infantil|cubo musical|mordedor|chocalho|jogo educativo infantil|jogo de tabuleiro infantil|livro infantil)\b/],
+  ['roupas_crianca', /\b(roupa(s)? infantil|roupa(s)? menina(s)?|roupa(s)? menino(s)?|kit menina|kit menino|vestido infantil|fantasia infantil|tenis infantil|sapato infantil|mochila infantil|bicicleta infantil|patinete infantil)\b/],
+  ['maternidade', /\b(bolsa maternidade|kit (para )?maternidade|almofada amamentacao|bomba tira leite|sutia amamentacao|cinta pos parto|absorvente para seio|concha amamentacao)\b/],
+  ['enxoval', /\b(kit bebe|kit para bebe|kit enxoval|enxoval bebe|jogo de berco|lencol berco|manta bebe|cueiro|fronha infantil)\b/],
+  ['quarto_infantil', /\b(decoracao (do )?quarto (de )?bebe|decoracao quarto infantil|quarto bebe|quarto infantil|papel de parede infantil|luminaria infantil|tapete infantil|quadro infantil|adesivo parede infantil|nicho infantil)\b/],
+];
+
+/** Reconhece categorias infantis pelo produto e pelo contexto, sem depender só da palavra "bebê". */
+export function classifyInfantProduct(name: string): InfantCategory | null {
+  const title = normalizeText(name);
+  for (const [category, pattern] of INFANT_PATTERNS) if (pattern.test(title)) return category;
+  return null;
+}
+
+/** Evita que produtos infantis sejam desviados para os outros canais e bloqueia ferramentas. */
 export function matchesNiche(name: string, niche: Niche): boolean {
   const title = normalizeText(name);
   if (NON_TARGET_RE.test(title)) return false;
+  const infantCategory = classifyInfantProduct(name);
+  if (niche.id === 'infantil') return infantCategory !== null;
+  if (infantCategory !== null) return false;
   const keys = niche.palavrasChave.map(normalizeText).filter((k) => k.length >= 4);
   return keys.some((keyword) => title.includes(keyword));
 }
