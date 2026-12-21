@@ -52,14 +52,14 @@ async function inspectPage(link: string | undefined, itemId: string, productName
       },
     });
     const html = response.ok ? (await response.text()).slice(0, 600_000) : '';
-    const titleMatch = html.match(/<title[^>]*>([\\s\\S]*?)<\\/title>/i);
+    const titleMatch = html.match(/<title[^>]*>([\s\S]*?)<\/title>/i);
     return {
       httpStatus: response.status,
       finalUrlContainsItemId: (response.url || link).includes(itemId),
       htmlLength: html.length,
       htmlContainsItemId: html.includes(itemId),
       htmlContainsProductName: Boolean(productName && html.toLowerCase().includes(productName.toLowerCase().slice(0, 30))),
-      htmlTitle: titleMatch?.[1]?.replace(/\\s+/g, ' ').trim().slice(0, 120) ?? null,
+      htmlTitle: titleMatch?.[1]?.replace(/\s+/g, ' ').trim().slice(0, 120) ?? null,
       hasOriginalPriceKey: /price_before_discount|priceBeforeDiscount|original_price|originalPrice/i.test(html),
       hasPriceMeta: /product:price:amount|property=["']og:price/i.test(html),
       originalPriceCandidate: html && currentPrice > 0
