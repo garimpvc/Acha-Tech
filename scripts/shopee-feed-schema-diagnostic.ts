@@ -60,6 +60,9 @@ try {
         kind
         name
         description
+        fields { name description args { name type { kind name ofType { kind name ofType { kind name } } } } type { kind name ofType { kind name ofType { kind name } } } }
+        inputFields { name description type { kind name ofType { kind name ofType { kind name } } } }
+        enumValues { name description }
       }
     }
   }`;
