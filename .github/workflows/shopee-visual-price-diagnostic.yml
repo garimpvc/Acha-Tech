@@ -31,7 +31,7 @@ jobs:
         env:
           SHOPEE_APP_ID: ${{ secrets.SHOPEE_APP_ID }}
           SHOPEE_SECRET: ${{ secrets.SHOPEE_SECRET }}
-        run: node scripts/shopee-visual-price-diagnostic.mjs
+        run: npx tsx scripts/shopee-visual-price-diagnostic.ts
       - name: Upload diagnostic screenshots
         if: always()
         uses: actions/upload-artifact@v4
