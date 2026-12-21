@@ -60,7 +60,7 @@ try {
     try {
       // Testa somente o endpoint público de detalhes do produto; não tenta
       // contornar verificações, autenticar ou reutilizar cookies.
-      const ids = offer.productLink!.match(/(?:\\/product\\/|\\.i\\.)(\\d+)[\\/\\.](\\d+)/);
+      const ids = offer.productLink!.match(/(?:\/product\/|\.i\.)(\d+)[/.](\d+)/);
       if (ids) {
         const pdpUrl = new URL('https://shopee.com.br/api/v4/pdp/get_pc');
         pdpUrl.searchParams.set('shop_id', ids[1]);
