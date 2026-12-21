@@ -11,26 +11,26 @@ export type InfantCategory =
   | 'brinquedos' | 'roupas_crianca' | 'maternidade' | 'enxoval' | 'quarto_infantil';
 
 const INFANT_PATTERNS: Array<[InfantCategory, RegExp]> = [
-  ['fraldas', /\b(fr[a]ldas?|fralda descartavel|fralda de pano)\b/],
-  ['higiene', /\b(lencos? umedecidos?|lenco umedecido|toalhas umedecidas|higiene bebe|algodao bebe|pomada assadura|kit higiene bebe)\b/],
-  ['roupas_bebe', /\b(body bebe|roupa(s)? bebe|macacao bebe|pijama bebe|meia bebe|saida maternidade|conjunto bebe|vestido bebe)\b/],
-  ['alimentacao_bebe', /\b(mamadeira|chupeta|bico mamadeira|prato infantil|talher infantil|cadeira de alimentacao|cadeira alimentacao|babador|copo de transicao|introducao alimentar|kit alimentacao infantil)\b/],
-  ['passeio_bebe', /\b(carrinho bebe|carrinho de bebe|organizador de carrinho bebe|berco portatil|berco|cadeirinha (de )?carro|bebe conforto|banheira bebe|trocador)\b/],
-  ['brinquedos', /\b(brinquedo(s)? (educativo|infantil|para crianca)|brinquedo para bebe|brinquedo sensorial para bebe|tapete de atividades bebe|organizador de brinquedos|bau de brinquedos|pelucia infantil|boneca infantil|cubo musical|mordedor|chocalho|jogo educativo infantil|jogo de tabuleiro infantil|livro infantil)\b/],
-  ['roupas_crianca', /\b(roupa(s)? infantil|roupa(s)? menina(s)?|roupa(s)? menino(s)?|kit menina|kit menino|vestido infantil|fantasia infantil|tenis infantil|sapato infantil|mochila infantil|bicicleta infantil|patinete infantil)\b/],
-  ['maternidade', /\b(bolsa maternidade|kit (para )?maternidade|almofada amamentacao|bomba tira leite|sutia amamentacao|cinta pos parto|absorvente para seio|concha amamentacao)\b/],
-  ['enxoval', /\b(kit bebe|kit para bebe|kit enxoval|enxoval bebe|jogo de berco|lencol berco|manta bebe|cueiro|fronha infantil)\b/],
-  ['quarto_infantil', /\b(decoracao (do )?quarto (de )?bebe|decoracao quarto infantil|quarto bebe|quarto infantil|papel de parede infantil|luminaria infantil|tapete infantil|quadro infantil|adesivo parede infantil|nicho infantil)\b/],
+  ['fraldas', /\b(fraldas?|fralda descartavel|fralda de pano|fralda ecologica|fralda reutilizavel|fralda noturna|absorvente infantil)\b/],
+  ['higiene', /\b(lencos? umedecidos?|toalhas umedecidas|higiene (do )?bebe|kit higiene (de )?bebe|pomada(s)? (para )?assadura|creme (para )?assadura|shampoo (infantil|para bebe)|sabonete (infantil|para bebe)|condicionador infantil|oleo (para )?bebe|hidratante infantil|algodao (para )?bebe|cotonetes? (para )?bebe|hastes flexiveis|escova (de cabelo )?infantil|pente infantil|aspirador nasal|termometro infantil|toalha (de banho )?(com capuz )?(para )?bebe|roupao infantil|banho (do )?bebe|kit banho infantil|banheira (de )?bebe|trocador|lixeira para fraldas|porta fraldas)\b/],
+  ['roupas_bebe', /\b(body(s)? (de )?bebe|body infantil|roupa(s)? (de )?bebe|macacao(s)? (de )?bebe|pijama(s)? (de )?bebe|meia(s)? (de )?bebe|saida maternidade|conjunto(s)? (de )?bebe|vestido (de )?bebe|calca (de )?bebe|casaco (de )?bebe|macaquinho bebe|kit body|kit roupa bebe|enxoval de roupa)\b/],
+  ['alimentacao_bebe', /\b(mamadeira(s)?|bico(s)? (de )?mamadeira|chupeta(s)?|prato(s)? infantil|talher(es)? infantil|cadeira(s)? de alimentacao|cadeira alimentacao|babador(es)?|copo(s)? de transicao|copo infantil|garrafa infantil|kit alimentacao infantil|kit papinha|pote para papinha| dosador de leite|porta mamadeira|esterilizador de mamadeira|aquecedor de mamadeira|escorredor de mamadeira|introducao alimentar|alimentacao (do )?bebe)\b/],
+  ['passeio_bebe', /\b(carrinho(s)? (de )?bebe|organizador de carrinho|berco(s)?|mini berco|berco portatil|mosquiteiro para berco|cadeirinha (de )?carro|bebe conforto|assento de elevacao infantil|banheira (de )?bebe|trocador portatil|canguru (para )?bebe|sling (para )?bebe|mochila (para )?bebe|andador infantil|cercado infantil|grade de protecao infantil|cadeira de descanso bebe)\b/],
+  ['brinquedos', /\b(brinquedo(s)? (educativo(s)?|infantil|para (crianca|bebe)|montessori|sensorial|de montar|musical|de banho)|brinquedo(s)? bebe|brinquedo(s)? crianca|brinquedo(s)? menina|brinquedo(s)? menino|boneca(s)?|boneco(s)? infantil|pelucia(s)?|ursinho(s)?|carrinho(s)? de brinquedo|pista(s)? de carrinho|bloco(s)? de montar|peca(s)? de encaixe|jogo(s)? (educativo(s)?|infantil|de tabuleiro)|quebra cabeca infantil|massinha infantil|livro(s)? infantil|livro(s)? de banho|livro(s)? sensorial|mordedor(es)?|chocalho(s)?|tapete de atividades|tapete musical|piscina de bolinha(s)?|escorregador infantil|gangorra infantil|balanco infantil|cozinha infantil de brinquedo|kit medico infantil|instrumento musical infantil|instrumento musical para crianca|organizador de brinquedos|bau de brinquedos|brinquedoteca)\b/],
+  ['roupas_crianca', /\b(roupa(s)? infantil|roupa(s)? (de )?(menina|menino)|conjunto(s)? infantil|pijama(s)? infantil|vestido(s)? infantil|fantasia(s)? infantil|tenis infantil|sapato(s)? infantil|sandalia(s)? infantil|chinelo(s)? infantil|meia(s)? infantil|calcinha(s)? infantil|cueca(s)? infantil|jaqueta(s)? infantil|moletom infantil|uniforme escolar infantil|mochila infantil|lancheira infantil|bone(s)? infantil|chapeu(s)? infantil|oculos infantil|bicicleta infantil|patinete infantil|patins infantil|triciclo infantil)\b/],
+  ['maternidade', /\b(bolsa(s)? maternidade|kit (para )?maternidade|almofada(s)? (de )?amamentacao|bomba(s)? tira[- ]?leite|extrator(es)? de leite|extrator(es)? (de )?leite materno|coletor(es)? de leite|coletor(es)? (de )?leite materno|sutia(s)? (de )?amamentacao|sutia(s)? para amamentar|camisola(s)? (de )?amamentacao|pijama(s)? (de )?amamentacao|roupa(s)? (de )?amamentacao|vestido(s)? (de )?amamentacao|blusa(s)? (de )?amamentacao|top(s)? (de )?amamentacao|roupa(s)? gestante(s)?|vestido(s)? gestante(s)?|calca(s)? gestante(s)?|moda gestante|cinta(s)? pos[- ]?parto|absorvente(s)? para seio|concha(s)? de amamentacao|protetor(es)? de mamilo|disco(s)? absorvente(s)? para seio|relactador|armazenador de leite materno|frasco(s)? para leite materno|pote(s)? para leite materno|saco(s)? para leite materno|bolsa termica leite materno)\b/],
+  ['enxoval', /\b(kit(s)? (para )?bebe|kit(s)? enxoval|enxoval (de )?bebe|jogo(s)? de berco|lencol (de )?berco|lencol infantil|roupa(s)? de cama infantil|edredom infantil|cobertor infantil|manta(s)? (de )?bebe|cueiro(s)?|fronha(s)? infantil|travesseiro infantil|protetor(es)? de berco|saia de berco|mosquiteiro de berco|ninho redutor de berco|trocador de comoda|kit berco|kit cama infantil)\b/],
+  ['quarto_infantil', /\b(decoracao (do )?quarto (de )?bebe|decoracao quarto infantil|quarto (de )?bebe|quarto infantil|papel de parede infantil|luminaria infantil|tapete infantil|quadro infantil|adesivo(s)? (de )?parede infantil|nicho infantil|prateleira infantil|comoda infantil|guarda roupa infantil|armario infantil|cama infantil|cama montessoriana|cama casinha|beliche infantil|colchao infantil|poltrona de amamentacao|abajur infantil|cortina infantil)\b/],
 ];
 
-/** Classifica o uso real do item; palavras genéricas isoladas não bastam. */
+/** Classifica produtos de bebê, criança e maternidade; exige contexto infantil para evitar falsos positivos. */
 export function classifyInfantProduct(name: string): InfantCategory | null {
   const title = normalizeText(name);
   for (const [category, pattern] of INFANT_PATTERNS) if (pattern.test(title)) return category;
   return null;
 }
 
-/** Evita que termos genéricos como "infantil" arrastem produtos sem relação com crianças. */
+/** Mantém itens de bebê/criança/maternidade fora dos demais nichos. */
 export function matchesNiche(name: string, niche: Niche): boolean {
   const title = normalizeText(name);
   if (NON_TARGET_RE.test(title)) return false;
