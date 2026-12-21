@@ -22,8 +22,10 @@ const items = [
   { itemId: '19998019101', feedPrice: 125.00, salePrice: 118.90, discount: 5 },
 ];
 
-const close = (a: unknown, b: number) =>
-  typeof a === 'number' && Math.abs(a - b) < 0.011;
+const close = (a: unknown, b: number) => {
+  const value = typeof a === 'number' ? a : typeof a === 'string' ? Number(a) : NaN;
+  return Number.isFinite(value) && Math.abs(value - b) < 0.011;
+};
 
 async function main() {
   const results = [];
