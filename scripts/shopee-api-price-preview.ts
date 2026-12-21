@@ -52,14 +52,20 @@ async function inspectPage(link: string | undefined, itemId: string, productName
       },
     });
     const html = response.ok ? (await response.text()).slice(0, 600_000) : '';
-    const titleMatch = html.match(/<title[^>]*>([\s\S]*?)<\/title>/i);
+    const lowerHtml = html.toLowerCase();
+    const titleStart = lowerHtml.indexOf('<title');
+    const titleTagEnd = titleStart >= 0 ? lowerHtml.indexOf('>', titleStart) : -1;
+    const titleEnd = titleTagEnd >= 0 ? lowerHtml.indexOf('</title>', titleTagEnd) : -1;
+    const htmlTitle = titleTagEnd >= 0 && titleEnd > titleTagEnd
+      ? html.slice(titleTagEnd + 1, titleEnd).replaceAll('\n', ' ').replaceAll('\r', ' ').slice(0, 120)
+      : null;
     return {
       httpStatus: response.status,
       finalUrlContainsItemId: (response.url || link).includes(itemId),
       htmlLength: html.length,
       htmlContainsItemId: html.includes(itemId),
       htmlContainsProductName: Boolean(productName && html.toLowerCase().includes(productName.toLowerCase().slice(0, 30))),
-      htmlTitle: titleMatch?.[1]?.replace(/\s+/g, ' ').trim().slice(0, 120) ?? null,
+      htmlTitle,
       hasOriginalPriceKey: /price_before_discount|priceBeforeDiscount|original_price|originalPrice/i.test(html),
       hasPriceMeta: /product:price:amount|property=["']og:price/i.test(html),
       originalPriceCandidate: html && currentPrice > 0
