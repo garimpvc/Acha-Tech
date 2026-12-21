@@ -10,6 +10,15 @@ on:
       - "package.json"
       - "package-lock.json"
       - ".github/workflows/shopee-price-preview.yml"
+  pull_request:
+    branches:
+      - main
+    paths:
+      - "src/shopeelink.ts"
+      - "scripts/shopee-price-preview.ts"
+      - "package.json"
+      - "package-lock.json"
+      - ".github/workflows/shopee-price-preview.yml"
   workflow_dispatch:
 
 jobs:
