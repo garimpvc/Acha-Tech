@@ -16,6 +16,17 @@ if (!appId || !secret) {
 const itemId = '23396710160';
 const client = new ShopeeClient(appId, secret);
 try {
+  const schemaQuery = `{ __type(name: "ProductOfferV2") { name fields { name type { kind name ofType { kind name ofType { kind name } } } } } }`;
+  let schemaFields: string[] | null = null;
+  let introspectionStatus = 'unavailable';
+  try {
+    const schema = await client.gql<{ __type?: { fields?: { name: string }[] } | null }>(schemaQuery);
+    schemaFields = schema.__type?.fields?.map((field) => field.name) ?? null;
+    introspectionStatus = schemaFields ? 'available' : 'type_not_found';
+  } catch (error) {
+    introspectionStatus = error instanceof Error ? error.message.slice(0, 240) : 'introspection_error';
+  }
+
   const offers = await client.productOffers({ itemId, limit: 1 });
   const offer = offers[0];
   if (!offer) {
@@ -39,7 +50,7 @@ try {
     explicitOriginalPriceFieldReturned: Object.keys(offer).some((key) =>
       /^(originalPrice|priceBeforeDiscount|priceOriginal|price_before_discount)$/i.test(key)
     ),
-    queriedFields: [
+    introspectionStatus,\n    schemaFields,\n    queriedFields: [
       'itemId', 'productName', 'productLink', 'offerLink', 'imageUrl',
       'priceMin', 'priceMax', 'priceDiscountRate', 'sales', 'ratingStar',
       'commissionRate', 'commission', 'shopName',
