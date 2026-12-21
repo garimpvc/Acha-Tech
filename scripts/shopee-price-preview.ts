@@ -5,12 +5,12 @@ const shopId = '400477897';
 const itemId = '23396710160';
 const candidates = [
   shortUrl,
-  `https://shopee.com.br/product/${shopId}/${itemId}`,
-  `https://shopee.com.br/opaanlp/${shopId}/${itemId}`,
+  \`https://shopee.com.br/product/\${shopId}/\${itemId}\`,
+  \`https://shopee.com.br/opaanlp/\${shopId}/\${itemId}\`,
 ];
 
 function compact(value: string, max = 900): string {
-  return value.replace(/\\s+/g, ' ').slice(0, max);
+  return value.replace(/\s+/g, ' ').slice(0, max);
 }
 
 async function inspect(url: string) {
@@ -22,14 +22,14 @@ async function inspect(url: string) {
     },
   });
   const html = await response.text();
-  const scripts = [...html.matchAll(/<script\\b([^>]*)>([\\s\\S]*?)<\\/script>/gi)].slice(0, 35);
+  const scripts = [...html.matchAll(/<script\b([^>]*)>([\s\S]*?)<\/script>/gi)].slice(0, 35);
   const scriptInventory = scripts.map((m) => ({
     attrs: compact(m[1] ?? '', 220),
     length: (m[2] ?? '').length,
     preview: compact(m[2] ?? '', 450),
   })).filter((s) => /shopee|manifest|page|account|hybrid|rq/i.test(s.attrs) || s.length > 1000).slice(0, 18);
 
-  const priceKeyNames = [...new Set([...html.matchAll(/["']([A-Za-z_$][\\w$]*(?:price|Price|discount|Discount|amount|Amount)[A-Za-z_$\\w]*)["']\\s*:/g)]
+  const priceKeyNames = [...new Set([...html.matchAll(/["']([A-Za-z_$][\w$]*(?:price|Price|discount|Discount|amount|Amount)[A-Za-z_$\w]*)["']\s*:/g)]
     .map((m) => m[1]).slice(0, 80))];
 
   const dataMarkers = ['__NEXT_DATA__', 'window.__', 'page-manifest', 'productOffer', 'itemDetail', 'item_detail', 'itemid', 'shopid'];
@@ -41,13 +41,11 @@ async function inspect(url: string) {
     finalUrl: response.url,
     contentType: response.headers.get('content-type'),
     htmlLength: html.length,
-    title: html.match(/<title\\b[^>]*>([\\s\\S]*?)<\\/title>/i)?.[1] ?? null,
+    title: html.match(/<title\b[^>]*>([\s\S]*?)<\/title>/i)?.[1] ?? null,
     markerPresence,
     priceKeyNames,
     scriptInventory,
   }, null, 2));
-
-  return { response, html };
 }
 
 console.log('Diagnóstico comparativo de rotas oficiais Shopee. Nenhuma publicação.');
