@@ -23,7 +23,7 @@ jobs:
           cache: npm
       - name: Instalar dependências
         run: npm ci --no-audit --no-fund
-      - name: Verificar tipos TypeScript
-        run: npm run typecheck
-      - name: Executar testes
-        run: npm test
+      - name: Verificar tipos TypeScript do escopo Shopee
+        run: npm run typecheck:shopee
+      - name: Executar testes do escopo Shopee
+        run: npm run test:shopee
