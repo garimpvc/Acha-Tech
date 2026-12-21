@@ -74,7 +74,7 @@ try {
   const schemaFields = schema.__type?.fields ?? [];
   const priceField = schemaFields.find((field) => field.name === 'price');
 
-  const query = `{ productOfferV2(listType: 1, page: 1, limit: 10) { nodes { itemId productName productLink price priceMin priceMax priceDiscountRate } } }`;
+  const query = `{ productOfferV2(page: 1, limit: 10) { nodes { itemId productName productLink price priceMin priceMax priceDiscountRate } } }`;
   const data = await client.gql<{ productOfferV2?: { nodes?: PreviewOffer[] } }>(query);
   const offers = data.productOfferV2?.nodes ?? [];
   const results = [];
