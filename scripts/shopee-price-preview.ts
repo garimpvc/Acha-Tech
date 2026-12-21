@@ -5,8 +5,8 @@ const shopId = '400477897';
 const itemId = '23396710160';
 const candidates = [
   shortUrl,
-  \`https://shopee.com.br/product/\${shopId}/\${itemId}\`,
-  \`https://shopee.com.br/opaanlp/\${shopId}/\${itemId}\`,
+  'https://shopee.com.br/product/' + shopId + '/' + itemId,
+  'https://shopee.com.br/opaanlp/' + shopId + '/' + itemId,
 ];
 
 function compact(value: string, max = 900): string {
