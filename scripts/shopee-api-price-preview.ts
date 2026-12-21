@@ -22,16 +22,22 @@ type PageInspection = {
   httpStatus: number | null;
   finalUrlContainsItemId: boolean;
   htmlLength: number;
+  htmlContainsItemId: boolean;
+  htmlContainsProductName: boolean;
+  htmlTitle: string | null;
   hasOriginalPriceKey: boolean;
   hasPriceMeta: boolean;
   originalPriceCandidate: number | null;
 };
 
-async function inspectPage(link: string | undefined, itemId: string, currentPrice: number, discountRate: number): Promise<PageInspection> {
+async function inspectPage(link: string | undefined, itemId: string, productName: string, currentPrice: number, discountRate: number): Promise<PageInspection> {
   if (!link) return {
     httpStatus: null,
     finalUrlContainsItemId: false,
     htmlLength: 0,
+    htmlContainsItemId: false,
+    htmlContainsProductName: false,
+    htmlTitle: null,
     hasOriginalPriceKey: false,
     hasPriceMeta: false,
     originalPriceCandidate: null,
@@ -46,10 +52,14 @@ async function inspectPage(link: string | undefined, itemId: string, currentPric
       },
     });
     const html = response.ok ? (await response.text()).slice(0, 600_000) : '';
+    const titleMatch = html.match(/<title[^>]*>([\\s\\S]*?)<\\/title>/i);
     return {
       httpStatus: response.status,
       finalUrlContainsItemId: (response.url || link).includes(itemId),
       htmlLength: html.length,
+      htmlContainsItemId: html.includes(itemId),
+      htmlContainsProductName: Boolean(productName && html.toLowerCase().includes(productName.toLowerCase().slice(0, 30))),
+      htmlTitle: titleMatch?.[1]?.replace(/\\s+/g, ' ').trim().slice(0, 120) ?? null,
       hasOriginalPriceKey: /price_before_discount|priceBeforeDiscount|original_price|originalPrice/i.test(html),
       hasPriceMeta: /product:price:amount|property=["']og:price/i.test(html),
       originalPriceCandidate: html && currentPrice > 0
@@ -61,6 +71,9 @@ async function inspectPage(link: string | undefined, itemId: string, currentPric
       httpStatus: null,
       finalUrlContainsItemId: false,
       htmlLength: 0,
+      htmlContainsItemId: false,
+      htmlContainsProductName: false,
+      htmlTitle: null,
       hasOriginalPriceKey: false,
       hasPriceMeta: false,
       originalPriceCandidate: null,
@@ -86,6 +99,7 @@ try {
     const page = await inspectPage(
       offer.productLink,
       id,
+      offer.productName ?? '',
       Number.isFinite(currentPrice) ? currentPrice : 0,
       Number.isFinite(discountRate) ? discountRate : 0,
     );
