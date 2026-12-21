@@ -8,7 +8,7 @@ import { buildCaption, pickHook } from '../src/copy.ts';
 import { parseLinks, isShopeeUrl, nameFromShopeeUrl, parsePrice, originalPriceFromShopeeHtml } from '../src/shopeelink.ts';
 import { aggregate, APP_TAG } from '../src/reports.ts';
 import { shouldPost, pickCandidates, registerPost } from '../src/scheduler.ts';
-import { emptyState } from '../src/store.ts';
+import { emptyState, trim } from '../src/store.ts';
 import { sameProductIdentity } from '../src/product-identity.ts';
 import { loadConfig, validateConfig, loadEnv } from '../src/config.ts';
 import type { Config, Product } from '../src/types.ts';
@@ -559,9 +559,10 @@ describe('Reclassificação do catálogo persistido', () => {
 
 describe('Novas buscas infantis', () => {
   it('classifica corretamente os novos termos de busca infantil', () => {
-    expect(classifyInfantProduct('Brinquedo sensorial para bebê')).toBe('brinquedos');
+    expect(classifyInfantProduct('Brinquedo sensorial para bebê')).toBe('brinquedos');\n    expect(classifyInfantProduct('4/5 Andares Sapateira Multiuso Desmontável Organizadora de Sapatos e Tênis 8/10 Pares Para Livros e Brinquedos')).toBeNull();\n    expect(matchesNiche('4/5 Andares Sapateira Multiuso Desmontável Organizadora de Sapatos e Tênis 8/10 Pares Para Livros e Brinquedos', config.nichos.find((n) => n.id === 'infantil')!)).toBe(false);
     expect(classifyInfantProduct('Tapete de atividades bebê')).toBe('brinquedos');
     expect(classifyInfantProduct('Organizador de carrinho bebê')).toBe('passeio_bebe');
     expect(classifyInfantProduct('Kit alimentação infantil')).toBe('alimentacao_bebe');
   });
 });
+\n\ndescribe('Retenção do histórico de publicações', () => {\n  it('preserva registros suficientes para a janela de cinco dias dos dois canais', () => {\n    const s = emptyState(new Date());\n    s.posts = Array.from({ length: 700 }, (_, i) => ({\n      id: String(i), at: new Date(2026, 11, 21, 12, i).toISOString(), channel: 'telegram' as const,\n      marketplace: 'shopee' as const, productId: `shopee:${i}`, name: `Produto ${i}`, price: 20,\n      link: '', niche: i % 2 ? 'infantil' : 'organizacao', index: 50, ok: true,\n    }));\n    trim(s);\n    expect(s.posts).toHaveLength(700);\n  });\n});\n
