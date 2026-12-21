@@ -1,0 +1,26 @@
+name: Shopee feed sample diagnostic (read-only)
+
+on:
+  push:
+    branches:
+      - test/shopee-api-price-preview
+    paths:
+      - 'scripts/shopee-feed-sample-diagnostic.ts'
+      - '.github/workflows/shopee-feed-sample-diagnostic.yml'
+  workflow_dispatch:
+
+jobs:
+  sample-feed:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - name: Read at most five feed rows
+        run: npx tsx scripts/shopee-feed-sample-diagnostic.ts
+        env:
+          SHOPEE_APP_ID: ${{ secrets.SHOPEE_APP_ID }}
+          SHOPEE_SECRET: ${{ secrets.SHOPEE_SECRET }}
