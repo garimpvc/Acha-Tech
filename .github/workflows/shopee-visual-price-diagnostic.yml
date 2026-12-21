@@ -1,6 +1,10 @@
 name: Shopee visual price diagnostic (read-only)
 
 on:
+  pull_request:
+    branches:
+      - main
+    types: [opened, synchronize, reopened]
   push:
     branches:
       - test/shopee-api-price-preview
