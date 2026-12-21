@@ -108,6 +108,42 @@ describe('Catálogo e índice', () => {
     expect(matchesNiche('Lenço umedecido pacote econômico', infantil)).toBe(true);
     expect(matchesNiche('Capa de celular infantil', infantil)).toBe(false);
     expect(matchesNiche('Organizador de brinquedos infantil', org)).toBe(false);
+    const expandedExamples: Array<[string, string]> = [
+      ['Kit Blocos de Montar Infantil', 'brinquedos'],
+      ['Brinquedo para Presente', 'brinquedos'],
+      ['Lego 500 Peças', 'brinquedos'],
+      ['Boneca com Acessórios', 'brinquedos'],
+      ['Pista de Carrinho para Crianças', 'brinquedos'],
+      ['Brinquedo Montessori de Madeira', 'brinquedos'],
+      ['Conjunto de Body para Bebê', 'roupas_bebe'],
+      ['Pijama Infantil Menina', 'roupas_crianca'],
+      ['Tênis Infantil', 'roupas_crianca'],
+      ['Pomada para Assadura de Bebê', 'higiene'],
+      ['Shampoo Infantil Hipoalergênico', 'higiene'],
+      ['Toalha de Banho com Capuz para Bebê', 'higiene'],
+      ['Kit Mamadeira e Bicos', 'alimentacao_bebe'],
+      ['Cadeira de Alimentação para Bebê', 'alimentacao_bebe'],
+      ['Extrator de Leite Materno Elétrico', 'maternidade'],
+      ['Coletor de Leite Materno', 'maternidade'],
+      ['Sutiã de Amamentação', 'maternidade'],
+      ['Camisola para Amamentação', 'maternidade'],
+      ['Blusa de Amamentação', 'maternidade'],
+      ['Roupa para Gestante', 'maternidade'],
+      ['Bolsa Maternidade', 'maternidade'],
+      ['Berço Portátil', 'passeio_bebe'],
+      ['Carrinho de Bebê', 'passeio_bebe'],
+      ['Cama Infantil Montessoriana', 'quarto_infantil'],
+      ['Jogo de Cama Infantil', 'enxoval'],
+      ['Colchão para Berço', 'enxoval'],
+      ['Fralda Ecológica Reutilizável', 'fraldas'],
+    ];
+    for (const [name, category] of expandedExamples) {
+      expect(classifyInfantProduct(name), name).toBe(category);
+      expect(matchesNiche(name, infantil), name).toBe(true);
+      expect(matchesNiche(name, org), name).toBe(false);
+    }
+    expect(classifyInfantProduct('Capa de celular para criança')).toBeNull();
+    expect(classifyInfantProduct('Organizador de gaveta multiuso')).toBeNull();
   });
 
   it('normaliza ofertas sem inventar campos', () => {
