@@ -1,0 +1,29 @@
+name: Prévia de preço Shopee (somente leitura)
+
+on:
+  push:
+    branches:
+      - test/shopee-price-before-after
+    paths:
+      - "src/shopeelink.ts"
+      - "scripts/shopee-price-preview.ts"
+      - "package.json"
+      - "package-lock.json"
+      - ".github/workflows/shopee-price-preview.yml"
+  workflow_dispatch:
+
+jobs:
+  preview:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Baixar código
+        uses: actions/checkout@v4
+      - name: Configurar Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - name: Instalar dependências
+        run: npm ci
+      - name: Ler preço anterior na página oficial da Shopee
+        run: npx tsx scripts/shopee-price-preview.ts
