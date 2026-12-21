@@ -43,6 +43,10 @@ try {
       apiPriceMin: offer.priceMin ?? null,
       apiPriceMax: offer.priceMax ?? null,
       apiDiscountRate: offer.priceDiscountRate ?? null,
+      directPdpApiStatus: null as number | null,
+      directPdpApiContentType: null as string | null,
+      directPdpPriceFields: [] as Array<{ path: string; value: unknown }>,
+      directPdpApiExcerpt: '',
       navigationStatus: null as number | null,
       finalUrl: null as string | null,
       pageTitle: null as string | null,
@@ -54,7 +58,52 @@ try {
     };
 
     try {
-      const response = await page.goto(offer.productLink!, {
+      // Testa somente o endpoint público de detalhes do produto; não tenta
+      // contornar verificações, autenticar ou reutilizar cookies.
+      const ids = offer.productLink!.match(/(?:\\/product\\/|\\.i\\.)(\\d+)[\\/\\.](\\d+)/);
+      if (ids) {
+        const pdpUrl = new URL('https://shopee.com.br/api/v4/pdp/get_pc');
+        pdpUrl.searchParams.set('shop_id', ids[1]);
+        pdpUrl.searchParams.set('item_id', ids[2]);
+        const pdpResponse = await fetch(pdpUrl, {
+          headers: {
+            'User-Agent': 'Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 Chrome/130 Safari/537.36',
+            'Accept': 'application/json, text/plain, */*',
+            'Referer': 'https://shopee.com.br/',
+            'X-Requested-With': 'XMLHttpRequest',
+          },
+          signal: AbortSignal.timeout(20000),
+        });
+        entry.directPdpApiStatus = pdpResponse.status;
+        entry.directPdpApiContentType = pdpResponse.headers.get('content-type');
+        const pdpText = await pdpResponse.text();
+        entry.directPdpApiExcerpt = pdpText.slice(0, 500);
+        if (pdpResponse.ok) {
+          try {
+            const payload: unknown = JSON.parse(pdpText);
+            const found: Array<{ path: string; value: unknown }> = [];
+            const walk = (value: unknown, path = '', depth = 0): void => {
+              if (depth > 8 || value === null || typeof value !== 'object') return;
+              for (const [key, child] of Object.entries(value as Record<string, unknown>)) {
+                const next = path ? `${path}.${key}` : key;
+                if (/price|discount|model|tier/i.test(key) && (typeof child === 'string' || typeof child === 'number')) {
+                  found.push({ path: next, value: child });
+                } else if (child && typeof child === 'object') {
+                  walk(child, next, depth + 1);
+                }
+              }
+            };
+            walk(payload);
+            entry.directPdpPriceFields = found.slice(0, 80);
+          } catch {
+            entry.directPdpApiExcerpt = 'Resposta HTTP OK, mas o corpo não era JSON: ' + pdpText.slice(0, 350);
+          }
+        }
+      } else {
+        entry.directPdpApiExcerpt = 'Não foi possível identificar shop_id/item_id no link da oferta.';
+      }
+
+      const response = await page.goto(offer.productLink!,
         waitUntil: 'domcontentloaded',
         timeout: 60000,
       });
