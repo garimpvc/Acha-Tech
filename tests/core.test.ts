@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { createHash } from 'node:crypto';
 import { signShopee, ShopeeClient } from '../src/shopee.ts';
-import { normalizeOffer, passesFilters, scoreProduct, matchesNiche, classifyInfantProduct } from '../src/catalog.ts';
+import { normalizeOffer, passesFilters, scoreProduct, matchesNiche, classifyInfantProduct, reclassifyCachedCatalog } from '../src/catalog.ts';
 import { inWindow, localDay } from '../src/time.ts';
 import { open, seal } from '../src/crypto.ts';
 import { buildCaption, pickHook } from '../src/copy.ts';
@@ -523,6 +523,37 @@ describe('Diversidade de produtos e famílias saturadas', () => {
     ];
     expect(pickCandidates(s, config, now, 1, 'geral').map((x) => x.kind === 'shopee' ? x.product.id : x.item.id))
       .toEqual(['shopee:other']);
+  });
+});
+
+describe('Reclassificação do catálogo persistido', () => {
+  it('move produtos infantis antigos para Infantil e mantém os demais nichos', () => {
+    const cached = [
+      product({ id: 'old-baby', name: 'Kit Brinquedos Educativos para Bebê', niche: 'organizacao' }),
+      product({ id: 'home', name: 'Organizador de Gaveta Multiuso', niche: 'organizacao' }),
+    ];
+    const result = reclassifyCachedCatalog(cached, config);
+    expect(result.find((p) => p.id === 'old-baby')?.niche).toBe('infantil');
+    expect(result.find((p) => p.id === 'home')?.niche).toBe('organizacao');
+  });
+
+  it('não deixa item marcado como Infantil sem classificação migrar para o Geral', () => {
+    const cached = [
+      product({ id: 'stale-infant', name: 'Produto sem contexto infantil', niche: 'infantil' }),
+      product({ id: 'valid-infant', name: 'Fralda descartável tamanho G', niche: 'infantil' }),
+    ];
+    const result = reclassifyCachedCatalog(cached, config);
+    expect(result.map((p) => p.id)).toEqual(['valid-infant']);
+  });
+
+  it('aplica a faixa de preço infantil ao reclassificar registros antigos', () => {
+    const cached = [
+      product({ id: 'too-cheap', name: 'Fralda descartável tamanho G', niche: 'cozinha', price: 10 }),
+      product({ id: 'valid', name: 'Fralda descartável tamanho G', niche: 'cozinha', price: 99 }),
+    ];
+    const result = reclassifyCachedCatalog(cached, config);
+    expect(result.map((p) => p.id)).toEqual(['valid']);
+    expect(result[0]?.niche).toBe('infantil');
   });
 });
 

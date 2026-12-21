@@ -5,7 +5,7 @@ import { loadConfig, loadEnv } from './config.ts';
 import type { Config, Env, QueueItem, PostRecord, Product, State } from './types.ts';
 import { ShopeeClient, type FetchLike } from './shopee.ts';
 import { TelegramClient } from './telegram.ts';
-import { refreshCatalog, normalizeOffer, scoreProduct, passesFilters, matchesNiche } from './catalog.ts';
+import { refreshCatalog, normalizeOffer, scoreProduct, passesFilters, matchesNiche, reclassifyCachedCatalog } from './catalog.ts';
 import { shouldPost, pickCandidates, registerPost } from './scheduler.ts';
 import { buildCaption, escapeHtml, pickHook } from './copy.ts';
 import { downloadImage, renderCard } from './card.ts';
@@ -101,6 +101,10 @@ export async function runOnce(deps: RunDeps): Promise<State> {
       now,
     );
   }
+
+  // Reclassifica também os registros antigos do catálogo persistido após mudanças nas regras.
+  // Não faz chamadas externas: só corrige o destino de produtos já armazenados.
+  state.catalog.products = reclassifyCachedCatalog(state.catalog.products, config);
 
   // 3) Relatórios de comissão
   if (shopee && hoursSince(state.reports.updatedAt, now) >= config.relatorios.atualizarACadaHoras) {
