@@ -50,7 +50,9 @@ try {
     explicitOriginalPriceFieldReturned: Object.keys(offer).some((key) =>
       /^(originalPrice|priceBeforeDiscount|priceOriginal|price_before_discount)$/i.test(key)
     ),
-    introspectionStatus,\n    schemaFields,\n    queriedFields: [
+    introspectionStatus,
+    schemaFields,
+    queriedFields: [
       'itemId', 'productName', 'productLink', 'offerLink', 'imageUrl',
       'priceMin', 'priceMax', 'priceDiscountRate', 'sales', 'ratingStar',
       'commissionRate', 'commission', 'shopName',
