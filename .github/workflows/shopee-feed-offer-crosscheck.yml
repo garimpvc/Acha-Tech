@@ -1,0 +1,30 @@
+name: Shopee feed and offer cross-check (read-only)
+
+on:
+  push:
+    branches:
+      - test/shopee-api-price-preview
+    paths:
+      - 'scripts/shopee-feed-offer-crosscheck.ts'
+      - '.github/workflows/shopee-feed-offer-crosscheck.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  crosscheck:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - name: Cross-check three feed item IDs
+        run: npx tsx scripts/shopee-feed-offer-crosscheck.ts
+        env:
+          SHOPEE_APP_ID: ${{ secrets.SHOPEE_APP_ID }}
+          SHOPEE_SECRET: ${{ secrets.SHOPEE_SECRET }}
