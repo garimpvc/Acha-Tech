@@ -452,6 +452,22 @@ describe('Configuração', () => {
 
 
 describe('Regressões da deduplicação', () => {
+  it('bloqueia a mesma sapateira no Infantil mesmo se o ID do anúncio mudar', () => {
+    const s = emptyState(new Date());
+    s.telegram.infantilChannelId = -200;
+    const now = new Date('2026-11-08T15:00:00Z');
+    const title = '4/5 Andares Sapateira Multiuso Desmontável Organizadora de Sapatos e Tênis 8/10 Pares Para Livros e Brinquedos';
+    s.posts = [{
+      id: 'old', at: new Date('2026-11-07T14:00:00Z').toISOString(), channel: 'telegram',
+      marketplace: 'shopee', productId: 'shopee:old', name: title, price: 80, link: '',
+      niche: 'infantil', index: 80, ok: true,
+    }];
+    s.catalog.products = [product({
+      id: 'shopee:new', itemId: 'new', name: title, niche: 'infantil',
+    })];
+    expect(pickCandidates(s, config, now, 1, 'infantil')).toHaveLength(0);
+  });
+
   it('não confunde variantes quando um número coincide e outro muda', () => {
     expect(sameProductIdentity(
       { id: 'shopee:a', name: 'Escorredor inox 2 andares 10 pratos' },
