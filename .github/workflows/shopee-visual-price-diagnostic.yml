@@ -11,10 +11,8 @@ permissions:
 
 jobs:
   visual-diagnostic:
-    runs-on: ubuntu-latest
-    container:
-      image: mcr.microsoft.com/playwright:v1.57.0-noble
-    timeout-minutes: 12
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
     steps:
       - name: Checkout
         uses: actions/checkout@v4
@@ -28,6 +26,7 @@ jobs:
       - name: Install Playwright for isolated browser test
         run: |
           npm install --no-save --package-lock=false playwright@1.57.0
+          npx playwright install --with-deps chromium
       - name: Open product pages and inspect visible prices
         env:
           SHOPEE_APP_ID: ${{ secrets.SHOPEE_APP_ID }}
