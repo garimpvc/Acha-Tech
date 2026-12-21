@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { createHash } from 'node:crypto';
 import { signShopee, ShopeeClient } from '../src/shopee.ts';
-import { normalizeOffer, passesFilters, scoreProduct, matchesNiche } from '../src/catalog.ts';
+import { normalizeOffer, passesFilters, scoreProduct, matchesNiche, classifyInfantProduct } from '../src/catalog.ts';
 import { inWindow, localDay } from '../src/time.ts';
 import { open, seal } from '../src/crypto.ts';
 import { buildCaption, pickHook } from '../src/copy.ts';
@@ -98,6 +98,28 @@ describe('Catálogo e índice', () => {
     expect(matchesNiche('Chave de fenda kit profissional', dec)).toBe(false);
     expect(matchesNiche('Ferramenta para casa', dec)).toBe(false);
     expect(matchesNiche('Luminária de mesa decorativa', dec)).toBe(true);
+  });
+
+  it('reconhece higiene de bebê e mantém esses produtos fora dos outros nichos', () => {
+    const infant = config.nichos.find(n => n.id === 'infantil')!;
+    const org = config.nichos.find(n => n.id === 'organizacao')!;
+    const cases = [
+      'Lenços Umedecidos para Bebê',
+      'Kit Higiene Bebê com Pente e Escova',
+      'Pomada para Assadura Infantil',
+      'Shampoo Infantil Hipoalergênico',
+      'Sabonete Líquido para Bebê',
+      'Algodão e Cotonetes para Bebê',
+      'Toalha de Banho com Capuz para Bebê',
+      'Fralda Descartável',
+    ];
+    for (const name of cases) {
+      expect(classifyInfantProduct(name)).not.toBeNull();
+      expect(matchesNiche(name, infant)).toBe(true);
+      expect(matchesNiche(name, org)).toBe(false);
+    }
+    expect(classifyInfantProduct('Organizador de gaveta multiuso')).toBeNull();
+    expect(matchesNiche('Organizador de gaveta multiuso', infant)).toBe(false);
   });
 
   it('normaliza ofertas sem inventar campos', () => {
