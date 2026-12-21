@@ -29,7 +29,12 @@ const health = (ok: boolean, msg: string, now: Date) => ({ ok, msg, at: now.toIS
 
 export async function runOnce(deps: RunDeps): Promise<State> {
   const { config, env, dataPath } = deps;
-  const fetcher = deps.fetcher ?? fetch;
+  const baseFetcher = deps.fetcher ?? fetch;
+  // Evita que uma chamada externa sem resposta prenda a rodada inteira.
+  const fetcher: FetchLike = (url, init = {}) => baseFetcher(url, {
+    ...init,
+    signal: init.signal ?? AbortSignal.timeout(20_000),
+  });
   const nowFn = deps.now ?? (() => new Date());
   const random = deps.random ?? Math.random;
   const sleep = deps.sleep ?? ((ms: number) => new Promise<void>((r) => setTimeout(r, ms)));
@@ -70,6 +75,54 @@ export async function runOnce(deps: RunDeps): Promise<State> {
     state.health.telegram = health(false, 'Falta o segredo TELEGRAM_BOT_TOKEN', now);
   }
 
+  // 4) Postagem independente: Geral só recebe Organização/Cozinha/Decoração; Infantil só recebe Infantil.
+  if (tg) {
+    // Infantil primeiro: uma demora no envio do canal geral não deve impedir a tentativa infantil.
+    for (const target of ['infantil', 'geral'] as const) {
+      const channelId = target === 'geral' ? state.telegram.channelId : state.telegram.infantilChannelId;
+      if (!channelId) {
+        log(state, 'aviso', `Canal ${target} ainda não conectado; rodada ignorada.`, now);
+        continue;
+      }
+      const decision = shouldPost(state, config, now, target);
+      if (!decision.post) {
+        log(state, 'aviso', `Postagem ${target} não executada: ${decision.reason}`, now);
+        continue;
+      }
+      const candidates = pickCandidates(state, config, now, decision.slots, target);
+      if (!candidates.length) {
+        log(state, 'aviso', `Postagem ${target} liberada, mas sem produtos compatíveis. Catálogo: ${state.catalog.products.length} produto(s).`, now);
+        continue;
+      }
+      let posted = 0;
+      for (const c of candidates) {
+        const rec = c.kind === 'manual'
+          ? await postManual(c.item, state, config, tg, shopee, fetcher, now)
+          : await postShopee(c.product, state, config, env, shopee, tg, fetcher, now, random);
+        if (!rec) continue;
+        state.posts.push(rec);
+        if (rec.ok) {
+          posted++;
+          state.consecutiveFailures = 0;
+          registerPost(state, config, now, random, target);
+        } else {
+          state.consecutiveFailures++;
+          log(state, 'erro', `Falha ao postar em ${target} "${rec.name}": ${rec.error}`, now);
+          if (state.consecutiveFailures >= config.disparo.pausarAposFalhasSeguidas) {
+            state.paused = { telegram: true, reason: `${state.consecutiveFailures} falhas consecutivas no Telegram` };
+            log(state, 'erro', `Automação pausada após ${state.consecutiveFailures} falhas consecutivas no Telegram.`, now);
+            const owner = ownerOf(state, env);
+            if (owner) await tg.sendMessage(owner, `⏸️ Pausei a postagem automaticamente após ${state.consecutiveFailures} falhas consecutivas no Telegram.\n\nÚltimo erro: ${escapeHtml(rec.error ?? '')}\n\nCorrija a permissão/conexão do bot e envie /retomar para voltar a publicar.`).catch(() => {});
+            break;
+          }
+        }
+      }
+      if (posted) log(state, 'info', `${posted} post(s) publicado(s) no canal ${target}`, now);
+      if (state.paused.telegram) break;
+    }
+  }
+
+  // Catálogo e relatórios são tarefas secundárias: executá-los depois das tentativas de postagem.
   // 2) Catálogo Shopee
   if (shopee) {
     if (hoursSince(state.catalog.updatedAt, now) >= config.catalogo.atualizarACadaHoras || state.catalog.products.length === 0) {
@@ -112,52 +165,6 @@ export async function runOnce(deps: RunDeps): Promise<State> {
     } catch (e) {
       state.health.reports = health(false, (e as Error).message, now);
       log(state, 'aviso', `Relatório: ${(e as Error).message}`, now);
-    }
-  }
-
-  // 4) Postagem independente: Geral só recebe Organização/Cozinha/Decoração; Infantil só recebe Infantil.
-  if (tg) {
-    for (const target of ['geral', 'infantil'] as const) {
-      const channelId = target === 'geral' ? state.telegram.channelId : state.telegram.infantilChannelId;
-      if (!channelId) {
-        log(state, 'aviso', `Canal ${target} ainda não conectado; rodada ignorada.`, now);
-        continue;
-      }
-      const decision = shouldPost(state, config, now, target);
-      if (!decision.post) {
-        log(state, 'aviso', `Postagem ${target} não executada: ${decision.reason}`, now);
-        continue;
-      }
-      const candidates = pickCandidates(state, config, now, decision.slots, target);
-      if (!candidates.length) {
-        log(state, 'aviso', `Postagem ${target} liberada, mas sem produtos compatíveis. Catálogo: ${state.catalog.products.length} produto(s).`, now);
-        continue;
-      }
-      let posted = 0;
-      for (const c of candidates) {
-        const rec = c.kind === 'manual'
-          ? await postManual(c.item, state, config, tg, shopee, fetcher, now)
-          : await postShopee(c.product, state, config, env, shopee, tg, fetcher, now, random);
-        if (!rec) continue;
-        state.posts.push(rec);
-        if (rec.ok) {
-          posted++;
-          state.consecutiveFailures = 0;
-          registerPost(state, config, now, random, target);
-        } else {
-          state.consecutiveFailures++;
-          log(state, 'erro', `Falha ao postar em ${target} "${rec.name}": ${rec.error}`, now);
-          if (state.consecutiveFailures >= config.disparo.pausarAposFalhasSeguidas) {
-            state.paused = { telegram: true, reason: `${state.consecutiveFailures} falhas consecutivas no Telegram` };
-            log(state, 'erro', `Automação pausada após ${state.consecutiveFailures} falhas consecutivas no Telegram.`, now);
-            const owner = ownerOf(state, env);
-            if (owner) await tg.sendMessage(owner, `⏸️ Pausei a postagem automaticamente após ${state.consecutiveFailures} falhas consecutivas no Telegram.\n\nÚltimo erro: ${escapeHtml(rec.error ?? '')}\n\nCorrija a permissão/conexão do bot e envie /retomar para voltar a publicar.`).catch(() => {});
-            break;
-          }
-        }
-      }
-      if (posted) log(state, 'info', `${posted} post(s) publicado(s) no canal ${target}`, now);
-      if (state.paused.telegram) break;
     }
   }
 
