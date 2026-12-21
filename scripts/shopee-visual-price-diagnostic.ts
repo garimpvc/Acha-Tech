@@ -103,7 +103,7 @@ try {
         entry.directPdpApiExcerpt = 'Não foi possível identificar shop_id/item_id no link da oferta.';
       }
 
-      const response = await page.goto(offer.productLink!,
+      const response = await page.goto(offer.productLink!, {
         waitUntil: 'domcontentloaded',
         timeout: 60000,
       });
@@ -121,9 +121,9 @@ try {
         .map((match) => (match[0] ?? '').replace(/\s+/g, ' ').trim());
       entry.visiblePriceTexts = [...new Set(matches)].slice(0, 12);
       entry.bodyTextExcerpt = bodyText.slice(0, 1800);
-      entry.screenshot = `artifacts/shopee-visual/\${entry.itemId}.png`;
+      entry.screenshot = `artifacts/shopee-visual/${entry.itemId}.png`;
       await page.screenshot({ path: entry.screenshot, fullPage: true, timeout: 30000 }).catch((error) => {
-        entry.error = `Screenshot: \${error instanceof Error ? error.message : String(error)}`;
+        entry.error = `Screenshot: ${error instanceof Error ? error.message : String(error)}`;
       });
     } catch (error) {
       entry.error = error instanceof Error ? error.message : String(error);
