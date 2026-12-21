@@ -13,7 +13,8 @@ if (!appId || !secret) {
   process.exit(2);
 }
 
-// Diagnóstico deliberadamente limitado à introspecção do schema GraphQL.\nconst client = new ShopeeClient(appId, secret);
+// Diagnóstico deliberadamente limitado à introspecção do schema GraphQL.
+const client = new ShopeeClient(appId, secret);
 
 type TypeRef = {
   kind?: string;
