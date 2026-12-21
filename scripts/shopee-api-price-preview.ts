@@ -1,5 +1,5 @@
 import { ShopeeClient, type RawOffer } from '../src/shopee.js';
-import { enrichShopee } from '../src/shopeelink.js';
+import { originalPriceFromShopeeHtml } from '../src/shopeelink.js';
 
 const appId = process.env.SHOPEE_APP_ID;
 const secret = process.env.SHOPEE_SECRET;
@@ -15,7 +15,58 @@ if (!appId || !secret) {
 }
 
 const client = new ShopeeClient(appId, secret);
-const itemId = '23396710160';
+const sampleItemId = '23396710160';
+
+type PreviewOffer = RawOffer & { price?: string | number };
+type PageInspection = {
+  httpStatus: number | null;
+  finalUrlContainsItemId: boolean;
+  htmlLength: number;
+  hasOriginalPriceKey: boolean;
+  hasPriceMeta: boolean;
+  originalPriceCandidate: number | null;
+};
+
+async function inspectPage(link: string | undefined, itemId: string, currentPrice: number, discountRate: number): Promise<PageInspection> {
+  if (!link) return {
+    httpStatus: null,
+    finalUrlContainsItemId: false,
+    htmlLength: 0,
+    hasOriginalPriceKey: false,
+    hasPriceMeta: false,
+    originalPriceCandidate: null,
+  };
+
+  try {
+    const response = await fetch(link, {
+      redirect: 'follow',
+      headers: {
+        'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/130 Safari/537.36',
+        'Accept-Language': 'pt-BR,pt;q=0.9',
+      },
+    });
+    const html = response.ok ? (await response.text()).slice(0, 600_000) : '';
+    return {
+      httpStatus: response.status,
+      finalUrlContainsItemId: (response.url || link).includes(itemId),
+      htmlLength: html.length,
+      hasOriginalPriceKey: /price_before_discount|priceBeforeDiscount|original_price|originalPrice/i.test(html),
+      hasPriceMeta: /product:price:amount|property=["']og:price/i.test(html),
+      originalPriceCandidate: html && currentPrice > 0
+        ? originalPriceFromShopeeHtml(html, currentPrice, discountRate)
+        : null,
+    };
+  } catch {
+    return {
+      httpStatus: null,
+      finalUrlContainsItemId: false,
+      htmlLength: 0,
+      hasOriginalPriceKey: false,
+      hasPriceMeta: false,
+      originalPriceCandidate: null,
+    };
+  }
+}
 
 try {
   const schemaQuery = `{ __type(name: "ProductOfferV2") { name fields { name type { kind name ofType { kind name ofType { kind name } } } } } }`;
@@ -23,44 +74,43 @@ try {
   const schemaFields = schema.__type?.fields ?? [];
   const priceField = schemaFields.find((field) => field.name === 'price');
 
-  const query = `{ productOfferV2(itemId: ${itemId}, page: 1, limit: 1) { nodes { itemId productName productLink price priceMin priceMax priceDiscountRate } } }`;
-  const data = await client.gql<{ productOfferV2?: { nodes?: (RawOffer & { price?: string | number })[] } }>(query);
-  const offer = data.productOfferV2?.nodes?.[0];
+  const query = `{ productOfferV2(listType: 1, page: 1, limit: 10) { nodes { itemId productName productLink price priceMin priceMax priceDiscountRate } } }`;
+  const data = await client.gql<{ productOfferV2?: { nodes?: PreviewOffer[] } }>(query);
+  const offers = data.productOfferV2?.nodes ?? [];
+  const results = [];
 
-  if (!offer) {
-    console.log(JSON.stringify({
-      ok: true,
-      found: false,
-      itemId,
-      schemaPriceFieldType: priceField?.type ?? null,
-      schemaHasOriginalPriceField: schemaFields.some((field) => /^(originalPrice|priceBeforeDiscount|priceOriginal|price_before_discount)$/i.test(field.name)),
-      note: 'Consulta somente de leitura; nenhuma publicação ou deploy foi executado.',
-    }, null, 2));
-    process.exit(0);
+  for (const offer of offers.slice(0, 5)) {
+    const id = String(offer.itemId ?? '');
+    const currentPrice = Number(offer.priceMin);
+    const discountRate = Number(offer.priceDiscountRate);
+    const page = await inspectPage(
+      offer.productLink,
+      id,
+      Number.isFinite(currentPrice) ? currentPrice : 0,
+      Number.isFinite(discountRate) ? discountRate : 0,
+    );
+    results.push({
+      itemId: id,
+      productName: offer.productName ?? null,
+      apiPrice: offer.price ?? null,
+      priceMin: offer.priceMin ?? null,
+      priceMax: offer.priceMax ?? null,
+      discountRate: offer.priceDiscountRate ?? null,
+      page,
+    });
   }
 
-  const currentPrice = Number(offer.priceMin);
-  const page = offer.productLink
-    ? await enrichShopee(offer.productLink, fetch, Number.isFinite(currentPrice) && currentPrice > 0 ? currentPrice : null, Number(offer.priceDiscountRate))
-    : { title: null, image: null, itemId: null, originalPrice: null, price: null };
-
+  const baselineIncluded = results.some((item) => item.itemId === sampleItemId);
   console.log(JSON.stringify({
     ok: true,
-    found: true,
-    itemId: String(offer.itemId ?? itemId),
-    productName: offer.productName ?? null,
-    apiPrice: offer.price ?? null,
-    priceMin: offer.priceMin ?? null,
-    priceMax: offer.priceMax ?? null,
-    priceDiscountRate: offer.priceDiscountRate ?? null,
-    schemaPriceFieldType: priceField?.type ?? null,
+    schemaIntrospection: 'available',
     schemaHasOriginalPriceField: schemaFields.some((field) => /^(originalPrice|priceBeforeDiscount|priceOriginal|price_before_discount)$/i.test(field.name)),
-    pageTitleFound: Boolean(page.title),
-    pageImageFound: Boolean(page.image),
-    pageItemIdMatched: Boolean(page.itemId && String(page.itemId) === String(offer.itemId ?? itemId)),
-    originalPriceFoundOnPage: page.originalPrice,
-    pagePriceMetadata: page.price,
-    note: 'Consulta somente de leitura à Shopee e leitura da página do produto. Nenhuma publicação, geração de link curto, alteração de produção ou deploy foi executado. O campo price e o preço extraído da página são diagnósticos; não serão tratados como preço anterior sem validação.',
+    schemaPriceFieldType: priceField?.type ?? null,
+    sampleItemId,
+    baselineIncluded,
+    testedProducts: results.length,
+    results,
+    note: 'Consulta somente de leitura à Shopee e leitura das páginas dos produtos. Nenhuma publicação, geração de link curto, alteração de produção ou deploy foi executado. O campo price é comparado com priceMin; preço anterior só é considerado se estiver explícito nos dados da página.',
   }, null, 2));
 } catch (error) {
   const message = error instanceof Error ? error.message : 'Erro desconhecido';
