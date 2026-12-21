@@ -220,6 +220,23 @@ async function revalidate(
   }
 }
 
+export async function sendShopeeOffer(
+  tg: TelegramClient,
+  destinationId: number,
+  caption: string,
+  link: string,
+  photo: Buffer | null,
+  image: string | null,
+): Promise<void> {
+  if (photo) {
+    await tg.sendOffer(destinationId, caption, link, 'Ver na Shopee', photo);
+  } else if (image) {
+    await tg.sendOffer(destinationId, caption, link, 'Ver na Shopee', image);
+  } else {
+    await tg.sendText(destinationId, caption, link, 'Ver na Shopee');
+  }
+}
+
 async function postShopee(
   product: Product,
   state: State,
@@ -308,16 +325,7 @@ async function postShopee(
 
     const destinationId = p.niche === 'infantil' ? state.telegram.infantilChannelId : state.telegram.channelId;
     if (!destinationId) throw new Error(`Canal de destino não conectado para o nicho ${p.niche}`);
-    if (photo) {
-      await tg.sendOffer(destinationId, caption, link, 'Ver na Shopee', photo).catch((e) => {
-        if (!p.image) throw e;
-        return tg.sendOffer(destinationId, caption, link, 'Ver na Shopee', p.image);
-      });
-    } else if (p.image) {
-      await tg.sendOffer(destinationId, caption, link, 'Ver na Shopee', p.image);
-    } else {
-      await tg.sendText(destinationId, caption, link, 'Ver na Shopee');
-    }
+    await sendShopeeOffer(tg, destinationId, caption, link, photo, p.image);
 
     return { ...base, ok: true };
   } catch (e) {
