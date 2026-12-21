@@ -110,6 +110,8 @@ describe('Catálogo e índice', () => {
     expect(matchesNiche('Organizador de brinquedos infantil', org)).toBe(false);
     const expandedExamples: Array<[string, string]> = [
       ['Kit Blocos de Montar Infantil', 'brinquedos'],
+      ['Brinquedo para Presente', 'brinquedos'],
+      ['Lego 500 Peças', 'brinquedos'],
       ['Boneca com Acessórios', 'brinquedos'],
       ['Pista de Carrinho para Crianças', 'brinquedos'],
       ['Brinquedo Montessori de Madeira', 'brinquedos'],
