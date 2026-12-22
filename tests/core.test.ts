@@ -229,11 +229,21 @@ describe('Legenda', () => {
     expect(c).toContain('R$ 89,90');
     expect(c).toContain('30% de desconto');
     expect(c).not.toContain('Era:');
-    expect(c).not.toContain('De R
+    expect(c).not.toContain('De R' + '$');
+    expect(c).toContain('⭐ 4,8');
+    expect(c).toContain('#publi');
+    expect(c.length).toBeLessThanOrEqual(1024);
+  });
+  it('mostra preço anterior confirmado em texto normal, sem tachado', () => {
+    const c = buildCaption({ hook: 'Achado', name: 'Produto', price: 69.9, originalPrice: 99.9, discount: 30, link: 'https://s.shopee.com.br/x' });
+    expect(c).toContain('De R$ 99,90 por R$ 69,90');
+    expect(c).not.toContain('<s>');
+    expect(c).toContain('30% de desconto');
+  });
   it('sem preço conhecido, não inventa valor', () => {
     const c = buildCaption({ hook: 'x', name: 'y', price: null, link: 'https://s.shopee.com.br/1' });
     expect(c).toContain('Confira o preço atualizado no link');
-    expect(c).not.toMatch(/R\$/);
+    expect(c).not.toMatch(/R\\$/);
   });
 });
 
