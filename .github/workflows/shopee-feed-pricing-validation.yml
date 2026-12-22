@@ -1,0 +1,36 @@
+name: Validar preços isolados do feed Shopee
+
+on:
+  push:
+    branches:
+      - probe/shopee-item-feed-schema
+    paths:
+      - "src/shopee-feed-pricing.ts"
+      - "tests/shopee-feed-pricing.test.ts"
+      - "tests/core.test.ts"
+      - "tests/shopee-discount.test.ts"
+      - "package.json"
+      - "package-lock.json"
+      - "tsconfig.shopee.json"
+      - ".github/workflows/shopee-feed-pricing-validation.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Baixar código
+        uses: actions/checkout@v4
+      - name: Preparar Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - name: Instalar dependências
+        run: npm ci --no-audit --no-fund
+      - name: Verificar tipos
+        run: npm run typecheck:shopee
+      - name: Executar testes Shopee
+        run: npm run test:shopee
