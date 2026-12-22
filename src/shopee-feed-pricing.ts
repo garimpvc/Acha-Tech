@@ -37,7 +37,15 @@ const modelCount = (value: unknown): number => {
   if (Array.isArray(value)) return value.filter((entry) => entry !== null && entry !== undefined && String(entry).trim() !== '').length;
   const text = String(value).trim();
   if (!text) return 0;
-  return text.split(/[,;|]/).map((part) => part.trim()).filter(Boolean).length;
+  if (text.startsWith('[')) {
+    try {
+      const parsed: unknown = JSON.parse(text);
+      if (Array.isArray(parsed)) return parsed.filter((entry) => entry !== null && entry !== undefined && String(entry).trim() !== '').length;
+    } catch {
+      // Continua com a leitura delimitada abaixo.
+    }
+  }
+  return text.replace(/^\\[|\\]$/g, '').replace(/["']/g, '').split(/[,;|]/).map((part) => part.trim()).filter(Boolean).length;
 };
 
 const sameMoney = (a: number, b: number): boolean => Math.abs(a - b) <= 0.01;
