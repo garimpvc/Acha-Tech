@@ -1,7 +1,9 @@
 name: Shopee getItemFeedData schema probe
 
 on:
-  workflow_dispatch:
+  push:
+    branches:
+      - probe/shopee-item-feed-schema
 
 permissions:
   contents: read
