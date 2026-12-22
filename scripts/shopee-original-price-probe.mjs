@@ -45,6 +45,17 @@ if (!ids) {
 console.log('SHOP_ID=' + ids.shopId);
 console.log('ITEM_ID=' + ids.itemId);
 
+const pageHtml = await redirect.clone().text().catch(() => '');
+console.log('PRODUCT_HTML_BYTES=' + Buffer.byteLength(pageHtml));
+for (const key of ['price_before_discount', 'price_min_before_discount', 'priceBeforeDiscount', 'original_price', 'originalPrice']) {
+  const at = pageHtml.indexOf(key);
+  if (at >= 0) {
+    console.log('HTML_FIELD_' + key + '=' + pageHtml.slice(Math.max(0, at - 100), Math.min(pageHtml.length, at + 220)).replace(/\\s+/g, ' '));
+  } else {
+    console.log('HTML_FIELD_' + key + '=not_found');
+  }
+}
+
 const apiUrl = new URL('https://shopee.com.br/api/v4/item/get');
 apiUrl.searchParams.set('shopid', ids.shopId);
 apiUrl.searchParams.set('itemid', ids.itemId);
