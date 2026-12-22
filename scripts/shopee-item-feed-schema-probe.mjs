@@ -108,7 +108,7 @@ for (let offset = start; offset < end; offset += 500) {
 }
 
 const liveComparisons = [];
-for (const itemId of ['46806113236', '22597922499', '22597981206', '22697613009']) {
+for (const itemId of ['46806113236', '22597644465', '22597665689', '22597922499', '22597981206', '22697613009']) {
   const query = `{ productOfferV2(itemId: ${itemId}, page: 1, limit: 1) { nodes { itemId productName priceMin priceMax priceDiscountRate } } }`;
   const payload = JSON.stringify({ query });
   const timestamp = Math.floor(Date.now() / 1000);
