@@ -131,6 +131,15 @@ export function passesFilters(p: Product, f: Config['filtros']): boolean {
   return true;
 }
 
+/** Mantém estoque suficiente para a janela antirrepetição do Infantil sem alterar os demais nichos. */
+export function catalogLimitForNiche(nicheId: string, config: Config): number {
+  if (nicheId !== 'infantil') return config.catalogo.maximoPorNicho;
+  return Math.max(
+    config.catalogo.maximoPorNicho,
+    config.disparo.tetoDiarioPorCanal * config.disparo.naoRepetirProdutoPorDias,
+  );
+}
+
 export interface RefreshResult {
   products: Product[];
   queries: number;
@@ -179,7 +188,7 @@ export async function refreshCatalog(
     const list = [...byId.values()]
       .filter((p) => p.niche === niche.id)
       .sort((a, b) => b.index - a.index)
-      .slice(0, config.catalogo.maximoPorNicho);
+      .slice(0, catalogLimitForNiche(niche.id, config));
     products.push(...list);
   }
   products.sort((a, b) => b.index - a.index);
