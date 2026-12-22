@@ -1,7 +1,7 @@
 import { createHash } from 'node:crypto';
 const appId=process.env.SHOPEE_APP_ID,secret=process.env.SHOPEE_SECRET;
 if(!appId||!secret) throw new Error('Missing Shopee API secrets');
-const query=`query { row: __type(name:"ItemFeedDataRow") { name fields { name type { kind name ofType { kind name } } } } }`;
+const query=`query { full: listItemFeeds(feedMode: FULL) { feeds { datafeedId referenceId datafeedName description totalCount date feedMode } } delta: listItemFeeds(feedMode: DELTA) { feeds { datafeedId referenceId datafeedName description totalCount date feedMode } } }`;
 const payload=JSON.stringify({query}),timestamp=Math.floor(Date.now()/1000);
 const signature=createHash('sha256').update(`${appId}${timestamp}${payload}${secret}`).digest('hex');
 const res=await fetch('https://open-api.affiliate.shopee.com.br/graphql',{method:'POST',headers:{'Content-Type':'application/json',Authorization:`SHA256 Credential=${appId}, Timestamp=${timestamp}, Signature=${signature}`},body:payload});
