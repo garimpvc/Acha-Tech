@@ -1,0 +1,22 @@
+name: Investigar preço original Shopee (somente leitura)
+
+on:
+  push:
+    branches:
+      - probe/shopee-original-price
+
+permissions:
+  contents: read
+
+jobs:
+  inspect:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Baixar código
+        uses: actions/checkout@v4
+      - name: Preparar Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Consultar link e dados públicos do produto (sem publicar)
+        run: node scripts/shopee-original-price-probe.mjs
