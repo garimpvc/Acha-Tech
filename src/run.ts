@@ -5,7 +5,7 @@ import { loadConfig, loadEnv } from './config.ts';
 import type { Config, Env, QueueItem, PostRecord, Product, State } from './types.ts';
 import { ShopeeClient, type FetchLike } from './shopee.ts';
 import { TelegramClient } from './telegram.ts';
-import { refreshCatalog, normalizeOffer, scoreProduct, passesFilters, matchesNiche, reclassifyCachedCatalog } from './catalog.ts';
+import { refreshCatalog, normalizeOffer, scoreProduct, passesFilters, matchesNiche, reclassifyCachedCatalog, catalogLimitForNiche } from './catalog.ts';
 import { shouldPost, pickCandidates, registerPost } from './scheduler.ts';
 import { buildCaption, escapeHtml, pickHook } from './copy.ts';
 import { downloadImage, renderCard } from './card.ts';
@@ -72,11 +72,13 @@ export async function runOnce(deps: RunDeps): Promise<State> {
 
   // 2) Catálogo Shopee
   if (shopee) {
-    if (hoursSince(state.catalog.updatedAt, now) >= config.catalogo.atualizarACadaHoras || state.catalog.products.length === 0) {
+    const infantCatalogLimit = catalogLimitForNiche('infantil', config);
+    const infantCatalogLimitChanged = (state.catalog.infantLimit ?? 0) < infantCatalogLimit;
+    if (hoursSince(state.catalog.updatedAt, now) >= config.catalogo.atualizarACadaHoras || state.catalog.products.length === 0 || infantCatalogLimitChanged) {
       const r = await refreshCatalog(shopee, config, now, sleep);
 
       if (r.products.length > 0 || r.errors.length === 0) {
-        state.catalog = { updatedAt: now.toISOString(), products: r.products };
+        state.catalog = { updatedAt: now.toISOString(), products: r.products, infantLimit: infantCatalogLimit };
       }
 
       const msg = `Catálogo: ${r.products.length} produtos aprovados de ${r.found} encontrados em ${r.queries} buscas`;
