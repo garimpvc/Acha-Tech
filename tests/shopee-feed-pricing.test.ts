@@ -24,6 +24,15 @@ describe('Validação isolada de preços do feed FULL Shopee', () => {
     expect(result.reason).toBe('multiple-models');
   });
 
+  it('reconhece IDs de modelos quando o campo vem como array JSON', () => {
+    const result = verifyShopeeFeedPrices(
+      { price: '70', sale_price: '32.70', discount_percentage: 47, model_ids: '[11,12]' },
+      { priceMin: '32.70', priceMax: '32.70', priceDiscountRate: 47 },
+    );
+    expect(result.originalPrice).toBeNull();
+    expect(result.reason).toBe('multiple-models');
+  });
+
   it('não libera preço anterior quando a oferta ao vivo tem faixa de preços', () => {
     const result = verifyShopeeFeedPrices(
       { price: '70', sale_price: '32.70', discount_percentage: 47, model_ids: '11,12' },
