@@ -243,7 +243,7 @@ describe('Legenda', () => {
   it('sem preço conhecido, não inventa valor', () => {
     const c = buildCaption({ hook: 'x', name: 'y', price: null, link: 'https://s.shopee.com.br/1' });
     expect(c).toContain('Confira o preço atualizado no link');
-    expect(c).not.toMatch(/R\\$/);
+    expect(c).not.toMatch(/R\$/);
   });
 });
 
