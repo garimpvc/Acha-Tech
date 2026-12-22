@@ -68,7 +68,7 @@ export async function renderCard(i: CardInput): Promise<Buffer> {
   layers.push({ input: photo, top: boxTop, left: boxLeft });
 
   // Selo de desconto
-  if (i.originalPrice && i.price !== null && i.originalPrice > i.price && i.discount && i.discount >= 5) {
+  if (i.price !== null && i.discount && i.discount >= 5) {
     const pill = Buffer.from(
       `<svg width="190" height="76"><rect width="190" height="76" rx="38" fill="${i.brandColor}"/></svg>`,
     );
@@ -90,10 +90,15 @@ export async function renderCard(i: CardInput): Promise<Buffer> {
     .toBuffer();
   layers.push({ input: nameCropped, top: boxTop + box + 36, left: pad });
 
-  // Preço anterior (somente quando confirmado na página) e preço atual
+  // Preço anterior em texto normal apenas quando confirmado; preço atual permanece em destaque.
   if (i.originalPrice && i.price !== null && i.originalPrice > i.price) {
-    const before = await textImage(`<span foreground="#6B7280"><s>${esc(brl(i.originalPrice))}</s></span>`, 'Inter SemiBold 30', 'Inter-SemiBold.otf', W - pad * 2);
-    layers.push({ input: before, top: H - 238, left: pad });
+    const range = await textImage(
+      `<span foreground="#6B7280">De ${esc(brl(i.originalPrice))} por</span>`,
+      'Inter SemiBold 30',
+      'Inter-SemiBold.otf',
+      W - pad * 2,
+    );
+    layers.push({ input: range, top: H - 238, left: pad });
   }
   const priceText = i.price !== null ? brl(i.price) : 'Veja o preço no link';
   const priceImg = await textImage(

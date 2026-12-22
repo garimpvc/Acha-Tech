@@ -43,14 +43,17 @@ export function buildCaption(i: CaptionInput): string {
 
   if (i.price !== null) {
     if (i.originalPrice && i.originalPrice > i.price) {
-      lines.push(`💰 Era: <s>${brl(i.originalPrice)}</s>`);
-      lines.push(`🔥 Agora: <b>${brl(i.price)}</b>`);
+      lines.push(`💰 De ${brl(i.originalPrice)} por ${brl(i.price)}`);
     } else {
       lines.push(`🔥 Agora: <b>${brl(i.price)}</b>`);
     }
 
-    if (i.originalPrice && i.originalPrice > i.price && i.discount && i.discount >= 5) {
-      lines.push(`🔥 ${Math.round((1 - i.price / i.originalPrice) * 100)}% de desconto`);
+    // O percentual vem da API oficial. Só calculamos outro percentual quando o preço anterior foi confirmado na página.
+    const verifiedDiscount = i.originalPrice && i.originalPrice > i.price
+      ? Math.round((1 - i.price / i.originalPrice) * 100)
+      : i.discount ?? 0;
+    if (verifiedDiscount >= 5) {
+      lines.push(`🔥 ${verifiedDiscount}% de desconto`);
     }
   } else {
     lines.push('💰 Confira o preço atualizado no link');
