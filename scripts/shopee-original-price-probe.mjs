@@ -58,12 +58,48 @@ const raw = await api.text();
 let payload;
 try { payload = JSON.parse(raw); } catch {}
 const item = payload?.data ?? payload?.item ?? null;
-if (!item) {
+let resolvedItem = item;
+let source = 'item/get';
+if (!resolvedItem) {
   console.log('ITEM_API_JSON=false');
   console.log('ITEM_API_RESPONSE_BYTES=' + Buffer.byteLength(raw));
   console.log('ITEM_API_ERROR=' + (payload?.error_msg ?? payload?.error ?? 'no structured item data'));
-  process.exit(0);
+
+  // Fallback read-only: product search results can expose item_basic.price_before_discount.
+  const searchUrl = new URL('https://shopee.com.br/api/v4/search/search_items');
+  searchUrl.searchParams.set('by', 'relevancy');
+  searchUrl.searchParams.set('keyword', 'Livro Sensorial Bebê Toque E Sinta O Mundo da Fazenda Animais de Estimação Texturas Para Crianças');
+  searchUrl.searchParams.set('limit', '60');
+  searchUrl.searchParams.set('newest', '0');
+  searchUrl.searchParams.set('order', 'desc');
+  searchUrl.searchParams.set('page_type', 'search');
+  searchUrl.searchParams.set('scenario', 'PAGE_GLOBAL_SEARCH');
+  searchUrl.searchParams.set('version', '2');
+  const search = await fetch(searchUrl, {
+    headers: {
+      'Accept': 'application/json',
+      'Referer': 'https://shopee.com.br/',
+      'x-api-source': 'pc',
+      'x-requested-with': 'XMLHttpRequest',
+    },
+    signal: AbortSignal.timeout(25000),
+  });
+  console.log('SEARCH_API_HTTP=' + search.status);
+  const searchRaw = await search.text();
+  let searchPayload;
+  try { searchPayload = JSON.parse(searchRaw); } catch {}
+  const rows = searchPayload?.data?.items ?? [];
+  const matched = rows.find(row => String(row?.item_basic?.itemid) === ids.itemId);
+  if (matched?.item_basic) {
+    resolvedItem = matched.item_basic;
+    source = 'search_items.item_basic';
+  } else {
+    console.log('SEARCH_API_ERROR=' + (searchPayload?.error_msg ?? searchPayload?.error ?? 'product ID not found in search results'));
+    console.log('SEARCH_RESULT_COUNT=' + rows.length);
+    process.exit(0);
+  }
 }
+console.log('PRICE_SOURCE=' + source);
 
 const fields = {
   name: item.name ?? null,
