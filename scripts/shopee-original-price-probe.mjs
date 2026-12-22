@@ -9,6 +9,7 @@ function idsFromUrl(raw) {
   const patterns = [
     /-i\.(\d+)\.(\d+)/i,
     /\/product\/(\d+)\/(\d+)/i,
+    /\/[^/]+\/(\d{6,})\/(\d{6,})(?:[/?]|$)/i,
   ];
   for (const pattern of patterns) {
     const match = raw.match(pattern);
