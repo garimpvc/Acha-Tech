@@ -2,7 +2,7 @@ import { createHash } from 'node:crypto';
 const appId=process.env.SHOPEE_APP_ID,secret=process.env.SHOPEE_SECRET;
 if(!appId||!secret) throw new Error('Missing Shopee API secrets');
 const datafeedId='428536169534861312_FULL_2026-12-21';
-const start=45000,end=60000,allKeys=new Set(),matches=[];let totalRows=0,lastStatus=0,errors=[];
+const start=60000,end=75000,allKeys=new Set(),matches=[];let totalRows=0,lastStatus=0,errors=[];
 for(let offset=start;offset<end;offset+=500){
   const query=`query { sample: getItemFeedData(datafeedId: "${datafeedId}", offset: ${offset}, limit: 500) { rows { columns updateType } } }`;
   const payload=JSON.stringify({query}),timestamp=Math.floor(Date.now()/1000);
