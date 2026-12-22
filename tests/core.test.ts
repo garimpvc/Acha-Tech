@@ -8,12 +8,62 @@ import { buildCaption, pickHook } from '../src/copy.ts';
 import { parseLinks, isShopeeUrl, nameFromShopeeUrl, parsePrice, originalPriceFromShopeeHtml } from '../src/shopeelink.ts';
 import { aggregate, APP_TAG } from '../src/reports.ts';
 import { shouldPost, pickCandidates, registerPost } from '../src/scheduler.ts';
-import { emptyState } from '../src/store.ts';
+import { emptyState, trim } from '../src/store.ts';
 import { sameProductIdentity } from '../src/product-identity.ts';
 import { loadConfig, validateConfig, loadEnv } from '../src/config.ts';
+import { sendShopeeOffer } from '../src/run.ts';
+import type { TelegramClient } from '../src/telegram.ts';
 import type { Config, Product } from '../src/types.ts';
 
 const config: Config = loadConfig();
+
+describe('Envio de ofertas Shopee ao Telegram', () => {
+  it('não tenta enviar a foto original novamente se o envio da arte falhar', async () => {
+    const attempts: unknown[][] = [];
+    const tg = {
+      sendOffer: async (...args: unknown[]) => {
+        attempts.push(args);
+        throw new Error('timeout após envio');
+      },
+      sendText: async () => {
+        throw new Error('não deveria enviar texto');
+      },
+    } as unknown as TelegramClient;
+
+    await expect(sendShopeeOffer(
+      tg,
+      -200,
+      'Oferta',
+      'https://s.shopee.com.br/link',
+      Buffer.from('arte'),
+      'https://img.example/produto.jpg',
+    )).rejects.toThrow('timeout após envio');
+
+    expect(attempts).toHaveLength(1);
+    expect(attempts[0]?.[4]).toBeInstanceOf(Buffer);
+  });
+
+  it('usa a imagem original quando a preparação da arte não gerou foto', async () => {
+    const attempts: unknown[][] = [];
+    const tg = {
+      sendOffer: async (...args: unknown[]) => { attempts.push(args); },
+      sendText: async () => { throw new Error('não deveria enviar texto'); },
+    } as unknown as TelegramClient;
+
+    await sendShopeeOffer(
+      tg,
+      -200,
+      'Oferta',
+      'https://s.shopee.com.br/link',
+      null,
+      'https://img.example/produto.jpg',
+    );
+
+    expect(attempts).toHaveLength(1);
+    expect(attempts[0]?.[4]).toBe('https://img.example/produto.jpg');
+  });
+});
+
 
 const product = (over: Partial<Product> = {}): Product => ({
   id: 'shopee:1',
@@ -452,6 +502,22 @@ describe('Configuração', () => {
 
 
 describe('Regressões da deduplicação', () => {
+  it('bloqueia a mesma sapateira no Infantil mesmo se o ID do anúncio mudar', () => {
+    const s = emptyState(new Date());
+    s.telegram.infantilChannelId = -200;
+    const now = new Date('2026-11-08T15:00:00Z');
+    const title = '4/5 Andares Sapateira Multiuso Desmontável Organizadora de Sapatos e Tênis 8/10 Pares Para Livros e Brinquedos';
+    s.posts = [{
+      id: 'old', at: new Date('2026-11-07T14:00:00Z').toISOString(), channel: 'telegram',
+      marketplace: 'shopee', productId: 'shopee:old', name: title, price: 80, link: '',
+      niche: 'infantil', index: 80, ok: true,
+    }];
+    s.catalog.products = [product({
+      id: 'shopee:new', itemId: 'new', name: title, niche: 'infantil',
+    })];
+    expect(pickCandidates(s, config, now, 1, 'infantil')).toHaveLength(0);
+  });
+
   it('não confunde variantes quando um número coincide e outro muda', () => {
     expect(sameProductIdentity(
       { id: 'shopee:a', name: 'Escorredor inox 2 andares 10 pratos' },
@@ -560,8 +626,24 @@ describe('Reclassificação do catálogo persistido', () => {
 describe('Novas buscas infantis', () => {
   it('classifica corretamente os novos termos de busca infantil', () => {
     expect(classifyInfantProduct('Brinquedo sensorial para bebê')).toBe('brinquedos');
+    expect(classifyInfantProduct('4/5 Andares Sapateira Multiuso Desmontável Organizadora de Sapatos e Tênis 8/10 Pares Para Livros e Brinquedos')).toBeNull();
+    expect(matchesNiche('4/5 Andares Sapateira Multiuso Desmontável Organizadora de Sapatos e Tênis 8/10 Pares Para Livros e Brinquedos', config.nichos.find((n) => n.id === 'infantil')!)).toBe(false);
     expect(classifyInfantProduct('Tapete de atividades bebê')).toBe('brinquedos');
     expect(classifyInfantProduct('Organizador de carrinho bebê')).toBe('passeio_bebe');
     expect(classifyInfantProduct('Kit alimentação infantil')).toBe('alimentacao_bebe');
+  });
+});
+
+
+describe('Retenção do histórico de publicações', () => {
+  it('preserva registros suficientes para a janela de cinco dias dos dois canais', () => {
+    const s = emptyState(new Date());
+    s.posts = Array.from({ length: 700 }, (_, i) => ({
+      id: String(i), at: new Date(2026, 11, 21, 12, i).toISOString(), channel: 'telegram' as const,
+      marketplace: 'shopee' as const, productId: `shopee:${i}`, name: `Produto ${i}`, price: 20,
+      link: '', niche: i % 2 ? 'infantil' : 'organizacao', index: 50, ok: true,
+    }));
+    trim(s);
+    expect(s.posts).toHaveLength(700);
   });
 });

@@ -128,7 +128,7 @@ export interface State {
   };
   paused: { telegram: boolean; reason: string | null };
   consecutiveFailures: number;
-  catalog: { updatedAt: string | null; products: Product[] };
+  catalog: { updatedAt: string | null; products: Product[]; infantLimit?: number };
   queue: QueueItem[];
   posts: PostRecord[];
   schedule: { nextPostAt: string | null; day: string | null; countToday: number };

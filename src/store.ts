@@ -51,7 +51,8 @@ export async function loadState(path: string, password: string, now: Date, demo 
 }
 
 export function trim(state: State): void {
-  state.posts = state.posts.slice(-400);
+  // 5 dias × até 67 posts/dia × 2 canais = 670; mantém margem para a deduplicação.
+  state.posts = state.posts.slice(-1000);
   state.log = state.log.slice(-200);
   state.queue = state.queue.filter((m) => m.status === 'pendente').concat(state.queue.filter((m) => m.status !== 'pendente').slice(-50));
   const days = Object.keys(state.reports.days).sort();
