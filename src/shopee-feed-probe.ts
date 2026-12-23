@@ -5,7 +5,7 @@ import {
   type ShopeeFeedCache,
   type ShopeeFeedCacheCommit,
 } from './shopee-feed-cache.ts';
-import { planShopeeFeedScan, type ShopeeFeedScanState } from './shopee-feed-scan.ts';
+import { makeShopeeCatalogKey, planShopeeFeedScan, type ShopeeFeedScanState } from './shopee-feed-scan.ts';
 import { verifyShopeeFeedPrices, type VerifiedShopeePrices } from './shopee-feed-pricing.ts';
 
 export interface ShopeeFeedPageResponse {
@@ -20,10 +20,12 @@ export async function readShopeeFeedBatch(
   previousCheckpoint: ShopeeFeedScanState | null,
   previousCache: ShopeeFeedCache | null,
   nowIso: string,
+  allowedItemIds: ReadonlySet<string>,
 ): Promise<ShopeeFeedCacheCommit> {
   const plan = planShopeeFeedScan(previousCheckpoint, feedId, totalRows, {
     pageSize: 500,
     maxRowsPerRun: 5_000,
+    catalogKey: makeShopeeCatalogKey(allowedItemIds),
   });
   const pages = [];
   for (const offset of plan.offsets) {
@@ -34,7 +36,7 @@ export async function readShopeeFeedBatch(
     pages.push({ offset, rows: rows.map((row) => ({ columns: row.columns })) });
     if (rows.length < 500) break;
   }
-  return commitShopeeFeedBatch(previousCache, plan, pages, nowIso);
+  return commitShopeeFeedBatch(previousCache, plan, pages, nowIso, allowedItemIds);
 }
 
 /** Consulta o item na API ao vivo e só libera o preço anterior se todos os critérios coincidirem. */
