@@ -12,6 +12,8 @@ permissions:
 
 jobs:
   validar:
+    # A branch do Mercado Livre tem validação própria; não executar a suíte compartilhada da Shopee nela.
+    if: github.ref != 'refs/heads/feature/ml-oauth-integration' && (github.event_name != 'pull_request' || github.event.pull_request.head.ref != 'feature/ml-oauth-integration')
     runs-on: ubuntu-latest
     steps:
       - name: Baixar o código
