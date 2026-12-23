@@ -80,7 +80,7 @@ function base64ToBytes(value: string): Uint8Array {
 }
 
 function base64Url(value: Uint8Array): string {
-  return bytesToBase64(value).replace(/\\+/g, '-').replace(/\\//g, '_').replace(/=+$/g, '');
+  return bytesToBase64(value).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/g, '');
 }
 
 function bytesToBase64(value: Uint8Array): string {
