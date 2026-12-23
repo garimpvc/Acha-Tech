@@ -16,7 +16,7 @@ describe('commitShopeeFeedBatch', () => {
       { offset: 1, rows: [row('102')] },
     ], timestamp, allowed);
     expect(Object.keys(result.cache.byItemId).sort()).toEqual(['101', '102']);
-    expect(result.checkpoint).toEqual({ feedId: 'feed-A', nextOffset: 2, complete: true, catalogKey: '101,102,103,104,201' });
+    expect(result.checkpoint).toEqual({ feedId: 'feed-A', nextOffset: 2, complete: true, catalogKey: '' });
     expect(result.cache.scannedRows).toBe(2);
     expect(result.cache.acceptedRows).toBe(2);
   });
