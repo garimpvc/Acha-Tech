@@ -95,7 +95,7 @@ export function commitShopeeFeedBatch(
   const cache: ShopeeFeedCache = {
     feedId: plan.feedId,
     updatedAt,
-    byItemId: base,
+    byItemShopKey: base,
     scannedRows: (plan.reset || !previous || previous.feedId !== plan.feedId ? 0 : previous.scannedRows) + receivedRows,
     acceptedRows: (plan.reset || !previous || previous.feedId !== plan.feedId ? 0 : previous.acceptedRows) + acceptedRows,
     invalidRows: (plan.reset || !previous || previous.feedId !== plan.feedId ? 0 : previous.invalidRows) + invalidRows,
