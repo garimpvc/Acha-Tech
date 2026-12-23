@@ -25,7 +25,7 @@ const result = await readShopeeFeedBatch(
   probeEnd - probeStart,
 );
 
-const discounted = Object.values(result.cache.byItemId).find((item) => {
+const discounted = Object.values(result.cache.byItemShopKey).find((item) => {
   const previous = Number(item.price);
   const current = Number(item.sale_price);
   return Number.isFinite(previous) && Number.isFinite(current) && previous > current;
@@ -43,7 +43,7 @@ console.log(JSON.stringify({
   acceptedRows: result.acceptedRows,
   invalidRows: result.invalidRows,
   discountedCandidates: Object.values(result.cache.byItemId).filter((item) => Number(item.price) > Number(item.sale_price)).length,
-  targetFound: Boolean(result.cache.byItemId[targetItemId]),
+  targetFound: Boolean(Object.values(result.cache.byItemShopKey).some((item) => item.itemId === targetItemId)),
   liveCheck: liveCheck ? {
     verified: liveCheck.verified,
     reason: liveCheck.reason,
