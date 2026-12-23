@@ -123,6 +123,7 @@ describe('OAuth do Mercado Livre — Worker privado', () => {
     expect(response.status).toBe(400);
     expect(await response.text()).toContain('Verificador PKCE ausente ou inválido');
     expect(fetchMock).not.toHaveBeenCalled();
+    expect(kv.values.has('mercadolivre:oauth:state:' + state)).toBe(true);
   });
 
   it('recusa state associado a um proprietário diferente', async () => {
@@ -142,6 +143,7 @@ describe('OAuth do Mercado Livre — Worker privado', () => {
     expect(response.status).toBe(400);
     expect(await response.text()).toContain('não corresponde ao proprietário');
     expect(fetchMock).not.toHaveBeenCalled();
+    expect(kv.values.has('mercadolivre:oauth:state:' + state)).toBe(true);
   });
 
   it('recusa callback sem code ou state e não chama a API externa', async () => {
