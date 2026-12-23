@@ -52,7 +52,7 @@ export function commitShopeeFeedBatch(
     if (!Array.isArray(pages[index].rows)) throw new Error('resposta de página inválida');
   }
 
-  const base = plan.reset || !previous || previous.feedId !== plan.feedId
+  const base: Record<string, ShopeeFeedItem> = plan.reset || !previous || previous.feedId !== plan.feedId
     ? {}
     : { ...previous.byItemId };
   let receivedRows = 0;
