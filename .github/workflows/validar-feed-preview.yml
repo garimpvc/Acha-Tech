@@ -10,6 +10,10 @@ on:
       - 'src/shopee.ts'
       - 'src/shopee-feed-scan.ts'
       - 'src/shopee-feed-pricing.ts'
+      - 'src/shopee-feed-reader.ts'
+      - 'src/run.ts'
+      - 'tests/shopee-feed-reader.test.ts'
+      - 'package.json'
 
 permissions:
   contents: read
