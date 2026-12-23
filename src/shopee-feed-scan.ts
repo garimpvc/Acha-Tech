@@ -18,7 +18,7 @@ export interface ShopeeFeedRow { columns:string; }
 export interface ShopeeFeedItem { itemId:string; price:unknown; sale_price:unknown; discount_percentage:unknown; model_ids?:unknown; model_names?:unknown; shopId?:string|null; shop_name?:unknown; product_link?:unknown; }
 export function extractShopeeShopId(value:unknown):string|null {
   if(typeof value!=='string'||!value.trim()) return null;
-  try { const url=new URL(value); const match=url.pathname.match(/\\/product\\/(\\d+)\\/(\\d+)(?:\\/|$)/); return match?match[1]:null; } catch { return null; }
+  try { const url=new URL(value); const match=url.pathname.match(/\/product\/(\d+)\/(\d+)(?:\/|$)/); return match?match[1]:null; } catch { return null; }
 }
 export function parseShopeeFeedRow(row:ShopeeFeedRow):ShopeeFeedItem|null {
   if(typeof row.columns!=='string'||!row.columns.trim()) return null;
