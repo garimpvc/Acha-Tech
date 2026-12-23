@@ -25,5 +25,22 @@ jobs:
         run: npm ci --no-audit --no-fund
       - name: Verificar tipos TypeScript
         run: npm run typecheck
-      - name: Executar testes
+      - name: Executar testes completos
         run: npm test
+
+  validar-oauth:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Baixar o código
+        uses: actions/checkout@v4
+      - name: Preparar Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - name: Instalar dependências
+        run: npm ci --no-audit --no-fund
+      - name: Verificar tipos TypeScript
+        run: npm run typecheck
+      - name: Executar somente os testes OAuth do Mercado Livre
+        run: npm run test:ml-oauth
