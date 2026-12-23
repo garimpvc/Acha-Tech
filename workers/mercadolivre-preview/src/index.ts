@@ -300,7 +300,8 @@ async function handleMessage(env: Env, update: TelegramUpdate) {
       'Agora você pode enviar somente o link curto de afiliada do Mercado Livre — sem comando.',
       'Se o link curto não identificar o anúncio ou retornar HTTP 403, envie o link curto, uma barra vertical (|) e o link público do anúncio.',
       '',
-      '🔒 Este bot apenas consulta e mostra prévias. Não aprova nem publica ofertas.',\n      '🔐 /mlautorizar — conectar sua conta Mercado Livre; /mlstatus — verificar a conexão.',
+      '🔒 Este bot apenas consulta e mostra prévias. Não aprova nem publica ofertas.',
+      '🔐 /mlautorizar — conectar sua conta Mercado Livre; /mlstatus — verificar a conexão.',
     ].join('\n'));
     return;
   }
