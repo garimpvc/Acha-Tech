@@ -71,6 +71,21 @@ export interface ShopeeFeedItem {
   discount_percentage: unknown;
   model_ids?: unknown;
   model_names?: unknown;
+  shopId?: string | null;
+  shop_name?: unknown;
+  product_link?: unknown;
+}
+
+/** Extrai o sellerId somente de uma URL oficial de produto com estrutura /product/{shopId}/{itemId}. */
+export function extractShopeeShopId(value: unknown): string | null {
+  if (typeof value !== 'string' || !value.trim()) return null;
+  try {
+    const url = new URL(value);
+    const match = url.pathname.match(/\/product\/(\d+)\/(\d+)(?:\/|$)/);
+    return match ? match[1] : null;
+  } catch {
+    return null;
+  }
 }
 
 /** Converte uma linha oficial do feed sem corrigir nem estimar valores. */
@@ -89,6 +104,9 @@ export function parseShopeeFeedRow(row: ShopeeFeedRow): ShopeeFeedItem | null {
       discount_percentage: item.discount_percentage,
       model_ids: item.model_ids,
       model_names: item.model_names,
+      shopId: extractShopeeShopId(item.product_link),
+      shop_name: item.shop_name,
+      product_link: item.product_link,
     };
   } catch {
     return null;
