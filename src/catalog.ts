@@ -148,7 +148,18 @@ export interface RefreshResult {
   found: number;
 }
 
-/** Busca produtos por nicho (mais vendidos + maior comissão), filtra, pontua e mantém os melhores. */
+/** Planeja duas fatias de descoberta por palavra-chave, alternando ordenações e páginas sem multiplicar chamadas. */
+export function catalogSearchPlan(now: Date, keywordIndex: number): Array<{ sortType: number; page: number }> {
+  const cycle = Math.floor(now.getTime() / (4 * 60 * 60 * 1000)) % 3;
+  const sortPairs = [[1, 2], [3, 4], [5, 1]] as const;
+  return sortPairs[cycle]!.map((sortType, sortIndex) => ({
+    sortType,
+    page: 1 + ((cycle + keywordIndex + sortIndex) % 2),
+  }));
+}
+
+/** Busca produtos por nicho, rotacionando relevância, vendas, faixas de preço e comissão. */
+
 export async function refreshCatalog(
   client: ShopeeClient,
   config: Config,
@@ -163,11 +174,11 @@ export async function refreshCatalog(
   const allowed = new Set(['organizacao', 'cozinha', 'decoracao', 'infantil']);
   const niches = config.nichos.filter((n: Niche) => n.ativo && allowed.has(n.id));
   for (const niche of niches) {
-    for (const keyword of niche.palavrasChave) {
-      for (const sortType of [2, 5]) {
+    for (const [keywordIndex, keyword] of niche.palavrasChave.entries()) {
+      for (const { sortType, page } of catalogSearchPlan(now, keywordIndex)) {
         queries++;
         try {
-          const offers = await client.productOffers({ keyword, sortType, limit: config.catalogo.produtosPorBusca });
+          const offers = await client.productOffers({ keyword, sortType, page, limit: config.catalogo.produtosPorBusca });
           found += offers.length;
           for (const o of offers) {
             const p = normalizeOffer(o, niche.id, nowIso);
