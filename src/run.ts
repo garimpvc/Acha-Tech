@@ -11,6 +11,7 @@ import { buildCaption, escapeHtml, pickHook } from './copy.ts';
 import { downloadImage, renderCard } from './card.ts';
 import { enrichShopee } from './shopeelink.ts';
 import { readShopeeFeedBatch, verifyCachedShopeeItemPrice } from './shopee-feed-reader.ts';
+import { makeShopeeCatalogKey } from './shopee-feed-scan.ts';
 import { APP_TAG, fetchReport } from './reports.ts';
 import { handleUpdates, ownerOf, reportText } from './bot.ts';
 import { loadState, log, saveState } from './store.ts';
@@ -112,7 +113,9 @@ export async function runOnce(deps: RunDeps): Promise<State> {
   // 2.1) Feed FULL oficial: cache seller-aware, persistido junto ao estado criptografado.
   if (shopee && env.shopeeFeedId && state.catalog.products.length > 0) {
     const feedState = state.shopeeFeed ?? { cache: null, checkpoint: null, savedAt: null };
-    const shouldRefreshFeed = !feedState.cache || !feedState.checkpoint || !feedState.checkpoint.complete || hoursSince(feedState.savedAt, now) >= config.catalogo.atualizarACadaHoras;
+    const catalogKey = makeShopeeCatalogKey(state.catalog.products.map((product) => product.itemId));
+    const catalogChanged = feedState.checkpoint?.catalogKey !== catalogKey;
+    const shouldRefreshFeed = !feedState.cache || !feedState.checkpoint || !feedState.checkpoint.complete || catalogChanged || hoursSince(feedState.savedAt, now) >= config.catalogo.atualizarACadaHoras;
     if (shouldRefreshFeed) {
       try {
         const allowedItemIds = new Set(state.catalog.products.map((product) => product.itemId));
