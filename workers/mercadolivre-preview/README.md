@@ -1,39 +1,84 @@
 # Prévia isolada do Mercado Livre — Cloudflare Workers
 
-Este Worker substitui o polling temporário do GitHub Actions por um webhook do Telegram. É um ambiente de **teste de prévias**: não tem comandos de aprovação, cancelamento ou publicação e não acessa os canais.
+Este Worker é um ambiente de **teste privado de prévias**. Não tem comandos de aprovação, cancelamento ou publicação e não acessa os canais. A autorização OAuth serve somente para consultar dados pela API oficial do Mercado Livre.
 
-## Segredos necessários
+## 1. Criar o armazenamento KV
 
-Configure em **Workers & Pages → garimpei-ml-preview → Settings → Variables and Secrets**:
+No Cloudflare, abra **Workers & Pages → KV → Create namespace** e crie um namespace chamado, por exemplo, `garimpei-ml-oauth`.
 
-- `TELEGRAM_BOT_TOKEN`: token do bot `@GarimpvcOfertas_bot` (Secret).
-- `TELEGRAM_OWNER_ID`: ID numérico do dono do bot (Secret ou variável).
-- `WEBHOOK_SECRET`: string aleatória de 32–64 caracteres, usando letras, números, hífen ou sublinhado (Secret).
-- `SETUP_SECRET`: outra string aleatória forte, diferente de `WEBHOOK_SECRET` (Secret).
+Copie o ID do namespace e substitua `SUBSTITUA_PELO_ID_DO_NAMESPACE_KV` em `workers/mercadolivre-preview/wrangler.toml`. O binding deve permanecer com o nome exato `ML_OAUTH_KV`.
 
-Nunca coloque esses valores no código, no GitHub ou em mensagens do Telegram.
+O Worker grava o Access Token e Refresh Token nesse KV **cifrados com AES-GCM**. A chave de cifragem fica somente nos Secrets do Worker. O parâmetro `state` do OAuth também fica no KV por até 10 minutos e é apagado após o uso.
 
-## Publicação inicial
+## 2. Configurar variáveis e Secrets
 
-No terminal, na pasta do repositório:
+Em **Workers & Pages → garimpei-ml-preview → Settings → Variables and Secrets**, configure:
+
+| Nome | Tipo | Valor |
+| --- | --- | --- |
+| `TELEGRAM_BOT_TOKEN` | Secret | Token do `@GarimpvcOfertas_bot` |
+| `TELEGRAM_OWNER_ID` | Secret ou variável | ID numérico do dono do bot |
+| `WEBHOOK_SECRET` | Secret | Segredo aleatório de 32–64 caracteres |
+| `SETUP_SECRET` | Secret | Outro segredo forte, diferente do anterior |
+| `MERCADOLIVRE_CLIENT_ID` | Secret | Client ID do aplicativo no DevCenter |
+| `MERCADOLIVRE_CLIENT_SECRET` | Secret | Client Secret do aplicativo no DevCenter |
+| `MERCADOLIVRE_REDIRECT_URI` | Variable | URL HTTPS exata do Worker terminando em `/oauth/callback` |
+| `ML_TOKEN_ENCRYPTION_KEY` | Secret | Chave aleatória Base64 de exatamente 32 bytes |
+
+Gere a chave de cifragem uma única vez, por exemplo, com `openssl rand -base64 32`. Guarde-a em local seguro: **não a regenere depois da autorização**, pois isso impediria a leitura dos tokens já cifrados.
+
+Nunca coloque tokens, Client Secret, chave de cifragem ou segredos do Telegram no código, no GitHub ou em mensagens.
+
+## 3. Registrar a URL de retorno no DevCenter
+
+Depois de saber o domínio `workers.dev` do Worker, cadastre no aplicativo do Mercado Livre a URL de retorno exatamente igual a:
+
+```
+https://SEU-WORKER.workers.dev/oauth/callback
+```
+
+Configure a mesma URL, sem diferenças, na variável `MERCADOLIVRE_REDIRECT_URI`. Use HTTPS. Não acrescente barra final, parâmetros ou espaços.
+
+## 4. Deploy e webhook do Telegram
+
+No terminal, na pasta do repositório, depois de substituir o ID do KV:
 
 ```bash
 npx wrangler login
 npx wrangler deploy --config workers/mercadolivre-preview/wrangler.toml
 ```
 
-O endereço `workers.dev` exibido pelo deploy é a URL pública do Worker. Depois de configurar os quatro segredos, configure o webhook uma única vez, substituindo a URL e o segredo:
+O endereço `workers.dev` exibido pelo deploy é a URL pública do Worker. Confira:
+
+```
+https://SEU-WORKER.workers.dev/health
+```
+
+Depois de configurar os segredos do Telegram, configure o webhook uma única vez:
 
 ```bash
 curl -X POST "https://SEU-WORKER.workers.dev/setup" \
   -H "Authorization: Bearer SEU_SETUP_SECRET"
 ```
 
-A resposta deve conter `{"ok":true,...}`. Confira também `https://SEU-WORKER.workers.dev/health`.
+A resposta deve conter `{"ok":true,...}`.
 
-## Uso
+## 5. Autorizar a conta Mercado Livre
 
-No mesmo Telegram `@GarimpvcOfertas_bot`, envie somente o link curto:
+No privado do bot `@GarimpvcOfertas_bot`:
+
+1. Envie `/mlautorizar`.
+2. Abra o link enviado pelo bot e entre na conta do Mercado Livre que deseja conectar.
+3. Autorize o aplicativo.
+4. O Mercado Livre retornará ao Worker e o bot confirmará a conexão.
+
+O link de autorização expira em 10 minutos e o `state` é de uso único. O callback troca o código por Access Token e Refresh Token. Os dois são cifrados antes de serem gravados no KV. O Worker renova o Access Token automaticamente quando estiver perto de expirar.
+
+Use `/mlstatus` no privado para verificar a conexão e a validade registrada do token.
+
+## 6. Consultar uma prévia
+
+Envie somente o link curto:
 
 ```
 https://meli.la/SEU-LINK
@@ -47,10 +92,11 @@ https://meli.la/SEU-LINK | https://www.mercadolivre.com.br/SEU-PRODUTO
 
 O link de afiliada original permanece na legenda. O link público alternativo é usado apenas para consultar os dados do anúncio.
 
-## Importante
+## Segurança e limites
 
+- O Worker só responde ao proprietário configurado e somente em conversa privada.
+- A autorização OAuth não publica ofertas, não acessa canais e não aprova produtos.
+- O Client Secret e os tokens não são devolvidos ao navegador nem enviados pelo Telegram.
+- Se a chave `ML_TOKEN_ENCRYPTION_KEY` for perdida ou alterada, será necessário remover o token salvo e autorizar novamente.
 - O Worker usa webhook; não execute ao mesmo tempo o workflow antigo de polling para este mesmo token. Polling e webhook são modos mutuamente exclusivos no Telegram.
-- Este teste não grava prévias pendentes, não publica e não aprova ofertas.
-- A leitura da página pública ainda pode falhar se o Mercado Livre ou o encurtador bloquear a requisição automatizada.
-- O plano gratuito tem limites e não representa garantia contratual de disponibilidade 24/7.
 - Para voltar temporariamente ao polling, remova o webhook com o método `deleteWebhook` da Bot API antes de executar o workflow antigo.
