@@ -6,7 +6,9 @@ on:
       - probe/shopee-item-feed-schema
     paths:
       - "src/shopee-feed-pricing.ts"
+      - "src/shopee-feed-scan.ts"
       - "tests/shopee-feed-pricing.test.ts"
+      - "tests/shopee-feed-scan.test.ts"
       - "tests/core.test.ts"
       - "tests/shopee-discount.test.ts"
       - "package.json"
