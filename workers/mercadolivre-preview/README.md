@@ -23,7 +23,8 @@ Em **Workers & Pages → garimpei-ml-preview → Settings → Variables and Secr
 | `MERCADOLIVRE_CLIENT_ID` | Secret | Client ID do aplicativo no DevCenter |
 | `MERCADOLIVRE_CLIENT_SECRET` | Secret | Client Secret do aplicativo no DevCenter |
 | `MERCADOLIVRE_REDIRECT_URI` | Variable | URL HTTPS exata do Worker terminando em `/oauth/callback` |
-| `ML_TOKEN_ENCRYPTION_KEY` | Secret | Chave aleatória Base64 de exatamente 32 bytes |\n| `MERCADOLIVRE_PKCE_ENABLED` | Variable (opcional) | `true` somente se PKCE estiver habilitado no DevCenter; caso contrário, deixe ausente ou use `false` |
+| `ML_TOKEN_ENCRYPTION_KEY` | Secret | Chave aleatória Base64 de exatamente 32 bytes |
+| `MERCADOLIVRE_PKCE_ENABLED` | Variable (opcional) | `true` somente se PKCE estiver habilitado no DevCenter; caso contrário, deixe ausente ou use `false` |
 
 Gere a chave de cifragem uma única vez, por exemplo, com `openssl rand -base64 32`. Guarde-a em local seguro: **não a regenere depois da autorização**, pois isso impediria a leitura dos tokens já cifrados.
 
