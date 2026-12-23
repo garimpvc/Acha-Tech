@@ -1,7 +1,10 @@
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs';
 import { dirname } from 'node:path';
 import { open, seal, type Sealed } from './crypto.ts';
 import type { LogEntry, State } from './types.ts';
+import type { ShopeeFeedCache } from './shopee-feed-cache.ts';
+import type { ShopeeFeedScanState } from './shopee-feed-scan.ts';
+import { persistShopeeFeedSnapshot } from './shopee-feed-persistence.ts';
 
 export function emptyState(now: Date, demo = false): State {
   return {
@@ -62,7 +65,14 @@ export function trim(state: State): void {
 export async function saveState(path: string, state: State, password: string): Promise<void> {
   trim(state);
   mkdirSync(dirname(path), { recursive: true });
-  writeFileSync(path, JSON.stringify(await seal(state, password)));
+  const tempPath = `${path}.tmp-${process.pid}`;
+  try {
+    writeFileSync(tempPath, JSON.stringify(await seal(state, password)));
+    renameSync(tempPath, path);
+  } catch (error) {
+    rmSync(tempPath, { force: true });
+    throw error;
+  }
 }
 
 export function log(state: State, level: LogEntry['level'], msg: string, now = new Date()): void {
@@ -74,4 +84,26 @@ export function log(state: State, level: LogEntry['level'], msg: string, now = n
   }
   const tag = level === 'erro' ? '✖' : level === 'aviso' ? '!' : '·';
   console.log(`${tag} ${msg}`);
+}
+
+
+/**
+ * Persiste cache e checkpoint no mesmo arquivo criptografado usado pelo bot.
+ * O snapshot só é devolvido após saveState concluir a substituição atômica do arquivo.
+ */
+export async function saveShopeeFeedSnapshot(
+  path: string,
+  state: State,
+  cache: ShopeeFeedCache,
+  checkpoint: ShopeeFeedScanState,
+  savedAt: string,
+  password: string,
+): Promise<State> {
+  return persistShopeeFeedSnapshot(
+    state,
+    cache,
+    checkpoint,
+    savedAt,
+    (nextState) => saveState(path, nextState, password),
+  );
 }
