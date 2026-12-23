@@ -1,0 +1,88 @@
+export interface ShopeeFeedScanState {
+  feedId: string;
+  nextOffset: number;
+  complete: boolean;
+}
+
+export interface ShopeeFeedScanPlan {
+  feedId: string;
+  offsets: number[];
+  nextOffset: number;
+  complete: boolean;
+  reset: boolean;
+}
+
+/**
+ * Planeja uma fatia determinística da leitura do feed FULL.
+ * O chamador só deve persistir nextOffset depois de todas as páginas da fatia
+ * terem sido lidas e gravadas com sucesso.
+ */
+export function planShopeeFeedScan(
+  previous: ShopeeFeedScanState | null,
+  feedId: string,
+  totalRows: number,
+  options: { pageSize?: number; maxRowsPerRun?: number } = {},
+): ShopeeFeedScanPlan {
+  const pageSize = options.pageSize ?? 500;
+  const maxRowsPerRun = options.maxRowsPerRun ?? 5_000;
+
+  if (!feedId.trim()) throw new Error('feedId obrigatório');
+  if (!Number.isInteger(totalRows) || totalRows < 0) throw new Error('totalRows inválido');
+  if (!Number.isInteger(pageSize) || pageSize < 1) throw new Error('pageSize inválido');
+  if (!Number.isInteger(maxRowsPerRun) || maxRowsPerRun < pageSize) {
+    throw new Error('maxRowsPerRun deve ser pelo menos pageSize');
+  }
+
+  const reset = !previous || previous.feedId !== feedId || previous.complete;
+  const start = reset ? 0 : previous.nextOffset;
+  if (!Number.isInteger(start) || start < 0 || start > totalRows) {
+    throw new Error('nextOffset inválido para este feed');
+  }
+
+  const end = Math.min(totalRows, start + maxRowsPerRun);
+  const offsets: number[] = [];
+  for (let offset = start; offset < end; offset += pageSize) offsets.push(offset);
+
+  return {
+    feedId,
+    offsets,
+    nextOffset: end,
+    complete: end >= totalRows,
+    reset,
+  };
+}
+
+export interface ShopeeFeedRow {
+  columns: string;
+}
+
+export interface ShopeeFeedItem {
+  itemId: string;
+  price: unknown;
+  sale_price: unknown;
+  discount_percentage: unknown;
+  model_ids?: unknown;
+  model_names?: unknown;
+}
+
+/** Converte uma linha oficial do feed sem corrigir nem estimar valores. */
+export function parseShopeeFeedRow(row: ShopeeFeedRow): ShopeeFeedItem | null {
+  if (typeof row.columns !== 'string' || !row.columns.trim()) return null;
+  try {
+    const value: unknown = JSON.parse(row.columns);
+    if (!value || typeof value !== 'object' || Array.isArray(value)) return null;
+    const item = value as Record<string, unknown>;
+    const itemId = item.itemid ?? item.item_id ?? item.itemId;
+    if (itemId === null || itemId === undefined || String(itemId).trim() === '') return null;
+    return {
+      itemId: String(itemId),
+      price: item.price,
+      sale_price: item.sale_price,
+      discount_percentage: item.discount_percentage,
+      model_ids: item.model_ids,
+      model_names: item.model_names,
+    };
+  } catch {
+    return null;
+  }
+}
