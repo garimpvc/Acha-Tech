@@ -57,7 +57,7 @@ describe('isolated official Shopee feed probe', () => {
     }]);
     const client = { productOffers } as unknown as ShopeeClient;
     const result = await verifyCachedShopeeItemPrice(client, cache, '46806113236', '313968882');
-    expect(productOffers).toHaveBeenCalledWith({ itemId: '46806113236', page: 1, limit: 100 });
+    expect(productOffers).toHaveBeenCalledWith({ itemId: '46806113236', page: 1, limit: 50 });
     expect(result).toMatchObject({ verified: true, currentPrice: 22.99, originalPrice: 39.99, discount: 43 });
   });
 
