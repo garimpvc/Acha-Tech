@@ -1,3 +1,6 @@
+import type { ShopeeFeedCache } from './shopee-feed-cache.ts';
+import type { ShopeeFeedScanState } from './shopee-feed-scan.ts';
+
 export type Marketplace = 'shopee';
 
 export interface Niche {
@@ -129,6 +132,8 @@ export interface State {
   paused: { telegram: boolean; reason: string | null };
   consecutiveFailures: number;
   catalog: { updatedAt: string | null; products: Product[] };
+  /** Cache FULL + checkpoint are persisted together inside the encrypted state file. */
+  shopeeFeed: { cache: ShopeeFeedCache | null; checkpoint: ShopeeFeedScanState | null; savedAt: string | null };
   queue: QueueItem[];
   posts: PostRecord[];
   schedule: { nextPostAt: string | null; day: string | null; countToday: number };
