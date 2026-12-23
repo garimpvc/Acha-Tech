@@ -4,9 +4,9 @@ Este Worker é um ambiente de **teste privado de prévias**. Não tem comandos d
 
 ## 1. Criar o armazenamento KV
 
-No Cloudflare, abra **Workers & Pages → KV → Create namespace** e crie um namespace chamado, por exemplo, `garimpei-ml-oauth`.
+O namespace `garimpei-ml-oauth` já foi criado e está vinculado ao Worker pelo binding `ML_OAUTH_KV`. O ID configurado em `workers/mercadolivre-preview/wrangler.toml` é `bd9cd612ad0f4e6ea1f481a1bffaec6f`.
 
-Copie o ID do namespace e substitua `SUBSTITUA_PELO_ID_DO_NAMESPACE_KV` em `workers/mercadolivre-preview/wrangler.toml`. O binding deve permanecer com o nome exato `ML_OAUTH_KV`.
+**Não crie outro namespace nem substitua esse ID** durante a configuração atual. Se futuramente for necessário recriar o KV, atualize o ID no arquivo e no binding do Worker de forma coordenada.
 
 O Worker grava o Access Token e Refresh Token nesse KV **cifrados com AES-GCM**. A chave de cifragem é derivada do Client Secret por HKDF-SHA-256 e nunca é armazenada no KV. O parâmetro `state` do OAuth também fica no KV por até 10 minutos e é apagado após o uso.
 
@@ -32,13 +32,13 @@ Nunca coloque tokens, Client Secret ou segredos do Telegram no código, no GitHu
 
 Na configuração de permissões/scopes do aplicativo no DevCenter, habilite `offline_access` (necessário para receber e renovar Refresh Tokens) e a permissão de leitura `read`. Se PKCE estiver habilitado no aplicativo, configure `MERCADOLIVRE_PKCE_ENABLED=true`; o Worker gera `code_challenge` S256 e envia `code_verifier` na troca do código. Se PKCE estiver desabilitado, não defina essa variável como `true`.
 
-Depois de saber o domínio `workers.dev` do Worker, cadastre no aplicativo do Mercado Livre a URL de retorno exatamente igual a:
+A URL de retorno deste Worker já está definida. No aplicativo do Mercado Livre e na variável `MERCADOLIVRE_REDIRECT_URI`, use exatamente:
 
 ```
-https://SEU-WORKER.workers.dev/oauth/callback
+https://garimpei-ml-preview.marinagp2012.workers.dev/oauth/callback
 ```
 
-Configure a mesma URL, sem diferenças, na variável `MERCADOLIVRE_REDIRECT_URI`. Use HTTPS. Não acrescente barra final, parâmetros ou espaços.
+Os dois valores precisam ser idênticos. Use HTTPS e não acrescente barra final, parâmetros ou espaços.
 
 ## 4. Deploy e webhook do Telegram
 
