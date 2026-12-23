@@ -39,10 +39,11 @@ export interface RawOffer {
   commissionRate?: string | number;
   commission?: string | number;
   shopName?: string;
+  shopId?: number | string;
 }
 
 const OFFER_FIELDS =
-  'itemId productName productLink offerLink imageUrl priceMin priceMax priceDiscountRate sales ratingStar commissionRate commission shopName';
+  'itemId productName productLink offerLink imageUrl priceMin priceMax priceDiscountRate sales ratingStar commissionRate commission shopName shopId';
 
 export class ShopeeClient {
   constructor(
