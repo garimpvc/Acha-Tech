@@ -21,10 +21,11 @@ export async function readShopeeFeedBatch(
   previousCache: ShopeeFeedCache | null,
   nowIso: string,
   allowedItemIds: ReadonlySet<string>,
+  maxRowsPerRun = 5_000,
 ): Promise<ShopeeFeedCacheCommit> {
   const plan = planShopeeFeedScan(previousCheckpoint, feedId, totalRows, {
     pageSize: 500,
-    maxRowsPerRun: 5_000,
+    maxRowsPerRun,
     catalogKey: makeShopeeCatalogKey(allowedItemIds),
   });
   const pages = [];
