@@ -28,10 +28,10 @@ export async function persistShopeeFeedSnapshot<
     throw new Error('Invalid Shopee feed snapshot timestamp');
   }
 
-  const nextState = {
+  const nextState = structuredClone({
     ...state,
     shopeeFeed: { cache, checkpoint, savedAt },
-  } as State;
+  }) as State;
 
   await saveWholeState(nextState);
   return nextState;
