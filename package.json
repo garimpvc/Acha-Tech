@@ -11,7 +11,7 @@
     "start": "tsx src/run.ts",
     "demo": "ACHA_DEMO=1 DASHBOARD_PASSWORD=demo tsx src/run.ts",
     "test": "vitest run",
-    "test:shopee": "vitest run tests/core.test.ts tests/shopee-discount.test.ts tests/shopee-feed-pricing.test.ts tests/shopee-feed-scan.test.ts tests/shopee-feed-cache.test.ts tests/shopee-feed-probe.test.ts",
+    "test:shopee": "vitest run tests/core.test.ts tests/shopee-discount.test.ts tests/shopee-feed-pricing.test.ts tests/shopee-feed-scan.test.ts tests/shopee-feed-cache.test.ts tests/shopee-feed-probe.test.ts tests/shopee-feed-persistence.test.ts",
     "typecheck": "tsc --noEmit",
     "typecheck:shopee": "tsc --noEmit -p tsconfig.shopee.json",
     "preview": "node scripts/preview.mjs"
