@@ -15,7 +15,7 @@ describe('commitShopeeFeedBatch', () => {
       { offset: 0, rows: [row('101')] },
       { offset: 1, rows: [row('102')] },
     ], timestamp, allowed);
-    expect(Object.keys(result.cache.byItemShopKey).sort()).toEqual(['101', '102']);
+    expect(Object.keys(result.cache.byItemShopKey).sort()).toEqual(['101:9001', '102:9001']);
     expect(result.checkpoint).toEqual({ feedId: 'feed-A', nextOffset: 2, complete: true, catalogKey: '' });
     expect(result.cache.scannedRows).toBe(2);
     expect(result.cache.acceptedRows).toBe(2);
@@ -27,7 +27,7 @@ describe('commitShopeeFeedBatch', () => {
       { offset: 0, rows: [row('101', '39.99')] },
       { offset: 1, rows: [row('101', '35.99')] },
     ], timestamp, allowed);
-    expect(Object.keys(result.cache.byItemShopKey)).toEqual(['101']);
+    expect(Object.keys(result.cache.byItemShopKey)).toEqual(['101:9001']);
     expect(result.cache.byItemShopKey['101:9001'].price).toBe('35.99');
     expect(result.duplicateItemIds).toBe(1);
   });
@@ -46,7 +46,7 @@ describe('commitShopeeFeedBatch', () => {
     const first = commitShopeeFeedBatch(null, firstPlan, [{ offset: 0, rows: [row('101'), row('102')] }], timestamp, allowed);
     const nextPlan = planShopeeFeedScan(first.checkpoint, 'feed-A', 4, { pageSize: 2, maxRowsPerRun: 2 });
     const second = commitShopeeFeedBatch(first.cache, nextPlan, [{ offset: 2, rows: [row('103'), row('104')] }], timestamp, allowed);
-    expect(Object.keys(second.cache.byItemShopKey).sort()).toEqual(['101', '102', '103', '104']);
+    expect(Object.keys(second.cache.byItemShopKey).sort()).toEqual(['101:9001', '102:9001', '103:9001', '104:9001']);
     expect(second.cache.scannedRows).toBe(4);
   });
 
@@ -71,7 +71,7 @@ describe('commitShopeeFeedBatch', () => {
     };
     const plan = planShopeeFeedScan({ feedId: 'old', nextOffset: 1, complete: false }, 'new', 1, { pageSize: 1, maxRowsPerRun: 1 });
     const result = commitShopeeFeedBatch(old, plan, [{ offset: 0, rows: [row('201')] }], timestamp, allowed);
-    expect(Object.keys(result.cache.byItemShopKey)).toEqual(['201']);
+    expect(Object.keys(result.cache.byItemShopKey)).toEqual(['201:9001']);
   });
 
   it('não confirma checkpoint se uma página faltar ou estiver fora de ordem', () => {
@@ -86,7 +86,7 @@ describe('commitShopeeFeedBatch', () => {
   it('não armazena itens fora do catálogo aprovado', () => {
     const plan = planShopeeFeedScan(null, 'feed-A', 2, { pageSize: 2, maxRowsPerRun: 2 });
     const result = commitShopeeFeedBatch(null, plan, [{ offset: 0, rows: [row('101'), row('999')] }], timestamp, allowed);
-    expect(Object.keys(result.cache.byItemId)).toEqual(['101']);
+    expect(Object.keys(result.cache.byItemShopKey)).toEqual(['101:9001']);
     expect(result.cache.scannedRows).toBe(2);
     expect(result.cache.acceptedRows).toBe(1);
   });
@@ -98,7 +98,7 @@ describe('commitShopeeFeedBatch', () => {
     }], timestamp, allowed);
     expect(result.acceptedRows).toBe(1);
     expect(result.invalidRows).toBe(1);
-    expect(result.cache.byItemId['101']).toBeDefined();
+    expect(result.cache.byItemShopKey['101:9001']).toBeDefined();
   });
 
   it('consulta somente pela combinação exata de itemId e shopId', () => {
