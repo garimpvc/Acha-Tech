@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { makeShopeeCatalogKey, parseShopeeFeedRow, planShopeeFeedScan } from '../src/shopee-feed-scan.ts';
 
 describe('planShopeeFeedScan', () => {
+  // Cobertura do checkpoint vinculado ao catálogo atual.
   it('inicia um feed novo no offset zero em fatias limitadas', () => {
     expect(planShopeeFeedScan(null, 'feed-A', 12_000)).toEqual({
       feedId: 'feed-A',
