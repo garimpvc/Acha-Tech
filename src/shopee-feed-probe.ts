@@ -1,7 +1,6 @@
 import type { ShopeeClient } from './shopee.ts';
 import {
   commitShopeeFeedBatch,
-  getShopeeFeedItem,
   type ShopeeFeedCache,
   type ShopeeFeedCacheCommit,
 } from './shopee-feed-cache.ts';
