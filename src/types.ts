@@ -53,6 +53,7 @@ export interface Product {
   productLink: string;
   offerLink: string | null;
   shop: string | null;
+  shopId?: string | null;
   niche: string;
   index: number; // 0..100
   seenAt: string;
@@ -129,6 +130,7 @@ export interface State {
   paused: { telegram: boolean; reason: string | null };
   consecutiveFailures: number;
   catalog: { updatedAt: string | null; products: Product[]; infantLimit?: number };
+  shopeeFeed?: { cache: import('./shopee-feed-cache.ts').ShopeeFeedCache | null; checkpoint: import('./shopee-feed-scan.ts').ShopeeFeedScanState | null; savedAt: string | null };
   queue: QueueItem[];
   posts: PostRecord[];
   schedule: { nextPostAt: string | null; day: string | null; countToday: number };
@@ -141,6 +143,7 @@ export interface State {
 export interface Env {
   shopeeAppId: string | null;
   shopeeSecret: string | null;
+  shopeeFeedId: string | null;
   telegramToken: string | null;
   telegramOwnerId: number | null;
   dashboardPassword: string | null;
