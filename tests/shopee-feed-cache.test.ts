@@ -88,7 +88,7 @@ describe('commitShopeeFeedBatch', () => {
 
   it('rejeita data inválida antes de produzir cache/checkpoint', () => {
     const plan = planShopeeFeedScan(null, 'feed-A', 1);
-    expect(() => commitShopeeFeedBatch(null, plan, [{ offset: 0, rows: [row('101')] }], 'invalid'))
+    expect(() => commitShopeeFeedBatch(null, plan, [{ offset: 0, rows: [row('101')] }], 'invalid', allowed))
       .toThrow('updatedAt inválido');
   });
 });
