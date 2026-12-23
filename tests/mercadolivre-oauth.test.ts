@@ -50,7 +50,7 @@ describe('OAuth do Mercado Livre — Worker privado', () => {
     expect(sent).toBeTruthy();
 
     const message = sent!.body.text as string;
-    const authorizationUrl = message.match(/https:\/\/auth\.mercadolivre\.com\.br\/authorization\?[^\s]+/)?.[0];
+    const authorizationUrl = message.match(/https:\/\/auth\.mercadolivre\.com\.br\/authorization\?[^\s]+/)?.[0]?.replace(/&amp;/g, '&');
     expect(authorizationUrl).toBeTruthy();
 
     const params = new URL(authorizationUrl!).searchParams;
