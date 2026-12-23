@@ -108,6 +108,42 @@ describe('OAuth do Mercado Livre — Worker privado', () => {
     expect(calls.filter(call => call.url === 'https://api.mercadolibre.com/oauth/token')).toHaveLength(1);
   });
 
+  it('exige code_verifier quando PKCE está habilitado', async () => {
+    const kv = new MemoryKV();
+    const state = 'state-without-verifier';
+    await kv.put('mercadolivre:oauth:state:' + state, JSON.stringify({ ownerId }));
+    const fetchMock = vi.fn();
+    vi.stubGlobal('fetch', fetchMock);
+
+    const response = await worker.fetch(
+      new Request('https://example.workers.dev/oauth/callback?code=code-test&state=' + state),
+      env(kv) as any,
+    );
+
+    expect(response.status).toBe(400);
+    expect(await response.text()).toContain('Verificador PKCE ausente ou inválido');
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
+
+  it('recusa state associado a um proprietário diferente', async () => {
+    const kv = new MemoryKV();
+    const state = 'state-wrong-owner';
+    await kv.put('mercadolivre:oauth:state:' + state, JSON.stringify({
+      ownerId: ownerId + 1, codeVerifier: 'A'.repeat(43),
+    }));
+    const fetchMock = vi.fn();
+    vi.stubGlobal('fetch', fetchMock);
+
+    const response = await worker.fetch(
+      new Request('https://example.workers.dev/oauth/callback?code=code-test&state=' + state),
+      env(kv) as any,
+    );
+
+    expect(response.status).toBe(400);
+    expect(await response.text()).toContain('não corresponde ao proprietário');
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
+
   it('recusa callback sem code ou state e não chama a API externa', async () => {
     const fetchMock = vi.fn();
     vi.stubGlobal('fetch', fetchMock);
