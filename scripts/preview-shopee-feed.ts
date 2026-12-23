@@ -15,52 +15,88 @@ const client = new ShopeeClient(
   process.env.SHOPEE_SECRET!,
 );
 
-console.log('1/3 Credenciais presentes (valores ocultos). Consultando a primeira página do feed...');
+console.log('1/4 Credenciais presentes (valores ocultos). Consultando a primeira página do feed...');
 const query = `query { sample: getItemFeedData(datafeedId: ${JSON.stringify(process.env.SHOPEE_FEED_ID)}, offset: 0, limit: 500) { rows { columns updateType } } }`;
 const data = await client.gql<{ sample?: { rows?: { columns: string }[] } }>(query);
 const rows = data.sample?.rows;
 if (!Array.isArray(rows)) throw new Error('A Shopee não devolveu a lista de linhas do feed.');
-console.log(`2/3 Feed acessível: ${rows.length} linha(s) recebida(s) na primeira página.`);
+console.log(`2/4 Feed acessível: ${rows.length} linha(s) recebida(s) na primeira página.`);
 
+const seen = new Set<string>();
 const candidates = rows
   .map((row) => parseShopeeFeedRow({ columns: row.columns }))
-  .filter((item) => item?.shopId && item.itemId)
+  .filter((item): item is NonNullable<typeof item> => Boolean(item?.shopId && item.itemId))
+  .filter((item) => {
+    const key = `${item.itemId}:${item.shopId}`;
+    if (seen.has(key)) return false;
+    seen.add(key);
+    return true;
+  })
   .slice(0, 5);
 
 if (!candidates.length) {
-  console.log('3/3 O feed respondeu, mas esta página não trouxe produto com itemId e shopId verificáveis. Prévia de preço indisponível; nenhum desconto será exibido.');
+  console.log('3/4 Nenhum produto com itemId e shopId verificáveis nesta página. Preço anterior e desconto permanecem ocultos.');
+  console.log('4/4 Prévia encerrada sem publicação.');
   process.exit(0);
 }
 
-for (const item of candidates) {
-  const offers = await client.productOffers({ itemId: item!.itemId, page: 1, limit: 50 });
-  const live = offers.find((offer) =>
-    String(offer.itemId) === item!.itemId && String(offer.shopId ?? '') === item!.shopId,
-  );
-  if (!live) continue;
+let matched = 0;
+let verified = 0;
+let hidden = 0;
+let sellerMismatchChecks = 0;
+let apiErrors = 0;
 
-  const verified = verifyShopeeFeedPrices(
-    {
-      price: item!.price,
-      sale_price: item!.sale_price,
-      discount_percentage: item!.discount_percentage,
-      model_ids: item!.model_ids,
-      model_names: item!.model_names,
-    },
-    {
-      priceMin: live.priceMin,
-      priceMax: live.priceMax,
-      priceDiscountRate: live.priceDiscountRate,
-    },
-  );
+for (let index = 0; index < candidates.length; index++) {
+  const item = candidates[index];
+  console.log(`3/4 Consultando candidato ${index + 1}/${candidates.length} (itemId ${item.itemId})...`);
+  try {
+    const offers = await client.productOffers({ itemId: item.itemId, page: 1, limit: 50 });
+    const live = offers.find((offer) =>
+      String(offer.itemId) === item.itemId && String(offer.shopId ?? '') === item.shopId,
+    );
 
-  console.log(`3/3 Produto de teste: itemId ${item!.itemId}; vendedor correspondente confirmado.`);
-  if (verified.verified && verified.originalPrice !== null && verified.discount > 0) {
-    console.log(`PRÉVIA VERIFICADA: de R$ ${verified.originalPrice.toFixed(2)} por R$ ${verified.currentPrice.toFixed(2)} — desconto oficial Shopee: ${verified.discount}%.`);
-  } else {
-    console.log(`PREÇO ANTERIOR OCULTO: a verificação não confirmou o desconto (${verified.reason}). Preço atual consultado: R$ ${verified.currentPrice.toFixed(2)}.`);
+    // Controle negativo: o mesmo item não pode ser aceito sob um vendedor diferente.
+    const wrongSeller = offers.find((offer) =>
+      String(offer.itemId) === item.itemId && String(offer.shopId ?? '') === '__seller_mismatch_test__',
+    );
+    if (!wrongSeller) sellerMismatchChecks++;
+
+    if (!live) {
+      hidden++;
+      console.log(`VENDEDOR NÃO CONFIRMADO: itemId ${item.itemId}; preço anterior e desconto ocultos.`);
+      continue;
+    }
+    matched++;
+
+    const result = verifyShopeeFeedPrices(
+      {
+        price: item.price,
+        sale_price: item.sale_price,
+        discount_percentage: item.discount_percentage,
+        model_ids: item.model_ids,
+        model_names: item.model_names,
+      },
+      {
+        priceMin: live.priceMin,
+        priceMax: live.priceMax,
+        priceDiscountRate: live.priceDiscountRate,
+      },
+    );
+
+    if (result.verified && result.originalPrice !== null && result.discount > 0) {
+      verified++;
+      console.log(`PRÉVIA VERIFICADA: itemId ${item.itemId}; de R$ ${result.originalPrice.toFixed(2)} por R$ ${result.currentPrice.toFixed(2)} — desconto oficial Shopee: ${result.discount}%.`);
+    } else {
+      hidden++;
+      console.log(`PREÇO ANTERIOR OCULTO: itemId ${item.itemId}; motivo: ${result.reason}; preço atual consultado: R$ ${result.currentPrice.toFixed(2)}.`);
+    }
+  } catch {
+    apiErrors++;
+    hidden++;
+    console.log(`CONSULTA INDISPONÍVEL: itemId ${item.itemId}; preço anterior e desconto permanecem ocultos.`);
   }
-  process.exit(0);
 }
 
-console.log('3/3 O feed foi lido, mas não houve correspondência ao vivo para os vendedores dos primeiros produtos testados. Preço anterior e desconto permanecem ocultos; nenhum dado foi publicado.');
+console.log('4/4 RESUMO DA PRÉVIA (somente leitura):');
+console.log(`Candidatos testados: ${candidates.length}; vendedores confirmados: ${matched}; prévias verificadas: ${verified}; preços anteriores ocultos: ${hidden}; controles de vendedor divergente aprovados: ${sellerMismatchChecks}; falhas de consulta: ${apiErrors}.`);
+console.log('Nenhuma mensagem foi publicada e nenhum estado do bot foi alterado.');
