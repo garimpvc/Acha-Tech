@@ -6,6 +6,11 @@ interface Env {
   WEBHOOK_SECRET: string;
   SETUP_SECRET: string;
   MERCADOLIVRE_ACCESS_TOKEN?: string;
+  MERCADOLIVRE_CLIENT_ID?: string;
+  MERCADOLIVRE_CLIENT_SECRET?: string;
+  MERCADOLIVRE_REDIRECT_URI?: string;
+  ML_TOKEN_ENCRYPTION_KEY?: string;
+  ML_OAUTH_KV: KVNamespace;
 }
 
 interface TelegramUpdate {
@@ -48,6 +53,167 @@ async function send(env: Env, chatId: number, text: string) {
   });
 }
 
+interface MercadoLivreOAuthToken {
+  access_token: string;
+  refresh_token: string;
+  expires_at: number;
+  user_id?: number;
+  scope?: string;
+  token_type?: string;
+}
+
+function base64ToBytes(value: string): Uint8Array {
+  const binary = atob(value);
+  return Uint8Array.from(binary, char => char.charCodeAt(0));
+}
+
+function bytesToBase64(value: Uint8Array): string {
+  let binary = '';
+  for (const byte of value) binary += String.fromCharCode(byte);
+  return btoa(binary);
+}
+
+async function tokenCryptoKey(env: Env): Promise<CryptoKey> {
+  if (!env.ML_TOKEN_ENCRYPTION_KEY) throw new Error('Falta configurar ML_TOKEN_ENCRYPTION_KEY.');
+  const raw = base64ToBytes(env.ML_TOKEN_ENCRYPTION_KEY);
+  if (raw.length !== 32) throw new Error('ML_TOKEN_ENCRYPTION_KEY precisa ser uma chave Base64 de 32 bytes.');
+  return crypto.subtle.importKey('raw', raw, { name: 'AES-GCM' }, false, ['encrypt', 'decrypt']);
+}
+
+async function saveOAuthToken(env: Env, token: MercadoLivreOAuthToken): Promise<void> {
+  const iv = crypto.getRandomValues(new Uint8Array(12));
+  const key = await tokenCryptoKey(env);
+  const plain = new TextEncoder().encode(JSON.stringify(token));
+  const encrypted = await crypto.subtle.encrypt({ name: 'AES-GCM', iv }, key, plain);
+  await env.ML_OAUTH_KV.put('mercadolivre:oauth:token', JSON.stringify({
+    version: 1, iv: bytesToBase64(iv), data: bytesToBase64(new Uint8Array(encrypted)),
+  }));
+}
+
+async function readOAuthToken(env: Env): Promise<MercadoLivreOAuthToken | null> {
+  const stored = await env.ML_OAUTH_KV.get('mercadolivre:oauth:token');
+  if (!stored) return null;
+  try {
+    const envelope = JSON.parse(stored) as { version?: number; iv?: string; data?: string };
+    if (envelope.version !== 1 || !envelope.iv || !envelope.data) throw new Error('Formato inválido');
+    const key = await tokenCryptoKey(env);
+    const plain = await crypto.subtle.decrypt(
+      { name: 'AES-GCM', iv: base64ToBytes(envelope.iv) }, key, base64ToBytes(envelope.data),
+    );
+    const token = JSON.parse(new TextDecoder().decode(plain)) as MercadoLivreOAuthToken;
+    if (!token.access_token || !token.refresh_token || !Number.isFinite(token.expires_at)) throw new Error('Token incompleto');
+    return token;
+  } catch {
+    throw new Error('Não consegui ler o token OAuth salvo. Confira a chave ML_TOKEN_ENCRYPTION_KEY; não a troque depois de autorizar sem migrar o token.');
+  }
+}
+
+async function requestOAuthToken(body: Record<string, string>): Promise<{
+  access_token?: string; refresh_token?: string; expires_in?: number;
+  user_id?: number; scope?: string; token_type?: string; error?: string; message?: string;
+}> {
+  const response = await fetch('https://api.mercadolibre.com/oauth/token', {
+    method: 'POST',
+    headers: { 'content-type': 'application/x-www-form-urlencoded', accept: 'application/json' },
+    body: new URLSearchParams(body),
+    signal: AbortSignal.timeout(15000),
+  });
+  const data = await response.json() as {
+    access_token?: string; refresh_token?: string; expires_in?: number;
+    user_id?: number; scope?: string; token_type?: string; error?: string; message?: string;
+  };
+  if (!response.ok || !data.access_token || !data.refresh_token || !data.expires_in) {
+    const detail = data.message || data.error || 'resposta incompleta da API';
+    throw new Error(`Mercado Livre OAuth respondeu HTTP ${response.status}: ${detail}`);
+  }
+  return data;
+}
+
+function oauthConfiguration(env: Env): { clientId: string; clientSecret: string; redirectUri: string } {
+  const { MERCADOLIVRE_CLIENT_ID, MERCADOLIVRE_CLIENT_SECRET, MERCADOLIVRE_REDIRECT_URI } = env;
+  if (!MERCADOLIVRE_CLIENT_ID || !MERCADOLIVRE_CLIENT_SECRET || !MERCADOLIVRE_REDIRECT_URI) {
+    throw new Error('Falta configurar MERCADOLIVRE_CLIENT_ID, MERCADOLIVRE_CLIENT_SECRET e MERCADOLIVRE_REDIRECT_URI no Worker.');
+  }
+  const redirect = new URL(MERCADOLIVRE_REDIRECT_URI);
+  if (redirect.protocol !== 'https:' || redirect.pathname !== '/oauth/callback') {
+    throw new Error('MERCADOLIVRE_REDIRECT_URI deve ser HTTPS e terminar exatamente em /oauth/callback.');
+  }
+  return { clientId: MERCADOLIVRE_CLIENT_ID, clientSecret: MERCADOLIVRE_CLIENT_SECRET, redirectUri: redirect.toString() };
+}
+
+async function getValidMercadoLivreAccessToken(env: Env): Promise<string | undefined> {
+  const token = await readOAuthToken(env);
+  if (!token) return env.MERCADOLIVRE_ACCESS_TOKEN;
+  if (token.expires_at > Date.now() + 90_000) return token.access_token;
+  const config = oauthConfiguration(env);
+  const refreshed = await requestOAuthToken({
+    grant_type: 'refresh_token',
+    client_id: config.clientId,
+    client_secret: config.clientSecret,
+    refresh_token: token.refresh_token,
+  });
+  await saveOAuthToken(env, {
+    access_token: refreshed.access_token!,
+    refresh_token: refreshed.refresh_token!,
+    expires_at: Date.now() + refreshed.expires_in! * 1000,
+    user_id: refreshed.user_id ?? token.user_id,
+    scope: refreshed.scope ?? token.scope,
+    token_type: refreshed.token_type ?? token.token_type,
+  });
+  return refreshed.access_token;
+}
+
+async function beginMercadoLivreAuthorization(env: Env, ownerId: number): Promise<string> {
+  const config = oauthConfiguration(env);
+  const state = crypto.randomUUID();
+  await env.ML_OAUTH_KV.put(`mercadolivre:oauth:state:${state}`, String(ownerId), { expirationTtl: 600 });
+  const authorize = new URL('https://auth.mercadolivre.com.br/authorization');
+  authorize.search = new URLSearchParams({
+    response_type: 'code',
+    client_id: config.clientId,
+    redirect_uri: config.redirectUri,
+    state,
+  }).toString();
+  return authorize.toString();
+}
+
+async function completeMercadoLivreAuthorization(requestUrl: URL, env: Env): Promise<Response> {
+  const oauthError = requestUrl.searchParams.get('error');
+  if (oauthError) return new Response('A autorização do Mercado Livre foi cancelada ou recusada. Você pode voltar ao Telegram e tentar /mlautorizar novamente.', { status: 400 });
+  const code = requestUrl.searchParams.get('code');
+  const state = requestUrl.searchParams.get('state');
+  if (!code || !state || code.length > 4096 || state.length > 256) {
+    return new Response('Retorno OAuth inválido. Volte ao Telegram e inicie novamente com /mlautorizar.', { status: 400 });
+  }
+  const stateKey = `mercadolivre:oauth:state:${state}`;
+  const ownerId = await env.ML_OAUTH_KV.get(stateKey);
+  if (!ownerId) return new Response('Estado OAuth expirado ou já utilizado. Volte ao Telegram e inicie novamente com /mlautorizar.', { status: 400 });
+  await env.ML_OAUTH_KV.delete(stateKey);
+  const config = oauthConfiguration(env);
+  const token = await requestOAuthToken({
+    grant_type: 'authorization_code',
+    client_id: config.clientId,
+    client_secret: config.clientSecret,
+    code,
+    redirect_uri: config.redirectUri,
+  });
+  await saveOAuthToken(env, {
+    access_token: token.access_token!,
+    refresh_token: token.refresh_token!,
+    expires_at: Date.now() + token.expires_in! * 1000,
+    user_id: token.user_id,
+    scope: token.scope,
+    token_type: token.token_type,
+  });
+  const numericOwner = Number(ownerId);
+  if (Number.isSafeInteger(numericOwner)) {
+    await send(env, numericOwner, '✅ <b>Mercado Livre autorizado!</b> A conexão OAuth foi concluída e os tokens foram armazenados criptografados. A renovação será automática. Nenhuma oferta foi publicada.');
+  }
+  return new Response('<!doctype html><html lang="pt-BR"><meta charset="utf-8"><title>Autorização concluída</title><body><h2>Autorização concluída</h2><p>Você já pode voltar ao Telegram. A conexão do Mercado Livre foi salva com segurança.</p></body></html>', {
+    headers: { 'content-type': 'text/html; charset=utf-8' },
+  });
+}
+
 function parseInput(raw: string): { affiliateUrl: string; fallbackProductUrl?: string } {
   const text = raw.trim().replace(/^\/mlprevia(?:@\w+)?\s*/i, '').trim();
   const parts = text.split('|').map((part) => part.trim());
@@ -69,6 +235,27 @@ async function handleMessage(env: Env, update: TelegramUpdate) {
 
   const text = message.text.trim();
   const command = text.split(/\s+/)[0].toLowerCase().replace(/@\w+$/, '');
+  if (command === '/mlautorizar') {
+    try {
+      const authorizationUrl = await beginMercadoLivreAuthorization(env, ownerId);
+      await send(env, ownerId, '🔐 <b>Autorizar Mercado Livre</b>\\n\\nAbra este link e entre na conta que deseja conectar. O link expira em 10 minutos e só pode ser usado uma vez:\\n' + authorizationUrl + '\\n\\nDepois da autorização, você receberá a confirmação aqui. Nenhuma oferta será publicada.');
+    } catch (error) {
+      await send(env, ownerId, '⚠️ ' + escapeHtml(error instanceof Error ? error.message : 'Não consegui iniciar a autorização.'));
+    }
+    return;
+  }
+  if (command === '/mlstatus') {
+    try {
+      const token = await readOAuthToken(env);
+      await send(env, ownerId, token
+        ? '✅ Mercado Livre conectado. Token armazenado criptografado; validade atual até ' + new Date(token.expires_at).toLocaleString('pt-BR') + '. A renovação é automática quando necessário.'
+        : 'ℹ️ Mercado Livre ainda não está conectado. Envie /mlautorizar para iniciar.');
+    } catch (error) {
+      await send(env, ownerId, '⚠️ ' + escapeHtml(error instanceof Error ? error.message : 'Não consegui consultar a conexão.'));
+    }
+    return;
+  }
+
   if (command === '/start' || command === '/ajuda' || command === '/help') {
     await send(env, ownerId, [
       '👋 <b>Bot de prévias do Garimpei pra Você</b>',
@@ -97,7 +284,8 @@ async function handleMessage(env: Env, update: TelegramUpdate) {
 
   await send(env, ownerId, '🔎 Consultando o anúncio público do Mercado Livre…');
   try {
-    const preview = await prepareMercadoLivreLinkPreview(input.affiliateUrl, fetch, input.fallbackProductUrl, env.MERCADOLIVRE_ACCESS_TOKEN);
+    const accessToken = await getValidMercadoLivreAccessToken(env);
+    const preview = await prepareMercadoLivreLinkPreview(input.affiliateUrl, fetch, input.fallbackProductUrl, accessToken);
     if (!preview.image) {
       await send(env, ownerId, [
         '⚠️ <b>Não consegui montar uma oferta pronta para postar.</b>',
@@ -183,6 +371,15 @@ export default {
       } catch (error) {
         const reason = error instanceof Error ? error.message : 'erro desconhecido ao configurar o webhook';
         return Response.json({ ok: false, error: reason }, { status: 502 });
+      }
+    }
+
+    if (url.pathname === '/oauth/callback' && request.method === 'GET') {
+      try {
+        return await completeMercadoLivreAuthorization(url, env);
+      } catch (error) {
+        const message = error instanceof Error ? error.message : 'Falha inesperada na autorização.';
+        return new Response('Não foi possível concluir a autorização: ' + message, { status: 502 });
       }
     }
 
