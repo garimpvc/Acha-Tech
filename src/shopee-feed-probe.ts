@@ -16,7 +16,7 @@ export interface ShopeeFeedPageResponse {
 export async function readShopeeFeedBatch(
   client: ShopeeClient,
   feedId: string,
-  totalRows: number,
+  totalRows: number | null,
   previousCheckpoint: ShopeeFeedScanState | null,
   previousCache: ShopeeFeedCache | null,
   nowIso: string,
