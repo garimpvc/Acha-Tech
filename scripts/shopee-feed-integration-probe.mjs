@@ -14,6 +14,7 @@ const result = await readShopeeFeedBatch(
   null,
   null,
   new Date().toISOString(),
+  new Set(['46806113236']),
 );
 
 const discounted = Object.values(result.cache.byItemId).find((item) => {
