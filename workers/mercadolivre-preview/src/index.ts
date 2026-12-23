@@ -238,6 +238,15 @@ async function completeMercadoLivreAuthorization(requestUrl: URL, env: Env): Pro
   } catch {
     return new Response('Estado OAuth inválido. Volte ao Telegram e inicie novamente com /mlautorizar.', { status: 400 });
   }
+  const numericOwner = Number(statePayload.ownerId);
+  const configuredOwner = Number(env.TELEGRAM_OWNER_ID);
+  if (!Number.isSafeInteger(numericOwner) || numericOwner !== configuredOwner) {
+    return new Response('Estado OAuth não corresponde ao proprietário configurado. Inicie novamente pelo Telegram.', { status: 400 });
+  }
+  const pkceEnabled = env.MERCADOLIVRE_PKCE_ENABLED === 'true';
+  if (pkceEnabled && (!statePayload.codeVerifier || !/^[A-Za-z0-9_-]{43}$/.test(statePayload.codeVerifier))) {
+    return new Response('Verificador PKCE ausente ou inválido. Volte ao Telegram e inicie novamente com /mlautorizar.', { status: 400 });
+  }
   const config = oauthConfiguration(env);
   const exchangeBody: Record<string, string> = {
     grant_type: 'authorization_code',
@@ -256,7 +265,6 @@ async function completeMercadoLivreAuthorization(requestUrl: URL, env: Env): Pro
     scope: token.scope,
     token_type: token.token_type,
   });
-  const numericOwner = Number(statePayload.ownerId);
   if (Number.isSafeInteger(numericOwner)) {
     await send(env, numericOwner, '✅ <b>Mercado Livre autorizado!</b> A conexão OAuth foi concluída e os tokens foram armazenados criptografados. A renovação será automática. Nenhuma oferta foi publicada.');
   }
