@@ -64,7 +64,7 @@ export function normalizeOffer(o: RawOffer, niche: string, nowIso: string): Prod
   const originalPrice = null;
   const commission = num(o.commission);
   return {
-    id: `shopee:${itemId}`,
+    id: `shopee:${itemId}:${o.shopId !== undefined && o.shopId !== null ? String(o.shopId) : 'unknown'}`,
     marketplace: 'shopee',
     itemId,
     name,
@@ -80,6 +80,7 @@ export function normalizeOffer(o: RawOffer, niche: string, nowIso: string): Prod
     productLink: o.productLink ?? link,
     offerLink: o.offerLink ?? null,
     shop: o.shopName ?? null,
+    shopId: o.shopId !== undefined && o.shopId !== null ? String(o.shopId) : null,
     niche,
     index: 0,
     seenAt: nowIso,
@@ -173,8 +174,9 @@ export async function refreshCatalog(
             const filters = niche.id === 'infantil' ? { ...config.filtros, precoMinimo: config.filtros.precoMinimoInfantil, precoMaximo: config.filtros.precoMaximoInfantil } : config.filtros;
             if (!p || !matchesNiche(p.name, niche) || !passesFilters(p, filters)) continue;
             p.index = scoreProduct(p, config.pesosDoIndice);
-            const prev = byId.get(p.id);
-            if (!prev || prev.index < p.index) byId.set(p.id, p);
+            const offerKey = `${p.itemId}:${p.shopId ?? 'unknown'}`;
+            const prev = byId.get(offerKey);
+            if (!prev || prev.index < p.index) byId.set(offerKey, p);
           }
         } catch (e) {
           errors.push(`"${keyword}": ${(e as Error).message}`);
