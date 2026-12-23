@@ -17,7 +17,7 @@ describe('Desconto oficial da Shopee', () => {
     expect(caption).not.toContain('De R$');
   });
 
-  it('mostra preço anterior confirmado em texto normal, sem tachado', () => {
+  it('risca somente o preço anterior confirmado e mantém o preço atual normal', () => {
     const caption = buildCaption({
       hook: 'Achado',
       name: 'Produto',
@@ -27,8 +27,7 @@ describe('Desconto oficial da Shopee', () => {
       link: 'https://s.shopee.com.br/teste',
     });
 
-    expect(caption).toContain('De R$ 99,90 por R$ 69,90');
-    expect(caption).not.toContain('<s>');
+    expect(caption).toContain('<s>De R$ 99,90</s> por R$ 69,90');
     expect(caption).toContain('43% de desconto');
     expect(caption).not.toContain('30% de desconto');
   });
