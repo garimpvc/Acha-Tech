@@ -81,10 +81,10 @@ describe('parseShopeeFeedRow', () => {
   it('extrai os campos oficiais sem recalcular preço ou desconto', () => {
     expect(parseShopeeFeedRow({ columns: JSON.stringify({
       itemid: 46806113236, price: '39.99', sale_price: '22.99',
-      discount_percentage: '43', model_ids: '[]',
+      discount_percentage: '43', model_ids: '[]', product_link: 'https://shopee.com.br/product/313968882/46806113236',
     }) })).toEqual({
       itemId: '46806113236', price: '39.99', sale_price: '22.99',
-      discount_percentage: '43', model_ids: '[]', model_names: undefined,
+      discount_percentage: '43', model_ids: '[]', model_names: undefined, shopId: '313968882', shop_name: undefined, product_link: 'https://shopee.com.br/product/313968882/46806113236',
     });
   });
 
