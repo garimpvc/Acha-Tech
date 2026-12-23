@@ -42,7 +42,7 @@ console.log(JSON.stringify({
   rowsReceived: result.receivedRows,
   acceptedRows: result.acceptedRows,
   invalidRows: result.invalidRows,
-  discountedCandidates: Object.values(result.cache.byItemId).filter((item) => Number(item.price) > Number(item.sale_price)).length,
+  discountedCandidates: Object.values(result.cache.byItemShopKey).filter((item) => Number(item.price) > Number(item.sale_price)).length,
   targetFound: Boolean(Object.values(result.cache.byItemShopKey).some((item) => item.itemId === targetItemId)),
   liveCheck: liveCheck ? {
     verified: liveCheck.verified,
