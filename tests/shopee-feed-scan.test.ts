@@ -75,6 +75,10 @@ describe('makeShopeeCatalogKey', () => {
   it('gera chave estável, ordenada e sem IDs duplicados', () => {
     expect(makeShopeeCatalogKey(['2', '1', '2'])).toBe('1,2');
   });
+
+  it('detecta mudança de vendedor mesmo quando o itemId permanece igual', () => {
+    expect(makeShopeeCatalogKey(['101:9001'])).not.toBe(makeShopeeCatalogKey(['101:9002']));
+  });
 });
 
 describe('parseShopeeFeedRow', () => {
