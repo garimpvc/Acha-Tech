@@ -1,7 +1,7 @@
 
 import type { FetchLike } from './shopee.ts';
 export const brl = (v: number) =>
-  new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' }).format(v).replace(/[\s\u00a0\u202f]/g, ' ');
+  new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' }).format(v).replace(/[\\s\\u00a0\\u202f]/g, ' ');
 
 export const compact = (v: number) =>
   new Intl.NumberFormat('pt-BR', { notation: 'compact', maximumFractionDigits: 1 }).format(v).replace(/ /g, ' ');
@@ -43,7 +43,7 @@ export function buildCaption(i: CaptionInput): string {
 
   if (i.price !== null) {
     if (i.originalPrice && i.originalPrice > i.price) {
-      lines.push(`💰 De ${brl(i.originalPrice)} por ${brl(i.price)}`);
+      lines.push(`💰 <s>De ${brl(i.originalPrice)}</s> por ${brl(i.price)}`);
     } else {
       lines.push(`🔥 Agora: <b>${brl(i.price)}</b>`);
     }
@@ -91,7 +91,7 @@ export function buildCaption(i: CaptionInput): string {
     '#publi'
   );
 
-  return lines.join('\n').slice(0, 1020);
+  return lines.join('\\n').slice(0, 1020);
 }
 
 export async function aiHook(
@@ -127,7 +127,7 @@ export async function aiHook(
     };
     const result = data.content?.find((c) => c.type === 'text')?.text
       ?.trim().replace(/^["“]|["”]$/g, '') ?? '';
-    if (!result || result.length > 60 || /\d|R\$|%/.test(result)) return fallback;
+    if (!result || result.length > 60 || /\\d|R\\$|%/.test(result)) return fallback;
     return result;
   } catch {
     return fallback;
