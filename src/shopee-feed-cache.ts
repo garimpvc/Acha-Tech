@@ -40,6 +40,7 @@ export function commitShopeeFeedBatch(
   plan: ShopeeFeedScanPlan,
   pages: ShopeeFeedPage[],
   updatedAt: string,
+  allowedItemIds: ReadonlySet<string>,
 ): ShopeeFeedCacheCommit {
   if (!updatedAt || !Number.isFinite(Date.parse(updatedAt))) throw new Error('updatedAt inválido');
   if (pages.length !== plan.offsets.length) throw new Error('quantidade de páginas não corresponde ao plano');
@@ -68,6 +69,7 @@ export function commitShopeeFeedBatch(
         invalidRows++;
         continue;
       }
+      if (!allowedItemIds.has(item.itemId)) continue;
       if (Object.prototype.hasOwnProperty.call(base, item.itemId)) duplicateItemIds++;
       base[item.itemId] = item;
       acceptedRows++;
@@ -90,6 +92,7 @@ export function commitShopeeFeedBatch(
       feedId: plan.feedId,
       nextOffset: plan.nextOffset,
       complete: plan.complete,
+      catalogKey: plan.catalogKey,
     },
     receivedRows,
     acceptedRows,
