@@ -1,4 +1,5 @@
 name: Validar prévia de preço Shopee (somente leitura)
+# Consulta apenas APIs de leitura; não publica no Telegram.
 
 on:
   pull_request:
