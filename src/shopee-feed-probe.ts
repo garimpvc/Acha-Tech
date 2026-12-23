@@ -50,7 +50,7 @@ export async function verifyCachedShopeeItemPrice(
   if (!shopId.trim()) return null;
   const feedItem = getShopeeFeedItem(cache, itemId, shopId);
   if (!feedItem) return null;
-  const offers = await client.productOffers({ itemId, page: 1, limit: 100 });
+  const offers = await client.productOffers({ itemId, page: 1, limit: 50 });
   const live = offers.find((offer) => String(offer.itemId) === itemId && String(offer.shopId ?? '') === feedItem.shopId);
   if (!live) return null;
   return verifyShopeeFeedPrices(feedItem, {
