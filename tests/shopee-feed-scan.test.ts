@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { parseShopeeFeedRow, planShopeeFeedScan } from '../src/shopee-feed-scan.ts';
+import { makeShopeeCatalogKey, parseShopeeFeedRow, planShopeeFeedScan } from '../src/shopee-feed-scan.ts';
 
 describe('planShopeeFeedScan', () => {
   it('inicia um feed novo no offset zero em fatias limitadas', () => {
@@ -27,6 +27,14 @@ describe('planShopeeFeedScan', () => {
     expect(result.complete).toBe(true);
   });
 
+  it('reinicia quando a seleção de produtos do catálogo muda', () => {
+    const previous = { feedId: 'feed-A', nextOffset: 5_000, complete: false, catalogKey: '101,102' };
+    const result = planShopeeFeedScan(previous, 'feed-A', 12_000, { catalogKey: '101,103' });
+    expect(result.offsets[0]).toBe(0);
+    expect(result.reset).toBe(true);
+    expect(result.catalogKey).toBe('101,103');
+  });
+
   it('reinicia quando o identificador do feed muda', () => {
     const result = planShopeeFeedScan({ feedId: 'feed-antigo', nextOffset: 8_000, complete: false }, 'feed-novo', 9_000);
     expect(result.offsets[0]).toBe(0);
@@ -49,6 +57,12 @@ describe('planShopeeFeedScan', () => {
     expect(() => planShopeeFeedScan(null, '', 100)).toThrow('feedId obrigatório');
     expect(() => planShopeeFeedScan(null, 'feed-A', -1)).toThrow('totalRows inválido');
     expect(() => planShopeeFeedScan(null, 'feed-A', 100, { pageSize: 0 })).toThrow('pageSize inválido');
+  });
+});
+
+describe('makeShopeeCatalogKey', () => {
+  it('gera chave estável, ordenada e sem IDs duplicados', () => {
+    expect(makeShopeeCatalogKey(['2', '1', '2'])).toBe('1,2');
   });
 });
 
