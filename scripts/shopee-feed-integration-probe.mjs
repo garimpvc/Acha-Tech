@@ -33,7 +33,7 @@ const discounted = Object.values(result.cache.byItemShopKey).find((item) => {
 
 let liveCheck = null;
 if (discounted) {
-  liveCheck = await verifyCachedShopeeItemPrice(client, result.cache, discounted.itemId);
+  liveCheck = await verifyCachedShopeeItemPrice(client, result.cache, discounted.itemId, discounted.shopId ?? '');
 }
 
 console.log(JSON.stringify({
