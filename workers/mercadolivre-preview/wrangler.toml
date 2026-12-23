@@ -3,3 +3,9 @@ main = "src/index.ts"
 compatibility_date = "2026-12-19"
 workers_dev = true
 previews = {}
+
+# Crie um namespace KV no Cloudflare e substitua o ID abaixo antes de fazer deploy.
+# O binding guarda o estado OAuth de uso único e os tokens cifrados com AES-GCM.
+[[kv_namespaces]]
+binding = "ML_OAUTH_KV"
+id = "SUBSTITUA_PELO_ID_DO_NAMESPACE_KV"
