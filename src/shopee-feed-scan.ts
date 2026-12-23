@@ -2,6 +2,7 @@ export interface ShopeeFeedScanState {
   feedId: string;
   nextOffset: number;
   complete: boolean;
+  catalogKey?: string;
 }
 
 export interface ShopeeFeedScanPlan {
@@ -10,6 +11,7 @@ export interface ShopeeFeedScanPlan {
   nextOffset: number;
   complete: boolean;
   reset: boolean;
+  catalogKey: string;
 }
 
 /**
@@ -21,7 +23,7 @@ export function planShopeeFeedScan(
   previous: ShopeeFeedScanState | null,
   feedId: string,
   totalRows: number,
-  options: { pageSize?: number; maxRowsPerRun?: number } = {},
+  options: { pageSize?: number; maxRowsPerRun?: number; catalogKey?: string } = {},
 ): ShopeeFeedScanPlan {
   const pageSize = options.pageSize ?? 500;
   const maxRowsPerRun = options.maxRowsPerRun ?? 5_000;
@@ -33,8 +35,9 @@ export function planShopeeFeedScan(
     throw new Error('maxRowsPerRun deve ser pelo menos pageSize');
   }
 
-  const reset = !previous || previous.feedId !== feedId || previous.complete;
-  const start = previous === null || previous.feedId !== feedId || previous.complete
+  const catalogKey = options.catalogKey ?? '';
+  const reset = !previous || previous.feedId !== feedId || previous.complete || (previous.catalogKey ?? '') !== catalogKey;
+  const start = previous === null || previous.feedId !== feedId || previous.complete || (previous.catalogKey ?? '') !== catalogKey
     ? 0
     : previous.nextOffset;
   if (!Number.isInteger(start) || start < 0 || start > totalRows) {
@@ -51,6 +54,7 @@ export function planShopeeFeedScan(
     nextOffset: end,
     complete: end >= totalRows,
     reset,
+    catalogKey,
   };
 }
 
@@ -87,4 +91,9 @@ export function parseShopeeFeedRow(row: ShopeeFeedRow): ShopeeFeedItem | null {
   } catch {
     return null;
   }
+}
+
+/** Chave determinística do conjunto de itens elegíveis do catálogo atual. */
+export function makeShopeeCatalogKey(itemIds: Iterable<string>): string {
+  return [...new Set([...itemIds].map((id) => String(id).trim()).filter(Boolean))].sort().join(',');
 }
