@@ -16,7 +16,7 @@ describe('commitShopeeFeedBatch', () => {
       { offset: 1, rows: [row('102')] },
     ], timestamp, allowed);
     expect(Object.keys(result.cache.byItemId).sort()).toEqual(['101', '102']);
-    expect(result.checkpoint).toEqual({ feedId: 'feed-A', nextOffset: 2, complete: true });
+    expect(result.checkpoint).toEqual({ feedId: 'feed-A', nextOffset: 2, complete: true, catalogKey: '101,102,103,104,201' });
     expect(result.cache.scannedRows).toBe(2);
     expect(result.cache.acceptedRows).toBe(2);
   });
@@ -57,7 +57,15 @@ describe('commitShopeeFeedBatch', () => {
       .toThrow('quantidade de páginas não corresponde ao plano');
     expect(() => commitShopeeFeedBatch(null, plan, [
       { offset: 1, rows: [row('102')] }, { offset: 0, rows: [row('101')] },
-    ], timestamp)).toThrow('páginas ausentes ou fora de ordem');
+    ], timestamp, allowed)).toThrow('páginas ausentes ou fora de ordem');
+  });
+
+  it('não armazena itens fora do catálogo aprovado', () => {
+    const plan = planShopeeFeedScan(null, 'feed-A', 2, { pageSize: 2, maxRowsPerRun: 2 });
+    const result = commitShopeeFeedBatch(null, plan, [{ offset: 0, rows: [row('101'), row('999')] }], timestamp, allowed);
+    expect(Object.keys(result.cache.byItemId)).toEqual(['101']);
+    expect(result.cache.scannedRows).toBe(2);
+    expect(result.cache.acceptedRows).toBe(1);
   });
 
   it('contabiliza e ignora linhas inválidas sem perder as válidas', () => {
