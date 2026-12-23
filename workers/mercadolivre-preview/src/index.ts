@@ -201,6 +201,8 @@ async function beginMercadoLivreAuthorization(env: Env, ownerId: number): Promis
     client_id: config.clientId,
     redirect_uri: config.redirectUri,
     state,
+    // Solicita somente leitura e renovação offline; não solicita permissão de escrita.
+    scope: 'read offline_access',
   };
   if (codeChallenge) {
     params.code_challenge = codeChallenge;
@@ -290,7 +292,7 @@ async function handleMessage(env: Env, update: TelegramUpdate) {
     try {
       const token = await readOAuthToken(env);
       await send(env, ownerId, token
-        ? '✅ Mercado Livre conectado. Token armazenado criptografado; validade atual até ' + new Date(token.expires_at).toLocaleString('pt-BR') + '. A renovação é automática quando necessário.'
+        ? '✅ Mercado Livre conectado. Token armazenado criptografado; validade atual até ' + new Date(token.expires_at).toLocaleString('pt-BR') + '. Escopos retornados: ' + (token.scope || 'não informados pela API') + '. A renovação é automática quando necessário.'
         : 'ℹ️ Mercado Livre ainda não está conectado. Envie /mlautorizar para iniciar.');
     } catch (error) {
       await send(env, ownerId, '⚠️ ' + escapeHtml(error instanceof Error ? error.message : 'Não consegui consultar a conexão.'));
