@@ -1,0 +1,39 @@
+name: Prévia de descoberta Shopee (somente leitura)
+
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - "src/catalog.ts"
+      - "src/shopee.ts"
+      - "config/acha-tech.json"
+      - "scripts/preview-shopee-discovery.ts"
+      - ".github/workflows/preview-shopee-discovery.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  preview-discovery:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Baixar código da PR
+        uses: actions/checkout@v4
+      - name: Preparar Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - name: Instalar dependências
+        run: npm ci --no-audit --no-fund
+      - name: Consultar Open API e gerar prévia (sem publicar)
+        env:
+          SHOPEE_APP_ID: ${{ secrets.SHOPEE_APP_ID }}
+          SHOPEE_SECRET: ${{ secrets.SHOPEE_SECRET }}
+        run: npx tsx scripts/preview-shopee-discovery.ts
+      - name: Salvar prévia
+        uses: actions/upload-artifact@v4
+        with:
+          name: shopee-discovery-preview
+          path: artifacts/shopee-discovery-preview.json
+          retention-days: 3
