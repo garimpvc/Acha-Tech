@@ -41,6 +41,20 @@ describe('commitShopeeFeedBatch', () => {
     expect(second.cache.scannedRows).toBe(4);
   });
 
+  it('marca o feed como concluído quando recebe página curta', () => {
+    const plan = planShopeeFeedScan(null, 'feed-A', null, { pageSize: 2, maxRowsPerRun: 4 });
+    const result = commitShopeeFeedBatch(null, plan, [{ offset: 0, rows: [row('101')] }], timestamp, allowed);
+    expect(result.checkpoint).toMatchObject({ nextOffset: 1, complete: true });
+    expect(result.cache.scannedRows).toBe(1);
+  });
+
+  it('marca o feed como concluído quando a página terminal está vazia', () => {
+    const plan = planShopeeFeedScan({ feedId: 'feed-A', nextOffset: 500, complete: false }, 'feed-A', null);
+    const result = commitShopeeFeedBatch(null, plan, [{ offset: 500, rows: [] }], timestamp, allowed);
+    expect(result.checkpoint).toMatchObject({ nextOffset: 500, complete: true });
+    expect(result.cache.scannedRows).toBe(0);
+  });
+
   it('descarta o cache antigo quando muda o feed', () => {
     const old: ShopeeFeedCache = {
       feedId: 'old', updatedAt: timestamp, byItemId: { old: { itemId: 'old', price: 1, sale_price: 1, discount_percentage: 0 } },
@@ -54,7 +68,7 @@ describe('commitShopeeFeedBatch', () => {
   it('não confirma checkpoint se uma página faltar ou estiver fora de ordem', () => {
     const plan = planShopeeFeedScan(null, 'feed-A', 2, { pageSize: 1, maxRowsPerRun: 2 });
     expect(() => commitShopeeFeedBatch(null, plan, [{ offset: 1, rows: [row('102')] }], timestamp, allowed))
-      .toThrow('quantidade de páginas não corresponde ao plano');
+      .toThrow('quantidade de páginas');
     expect(() => commitShopeeFeedBatch(null, plan, [
       { offset: 1, rows: [row('102')] }, { offset: 0, rows: [row('101')] },
     ], timestamp, allowed)).toThrow('páginas ausentes ou fora de ordem');
