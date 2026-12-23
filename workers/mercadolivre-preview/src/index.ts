@@ -10,6 +10,7 @@ interface Env {
   MERCADOLIVRE_CLIENT_SECRET?: string;
   MERCADOLIVRE_REDIRECT_URI?: string;
   ML_TOKEN_ENCRYPTION_KEY?: string;
+  MERCADOLIVRE_PKCE_ENABLED?: string;
   ML_OAUTH_KV?: KVNamespaceLike;
 }
 
@@ -76,6 +77,10 @@ interface MercadoLivreOAuthToken {
 function base64ToBytes(value: string): Uint8Array {
   const binary = atob(value);
   return Uint8Array.from(binary, char => char.charCodeAt(0));
+}
+
+function base64Url(value: Uint8Array): string {
+  return bytesToBase64(value).replace(/\\+/g, '-').replace(/\\//g, '_').replace(/=+$/g, '');
 }
 
 function bytesToBase64(value: Uint8Array): string {
@@ -177,14 +182,27 @@ async function getValidMercadoLivreAccessToken(env: Env): Promise<string | undef
 async function beginMercadoLivreAuthorization(env: Env, ownerId: number): Promise<string> {
   const config = oauthConfiguration(env);
   const state = crypto.randomUUID();
-  await oauthKV(env).put(`mercadolivre:oauth:state:${state}`, String(ownerId), { expirationTtl: 600 });
-  const authorize = new URL('https://auth.mercadolivre.com.br/authorization');
-  authorize.search = new URLSearchParams({
+  const usePkce = env.MERCADOLIVRE_PKCE_ENABLED === 'true';
+  let codeVerifier: string | undefined;
+  let codeChallenge: string | undefined;
+  if (usePkce) {
+    codeVerifier = base64Url(crypto.getRandomValues(new Uint8Array(32)));
+    const digest = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(codeVerifier));
+    codeChallenge = base64Url(new Uint8Array(digest));
+  }
+  await oauthKV(env).put(`mercadolivre:oauth:state:${state}`, JSON.stringify({ ownerId, codeVerifier }), { expirationTtl: 600 });
+  const params: Record<string, string> = {
     response_type: 'code',
     client_id: config.clientId,
     redirect_uri: config.redirectUri,
     state,
-  }).toString();
+  };
+  if (codeChallenge) {
+    params.code_challenge = codeChallenge;
+    params.code_challenge_method = 'S256';
+  }
+  const authorize = new URL('https://auth.mercadolivre.com.br/authorization');
+  authorize.search = new URLSearchParams(params).toString();
   return authorize.toString();
 }
 
@@ -197,17 +215,25 @@ async function completeMercadoLivreAuthorization(requestUrl: URL, env: Env): Pro
     return new Response('Retorno OAuth inválido. Volte ao Telegram e inicie novamente com /mlautorizar.', { status: 400 });
   }
   const stateKey = `mercadolivre:oauth:state:${state}`;
-  const ownerId = await oauthKV(env).get(stateKey);
-  if (!ownerId) return new Response('Estado OAuth expirado ou já utilizado. Volte ao Telegram e inicie novamente com /mlautorizar.', { status: 400 });
+  const stateData = await oauthKV(env).get(stateKey);
+  if (!stateData) return new Response('Estado OAuth expirado ou já utilizado. Volte ao Telegram e inicie novamente com /mlautorizar.', { status: 400 });
   await oauthKV(env).delete(stateKey);
+  let statePayload: { ownerId: string | number; codeVerifier?: string };
+  try {
+    statePayload = JSON.parse(stateData) as { ownerId: string | number; codeVerifier?: string };
+  } catch {
+    return new Response('Estado OAuth inválido. Volte ao Telegram e inicie novamente com /mlautorizar.', { status: 400 });
+  }
   const config = oauthConfiguration(env);
-  const token = await requestOAuthToken({
+  const exchangeBody: Record<string, string> = {
     grant_type: 'authorization_code',
     client_id: config.clientId,
     client_secret: config.clientSecret,
     code,
     redirect_uri: config.redirectUri,
-  });
+  };
+  if (statePayload.codeVerifier) exchangeBody.code_verifier = statePayload.codeVerifier;
+  const token = await requestOAuthToken(exchangeBody);
   await saveOAuthToken(env, {
     access_token: token.access_token!,
     refresh_token: token.refresh_token!,
@@ -216,7 +242,7 @@ async function completeMercadoLivreAuthorization(requestUrl: URL, env: Env): Pro
     scope: token.scope,
     token_type: token.token_type,
   });
-  const numericOwner = Number(ownerId);
+  const numericOwner = Number(statePayload.ownerId);
   if (Number.isSafeInteger(numericOwner)) {
     await send(env, numericOwner, '✅ <b>Mercado Livre autorizado!</b> A conexão OAuth foi concluída e os tokens foram armazenados criptografados. A renovação será automática. Nenhuma oferta foi publicada.');
   }
