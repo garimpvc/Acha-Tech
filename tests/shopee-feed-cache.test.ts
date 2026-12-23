@@ -68,7 +68,7 @@ describe('commitShopeeFeedBatch', () => {
   it('não confirma checkpoint se uma página faltar ou estiver fora de ordem', () => {
     const plan = planShopeeFeedScan(null, 'feed-A', 2, { pageSize: 1, maxRowsPerRun: 2 });
     expect(() => commitShopeeFeedBatch(null, plan, [{ offset: 1, rows: [row('102')] }], timestamp, allowed))
-      .toThrow('quantidade de páginas');
+      .toThrow('páginas ausentes ou fora de ordem');
     expect(() => commitShopeeFeedBatch(null, plan, [
       { offset: 1, rows: [row('102')] }, { offset: 0, rows: [row('101')] },
     ], timestamp, allowed)).toThrow('páginas ausentes ou fora de ordem');
