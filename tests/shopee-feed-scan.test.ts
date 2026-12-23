@@ -9,6 +9,7 @@ describe('planShopeeFeedScan', () => {
       nextOffset: 5_000,
       complete: false,
       reset: true,
+      catalogKey: '',
     });
   });
 
