@@ -27,9 +27,3 @@ jobs:
         run: npm run typecheck:shopee
       - name: Executar testes do escopo Shopee
         run: npm run test:shopee
-      - name: Consultar feed e gerar prévia sem publicar
-        env:
-          SHOPEE_APP_ID: ${{ secrets.SHOPEE_APP_ID }}
-          SHOPEE_SECRET: ${{ secrets.SHOPEE_SECRET }}
-          SHOPEE_FEED_ID: ${{ secrets.SHOPEE_FEED_ID }}
-        run: npx tsx scripts/preview-shopee-feed.ts
