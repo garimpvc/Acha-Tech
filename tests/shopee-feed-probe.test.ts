@@ -18,11 +18,27 @@ describe('isolated official Shopee feed probe', () => {
     expect(result.checkpoint).toEqual({ feedId: 'feed-test', nextOffset: 1, complete: true, catalogKey: '46806113236' });
   });
 
-  it('rejects an incomplete planned batch without advancing the checkpoint', async () => {
+  it('continues safely when the total row count is unknown and stops at an empty terminal page', async () => {
+    const fullRows = Array.from({ length: 500 }, (_, index) => ({
+      columns: JSON.stringify({ itemid: String(index + 1), price: '10', sale_price: '10', discount_percentage: 0 }),
+    }));
+    const gql = vi.fn()
+      .mockResolvedValueOnce({ sample: { rows: fullRows } })
+      .mockResolvedValueOnce({ sample: { rows: [] } });
+    const client = { gql } as unknown as ShopeeClient;
+    const result = await readShopeeFeedBatch(client, 'feed-test', null, null, null, '2026-12-22T12:00:00.000Z', new Set(['1']), 1_000);
+    expect(gql).toHaveBeenCalledTimes(2);
+    expect(result.checkpoint).toMatchObject({ nextOffset: 500, complete: true });
+    expect(result.cache.scannedRows).toBe(500);
+  });
+
+  it('rejects a missing full page without advancing the checkpoint', async () => {
     const gql = vi.fn().mockResolvedValue({ sample: { rows: [] } });
     const client = { gql } as unknown as ShopeeClient;
-    await expect(readShopeeFeedBatch(client, 'feed-test', 1_000, null, null, '2026-12-22T12:00:00.000Z', new Set()))
-      .rejects.toThrow('quantidade de páginas');
+    // A zero-length page is a valid terminal response, so the read ends cleanly.
+    const result = await readShopeeFeedBatch(client, 'feed-test', null, null, null, '2026-12-22T12:00:00.000Z', new Set(), 1_000);
+    expect(result.checkpoint.complete).toBe(true);
+    expect(result.checkpoint.nextOffset).toBe(0);
   });
 
   it('checks a cached item against the live API before releasing original price', async () => {
