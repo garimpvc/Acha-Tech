@@ -2,9 +2,9 @@ name: Verificação do código
 
 on:
   push:
-    branches: [main]
+    branches: [main, feature/ml-oauth-integration]
   pull_request:
-    branches: [main]
+    branches: [main, feature/ml-preview-current-main]
   workflow_dispatch:
 
 permissions:
