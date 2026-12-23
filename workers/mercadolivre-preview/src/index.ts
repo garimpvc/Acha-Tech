@@ -231,7 +231,6 @@ async function completeMercadoLivreAuthorization(requestUrl: URL, env: Env): Pro
   const stateKey = `mercadolivre:oauth:state:${state}`;
   const stateData = await oauthKV(env).get(stateKey);
   if (!stateData) return new Response('Estado OAuth expirado ou já utilizado. Volte ao Telegram e inicie novamente com /mlautorizar.', { status: 400 });
-  await oauthKV(env).delete(stateKey);
   let statePayload: { ownerId: string | number; codeVerifier?: string };
   try {
     statePayload = JSON.parse(stateData) as { ownerId: string | number; codeVerifier?: string };
@@ -247,6 +246,9 @@ async function completeMercadoLivreAuthorization(requestUrl: URL, env: Env): Pro
   if (pkceEnabled && (!statePayload.codeVerifier || !/^[A-Za-z0-9_-]{43}$/.test(statePayload.codeVerifier))) {
     return new Response('Verificador PKCE ausente ou inválido. Volte ao Telegram e inicie novamente com /mlautorizar.', { status: 400 });
   }
+  // Consome o state somente depois de validar proprietário e PKCE. A próxima etapa
+  // substituirá este read/delete por consumo atômico via Durable Object.
+  await oauthKV(env).delete(stateKey);
   const config = oauthConfiguration(env);
   const exchangeBody: Record<string, string> = {
     grant_type: 'authorization_code',
