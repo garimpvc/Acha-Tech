@@ -14,7 +14,7 @@ export interface ShopeeFeedPage {
 export interface ShopeeFeedCache {
   feedId: string;
   updatedAt: string;
-  byItemId: Record<string, ShopeeFeedItem>;
+  byItemShopKey: Record<string, ShopeeFeedItem>;
   scannedRows: number;
   acceptedRows: number;
   invalidRows: number;
@@ -69,7 +69,7 @@ export function commitShopeeFeedBatch(
 
   const base: Record<string, ShopeeFeedItem> = plan.reset || !previous || previous.feedId !== plan.feedId
     ? {}
-    : { ...previous.byItemId };
+    : { ...previous.byItemShopKey };
   let receivedRows = 0;
   let acceptedRows = 0;
   let invalidRows = 0;
@@ -84,8 +84,10 @@ export function commitShopeeFeedBatch(
         continue;
       }
       if (!allowedItemIds.has(item.itemId)) continue;
-      if (Object.prototype.hasOwnProperty.call(base, item.itemId)) duplicateItemIds++;
-      base[item.itemId] = item;
+      if (!item.shopId) { invalidRows++; continue; }
+      const key = makeShopeeItemShopKey(item.itemId, item.shopId);
+      if (Object.prototype.hasOwnProperty.call(base, key)) duplicateItemIds++;
+      base[key] = item;
       acceptedRows++;
     }
   }
@@ -118,8 +120,13 @@ export function commitShopeeFeedBatch(
   };
 }
 
-/** Lookup exato; não faz aproximação por título ou URL. */
-export function getShopeeFeedItem(cache: ShopeeFeedCache | null, itemId: string): ShopeeFeedItem | null {
-  if (!cache || !itemId.trim()) return null;
-  return cache.byItemId[itemId] ?? null;
+/** Chave composta: o mesmo item vendido por lojas diferentes são ofertas distintas. */
+export function makeShopeeItemShopKey(itemId: string, shopId: string): string {
+  return `${itemId.trim()}:${shopId.trim()}`;
+}
+
+/** Lookup exato por produto e loja; nunca usa apenas itemId. */
+export function getShopeeFeedItem(cache: ShopeeFeedCache | null, itemId: string, shopId: string): ShopeeFeedItem | null {
+  if (!cache || !itemId.trim() || !shopId.trim()) return null;
+  return cache.byItemShopKey[makeShopeeItemShopKey(itemId, shopId)] ?? null;
 }
