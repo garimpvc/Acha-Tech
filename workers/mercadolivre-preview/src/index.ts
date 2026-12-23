@@ -9,7 +9,6 @@ interface Env {
   MERCADOLIVRE_CLIENT_ID?: string;
   MERCADOLIVRE_CLIENT_SECRET?: string;
   MERCADOLIVRE_REDIRECT_URI?: string;
-  ML_TOKEN_ENCRYPTION_KEY?: string;
   MERCADOLIVRE_PKCE_ENABLED?: string;
   ML_OAUTH_KV?: KVNamespaceLike;
 }
@@ -90,10 +89,16 @@ function bytesToBase64(value: Uint8Array): string {
 }
 
 async function tokenCryptoKey(env: Env): Promise<CryptoKey> {
-  if (!env.ML_TOKEN_ENCRYPTION_KEY) throw new Error('Falta configurar ML_TOKEN_ENCRYPTION_KEY.');
-  const raw = base64ToBytes(env.ML_TOKEN_ENCRYPTION_KEY);
-  if (raw.length !== 32) throw new Error('ML_TOKEN_ENCRYPTION_KEY precisa ser uma chave Base64 de 32 bytes.');
-  return crypto.subtle.importKey('raw', raw, { name: 'AES-GCM' }, false, ['encrypt', 'decrypt']);
+  if (!env.MERCADOLIVRE_CLIENT_SECRET) throw new Error('Falta configurar MERCADOLIVRE_CLIENT_SECRET.');
+  const material = await crypto.subtle.importKey(
+    'raw', new TextEncoder().encode(env.MERCADOLIVRE_CLIENT_SECRET), 'HKDF', false, ['deriveKey'],
+  );
+  return crypto.subtle.deriveKey({
+    name: 'HKDF',
+    hash: 'SHA-256',
+    salt: new TextEncoder().encode('garimpei-ml-oauth-storage-v1'),
+    info: new TextEncoder().encode('aes-gcm-token-encryption'),
+  }, material, { name: 'AES-GCM', length: 256 }, false, ['encrypt', 'decrypt']);
 }
 
 async function saveOAuthToken(env: Env, token: MercadoLivreOAuthToken): Promise<void> {
@@ -120,7 +125,7 @@ async function readOAuthToken(env: Env): Promise<MercadoLivreOAuthToken | null> 
     if (!token.access_token || !token.refresh_token || !Number.isFinite(token.expires_at)) throw new Error('Token incompleto');
     return token;
   } catch {
-    throw new Error('Não consegui ler o token OAuth salvo. Confira a chave ML_TOKEN_ENCRYPTION_KEY; não a troque depois de autorizar sem migrar o token.');
+    throw new Error('Não consegui ler o token OAuth salvo. Confira o Client Secret; se ele foi alterado, será necessário autorizar novamente.');
   }
 }
 
