@@ -23,7 +23,7 @@ Em **Workers & Pages → garimpei-ml-preview → Settings → Variables and Secr
 | `MERCADOLIVRE_CLIENT_ID` | Secret | Client ID do aplicativo no DevCenter |
 | `MERCADOLIVRE_CLIENT_SECRET` | Secret | Client Secret do aplicativo no DevCenter |
 | `MERCADOLIVRE_REDIRECT_URI` | Variable | URL HTTPS exata do Worker terminando em `/oauth/callback` |
-| `ML_TOKEN_ENCRYPTION_KEY` | Secret | Chave aleatória Base64 de exatamente 32 bytes |
+| `ML_TOKEN_ENCRYPTION_KEY` | Secret | Chave aleatória Base64 de exatamente 32 bytes |\n| `MERCADOLIVRE_PKCE_ENABLED` | Variable (opcional) | `true` somente se PKCE estiver habilitado no DevCenter; caso contrário, deixe ausente ou use `false` |
 
 Gere a chave de cifragem uma única vez, por exemplo, com `openssl rand -base64 32`. Guarde-a em local seguro: **não a regenere depois da autorização**, pois isso impediria a leitura dos tokens já cifrados.
 
@@ -31,7 +31,7 @@ Nunca coloque tokens, Client Secret, chave de cifragem ou segredos do Telegram n
 
 ## 3. Registrar a URL de retorno no DevCenter
 
-Depois de saber o domínio `workers.dev` do Worker, cadastre no aplicativo do Mercado Livre a URL de retorno exatamente igual a:
+Na configuração de permissões/scopes do aplicativo no DevCenter, habilite `offline_access` (necessário para receber e renovar Refresh Tokens) e a permissão de leitura `read`. Se PKCE estiver habilitado no aplicativo, configure `MERCADOLIVRE_PKCE_ENABLED=true`; o Worker gera `code_challenge` S256 e envia `code_verifier` na troca do código. Se PKCE estiver desabilitado, não defina essa variável como `true`.\n\nDepois de saber o domínio `workers.dev` do Worker, cadastre no aplicativo do Mercado Livre a URL de retorno exatamente igual a:
 
 ```
 https://SEU-WORKER.workers.dev/oauth/callback
