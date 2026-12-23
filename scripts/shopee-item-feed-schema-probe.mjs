@@ -34,6 +34,15 @@ const countIds = (value) => {
   if (!value) return 0;
   return String(value).split(/[,;|]/).map((part) => part.trim()).filter(Boolean).length;
 };
+const collectFieldPaths = (value, prefix = '', depth = 0) => {
+  if (!value || typeof value !== 'object' || depth > 3) return;
+  for (const [key, child] of Object.entries(value)) {
+    const path = prefix ? `${prefix}.${key}` : key;
+    if (!samples.fieldKeys.includes(path) && samples.fieldKeys.length < 160) samples.fieldKeys.push(path);
+    if (/shop|seller|merchant|vendor/i.test(path) && !samples.sellerShopFields.includes(path) && samples.sellerShopFields.length < 80) samples.sellerShopFields.push(path);
+    collectFieldPaths(child, path, depth + 1);
+  }
+};
 const compactSample = (item) => ({
   itemid: String(item.itemid ?? ''),
   price: item.price ?? null,
@@ -67,6 +76,7 @@ for (let offset = start; offset < end; offset += 500) {
   for (const row of rows) {
     try {
       const item = JSON.parse(row.columns);
+      collectFieldPaths(item);
       counters.rows++;
       const price = number(item.price);
       const salePrice = number(item.sale_price);
@@ -128,6 +138,8 @@ for (const itemId of ['46806113236', '22597644465', '22597665689', '22597922499'
     const offer = body.data?.productOfferV2?.nodes?.[0] ?? null;
     liveComparisons.push(offer ? {
       itemId,
+      shopId: offer.shopId ?? null,
+      shopName: offer.shopName ?? null,
       priceMin: offer.priceMin,
       priceMax: offer.priceMax,
       priceDiscountRate: offer.priceDiscountRate,
