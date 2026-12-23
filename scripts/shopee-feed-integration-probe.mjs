@@ -8,8 +8,8 @@ const feedId = process.env.SHOPEE_FEED_ID?.trim() || '428536169534861312_FULL_20
 if (!appId || !secret) throw new Error('Credenciais Shopee ausentes para o teste de leitura real.');
 
 const client = new ShopeeClient(appId, secret);
-const targetItemId = '46806113236';
-const allowedItemIds = new Set([targetItemId]);
+const targetItemIds = ['46806113236', '22598554109'];
+const allowedItemIds = new Set(targetItemIds);
 // A sondagem de integração usa o intervalo 60k–75k, no qual o schema probe
 // anterior localizou o produto. Isso NÃO representa o total do feed.
 const probeStart = 60_000;
@@ -25,15 +25,22 @@ const result = await readShopeeFeedBatch(
   probeEnd - probeStart,
 );
 
-const discounted = Object.values(result.cache.byItemShopKey).find((item) => {
-  const previous = Number(item.price);
-  const current = Number(item.sale_price);
-  return Number.isFinite(previous) && Number.isFinite(current) && previous > current;
-});
-
-let liveCheck = null;
-if (discounted) {
-  liveCheck = await verifyCachedShopeeItemPrice(client, result.cache, discounted.itemId, discounted.shopId ?? '');
+const liveChecks = [];
+for (const itemId of targetItemIds) {
+  const feedItem = Object.values(result.cache.byItemShopKey).find((item) => item.itemId === itemId);
+  const liveCheck = feedItem
+    ? await verifyCachedShopeeItemPrice(client, result.cache, itemId, feedItem.shopId ?? '')
+    : null;
+  liveChecks.push({
+    itemId,
+    shopIdFromFeed: feedItem?.shopId ?? null,
+    feedPrice: feedItem?.price ?? null,
+    feedSalePrice: feedItem?.sale_price ?? null,
+    feedDiscount: feedItem?.discount_percentage ?? null,
+    modelIds: feedItem?.model_ids ?? null,
+    modelNames: feedItem?.model_names ?? null,
+    liveCheck,
+  });
 }
 
 console.log(JSON.stringify({
@@ -43,12 +50,6 @@ console.log(JSON.stringify({
   acceptedRows: result.acceptedRows,
   invalidRows: result.invalidRows,
   discountedCandidates: Object.values(result.cache.byItemShopKey).filter((item) => Number(item.price) > Number(item.sale_price)).length,
-  targetFound: Boolean(Object.values(result.cache.byItemShopKey).some((item) => item.itemId === targetItemId)),
-  liveCheck: liveCheck ? {
-    verified: liveCheck.verified,
-    reason: liveCheck.reason,
-    currentPrice: liveCheck.currentPrice,
-    originalPrice: liveCheck.originalPrice,
-    discount: liveCheck.discount,
-  } : null,
+  foundItems: targetItemIds.map((itemId) => ({ itemId, found: Object.values(result.cache.byItemShopKey).some((item) => item.itemId === itemId) })),
+  liveChecks,
 }, null, 2));
