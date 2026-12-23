@@ -46,10 +46,11 @@ export async function verifyCachedShopeeItemPrice(
   cache: ShopeeFeedCache | null,
   itemId: string,
 ): Promise<VerifiedShopeePrices | null> {
-  const feedItem = getShopeeFeedItem(cache, itemId);
-  if (!feedItem) return null;
-  const offers = await client.productOffers({ itemId, page: 1, limit: 1 });
-  const live = offers.find((offer) => String(offer.itemId) === itemId);
+  const candidates = cache ? Object.values(cache.byItemShopKey).filter((item) => item.itemId === itemId && item.shopId) : [];
+  if (candidates.length !== 1) return null;
+  const feedItem = candidates[0];
+  const offers = await client.productOffers({ itemId, page: 1, limit: 100 });
+  const live = offers.find((offer) => String(offer.itemId) === itemId && String(offer.shopId ?? '') === feedItem.shopId);
   if (!live) return null;
   return verifyShopeeFeedPrices(feedItem, {
     priceMin: live.priceMin,
