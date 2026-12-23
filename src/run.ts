@@ -113,7 +113,7 @@ export async function runOnce(deps: RunDeps): Promise<State> {
   // 2.1) Feed FULL oficial: cache seller-aware, persistido junto ao estado criptografado.
   if (shopee && env.shopeeFeedId && state.catalog.products.length > 0) {
     const feedState = state.shopeeFeed ?? { cache: null, checkpoint: null, savedAt: null };
-    const catalogKey = makeShopeeCatalogKey(state.catalog.products.map((product) => product.itemId));
+    const catalogKey = makeShopeeCatalogKey(state.catalog.products.map((product) => `${product.itemId}:${product.shopId ?? 'unknown'}`));
     const catalogChanged = feedState.checkpoint?.catalogKey !== catalogKey;
     const shouldRefreshFeed = !feedState.cache || !feedState.checkpoint || !feedState.checkpoint.complete || catalogChanged || hoursSince(feedState.savedAt, now) >= config.catalogo.atualizarACadaHoras;
     if (shouldRefreshFeed) {
@@ -229,9 +229,10 @@ async function revalidate(
 
   try {
     const nodes = await shopee.productOffers({ itemId: p.itemId, limit: 50 });
+    // Registros antigos sem shopId não podem escolher arbitrariamente o primeiro vendedor.
     const matchingOffer = p.shopId
       ? nodes.find((offer) => String(offer.shopId ?? '') === p.shopId)
-      : nodes[0];
+      : undefined;
     const fresh = matchingOffer
       ? normalizeOffer(matchingOffer, p.niche, now.toISOString())
       : null;
@@ -279,7 +280,8 @@ async function postShopee(
 
   if (!p) {
     state.catalog.products = state.catalog.products.filter((x) => x.id !== product.id);
-    log(state, 'info', `Descartado na revalidação (preço, estoque ou filtros mudaram): ${product.name}`, now);
+    const reason = product.shopId ? 'preço, estoque ou filtros mudaram' : 'registro antigo sem identificador do vendedor';
+    log(state, 'info', `Descartado na revalidação (${reason}; será necessário atualizar o catálogo): ${product.name}`, now);
     return null;
   }
 
