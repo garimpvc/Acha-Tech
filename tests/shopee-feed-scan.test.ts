@@ -2,7 +2,6 @@ import { describe, expect, it } from 'vitest';
 import { makeShopeeCatalogKey, parseShopeeFeedRow, planShopeeFeedScan } from '../src/shopee-feed-scan.ts';
 
 describe('planShopeeFeedScan', () => {
-  // Cobertura do checkpoint vinculado ao catálogo atual.
   it('inicia um feed novo no offset zero em fatias limitadas', () => {
     expect(planShopeeFeedScan(null, 'feed-A', 12_000)).toEqual({
       feedId: 'feed-A',
@@ -11,6 +10,7 @@ describe('planShopeeFeedScan', () => {
       complete: false,
       reset: true,
       catalogKey: '',
+      pageSize: 500,
     });
   });
 
@@ -22,11 +22,20 @@ describe('planShopeeFeedScan', () => {
     expect(result.reset).toBe(false);
   });
 
-  it('encerra sem ultrapassar o total de linhas', () => {
+  it('encerra sem ultrapassar o total de linhas conhecido', () => {
     const result = planShopeeFeedScan({ feedId: 'feed-A', nextOffset: 10_000, complete: false }, 'feed-A', 12_000);
     expect(result.offsets).toEqual([10_000, 10_500, 11_000, 11_500]);
     expect(result.nextOffset).toBe(12_000);
     expect(result.complete).toBe(true);
+  });
+
+  it('planeja páginas limitadas quando o total do feed é desconhecido', () => {
+    const result = planShopeeFeedScan(null, 'feed-A', null, { maxRowsPerRun: 5_000 });
+    expect(result.offsets).toHaveLength(10);
+    expect(result.offsets[0]).toBe(0);
+    expect(result.offsets[9]).toBe(4_500);
+    expect(result.nextOffset).toBe(5_000);
+    expect(result.complete).toBe(false);
   });
 
   it('reinicia quando a seleção de produtos do catálogo muda', () => {
@@ -49,7 +58,7 @@ describe('planShopeeFeedScan', () => {
     expect(result.reset).toBe(true);
   });
 
-  it('permite feed vazio sem emitir chamadas', () => {
+  it('permite feed vazio quando o total é conhecido como zero', () => {
     const result = planShopeeFeedScan(null, 'feed-vazio', 0);
     expect(result.offsets).toEqual([]);
     expect(result.complete).toBe(true);
