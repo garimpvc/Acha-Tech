@@ -1,6 +1,7 @@
 import type { ShopeeClient } from './shopee.ts';
 import {
   commitShopeeFeedBatch,
+  getShopeeFeedItem,
   type ShopeeFeedCache,
   type ShopeeFeedCacheCommit,
 } from './shopee-feed-cache.ts';
@@ -44,10 +45,11 @@ export async function verifyCachedShopeeItemPrice(
   client: ShopeeClient,
   cache: ShopeeFeedCache | null,
   itemId: string,
+  shopId: string,
 ): Promise<VerifiedShopeePrices | null> {
-  const candidates = cache ? Object.values(cache.byItemShopKey).filter((item) => item.itemId === itemId && item.shopId) : [];
-  if (candidates.length !== 1) return null;
-  const feedItem = candidates[0];
+  if (!shopId.trim()) return null;
+  const feedItem = getShopeeFeedItem(cache, itemId, shopId);
+  if (!feedItem) return null;
   const offers = await client.productOffers({ itemId, page: 1, limit: 100 });
   const live = offers.find((offer) => String(offer.itemId) === itemId && String(offer.shopId ?? '') === feedItem.shopId);
   if (!live) return null;
