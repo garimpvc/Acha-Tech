@@ -10,7 +10,7 @@ interface Env {
   MERCADOLIVRE_CLIENT_SECRET?: string;
   MERCADOLIVRE_REDIRECT_URI?: string;
   ML_TOKEN_ENCRYPTION_KEY?: string;
-  ML_OAUTH_KV: KVNamespace;
+  ML_OAUTH_KV?: KVNamespaceLike;
 }
 
 interface TelegramUpdate {
@@ -53,6 +53,17 @@ async function send(env: Env, chatId: number, text: string) {
   });
 }
 
+interface KVNamespaceLike {
+  get(key: string): Promise<string | null>;
+  put(key: string, value: string, options?: { expirationTtl?: number }): Promise<void>;
+  delete(key: string): Promise<void>;
+}
+
+function oauthKV(env: Env): KVNamespaceLike {
+  if (!env.ML_OAUTH_KV) throw new Error('Falta criar e vincular o namespace KV ML_OAUTH_KV ao Worker.');
+  return env.ML_OAUTH_KV;
+}
+
 interface MercadoLivreOAuthToken {
   access_token: string;
   refresh_token: string;
@@ -85,13 +96,13 @@ async function saveOAuthToken(env: Env, token: MercadoLivreOAuthToken): Promise<
   const key = await tokenCryptoKey(env);
   const plain = new TextEncoder().encode(JSON.stringify(token));
   const encrypted = await crypto.subtle.encrypt({ name: 'AES-GCM', iv }, key, plain);
-  await env.ML_OAUTH_KV.put('mercadolivre:oauth:token', JSON.stringify({
+  await oauthKV(env).put('mercadolivre:oauth:token', JSON.stringify({
     version: 1, iv: bytesToBase64(iv), data: bytesToBase64(new Uint8Array(encrypted)),
   }));
 }
 
 async function readOAuthToken(env: Env): Promise<MercadoLivreOAuthToken | null> {
-  const stored = await env.ML_OAUTH_KV.get('mercadolivre:oauth:token');
+  const stored = await oauthKV(env).get('mercadolivre:oauth:token');
   if (!stored) return null;
   try {
     const envelope = JSON.parse(stored) as { version?: number; iv?: string; data?: string };
@@ -188,7 +199,7 @@ async function completeMercadoLivreAuthorization(requestUrl: URL, env: Env): Pro
   const stateKey = `mercadolivre:oauth:state:${state}`;
   const ownerId = await env.ML_OAUTH_KV.get(stateKey);
   if (!ownerId) return new Response('Estado OAuth expirado ou já utilizado. Volte ao Telegram e inicie novamente com /mlautorizar.', { status: 400 });
-  await env.ML_OAUTH_KV.delete(stateKey);
+  await oauthKV(env).delete(stateKey);
   const config = oauthConfiguration(env);
   const token = await requestOAuthToken({
     grant_type: 'authorization_code',
@@ -379,7 +390,7 @@ export default {
         return await completeMercadoLivreAuthorization(url, env);
       } catch (error) {
         const message = error instanceof Error ? error.message : 'Falha inesperada na autorização.';
-        return new Response('Não foi possível concluir a autorização: ' + message, { status: 502 });
+        return new Response('Não foi possível concluir a autorização: ' + message, { status: 502, headers: { 'content-type': 'text/plain; charset=utf-8' } });
       }
     }
 
