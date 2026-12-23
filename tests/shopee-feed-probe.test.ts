@@ -11,7 +11,7 @@ describe('isolated official Shopee feed probe', () => {
       }) }] },
     });
     const client = { gql } as unknown as ShopeeClient;
-    const result = await readShopeeFeedBatch(client, 'feed-test', 1, null, null, '2026-12-22T12:00:00.000Z');
+    const result = await readShopeeFeedBatch(client, 'feed-test', 1, null, null, '2026-12-22T12:00:00.000Z', new Set(['46806113236']));
     expect(gql).toHaveBeenCalledOnce();
     expect(gql.mock.calls[0][0]).toContain('getItemFeedData');
     expect(result.cache.byItemId['46806113236'].sale_price).toBe('22.99');
@@ -21,7 +21,7 @@ describe('isolated official Shopee feed probe', () => {
   it('rejects an incomplete planned batch without advancing the checkpoint', async () => {
     const gql = vi.fn().mockResolvedValue({ sample: { rows: [] } });
     const client = { gql } as unknown as ShopeeClient;
-    await expect(readShopeeFeedBatch(client, 'feed-test', 1_000, null, null, '2026-12-22T12:00:00.000Z'))
+    await expect(readShopeeFeedBatch(client, 'feed-test', 1_000, null, null, '2026-12-22T12:00:00.000Z', new Set()))
       .rejects.toThrow('quantidade de páginas');
   });
 
