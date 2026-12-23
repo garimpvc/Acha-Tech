@@ -67,7 +67,7 @@ describe('OAuth do Mercado Livre — Worker privado', () => {
     const kv = new MemoryKV();
     const state = 'state-test-123';
     await kv.put('mercadolivre:oauth:state:' + state, JSON.stringify({
-      ownerId, codeVerifier: 'verifier-test',
+      ownerId, codeVerifier: 'A'.repeat(43),
     }));
 
     const calls: Array<{ url: string; body: string }> = [];
@@ -94,7 +94,7 @@ describe('OAuth do Mercado Livre — Worker privado', () => {
     expect(await first.text()).toContain('Autorização concluída');
     expect(calls.some(call => call.url === 'https://api.mercadolibre.com/oauth/token' &&
       call.body.includes('grant_type=authorization_code') &&
-      call.body.includes('code_verifier=verifier-test'))).toBe(true);
+      call.body.includes('code_verifier=' + 'A'.repeat(43)))).toBe(true);
 
     const stored = kv.values.get('mercadolivre:oauth:token');
     expect(stored).toBeTruthy();
