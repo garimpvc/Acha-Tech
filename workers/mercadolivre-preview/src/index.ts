@@ -177,7 +177,7 @@ async function getValidMercadoLivreAccessToken(env: Env): Promise<string | undef
 async function beginMercadoLivreAuthorization(env: Env, ownerId: number): Promise<string> {
   const config = oauthConfiguration(env);
   const state = crypto.randomUUID();
-  await env.ML_OAUTH_KV.put(`mercadolivre:oauth:state:${state}`, String(ownerId), { expirationTtl: 600 });
+  await oauthKV(env).put(`mercadolivre:oauth:state:${state}`, String(ownerId), { expirationTtl: 600 });
   const authorize = new URL('https://auth.mercadolivre.com.br/authorization');
   authorize.search = new URLSearchParams({
     response_type: 'code',
@@ -197,7 +197,7 @@ async function completeMercadoLivreAuthorization(requestUrl: URL, env: Env): Pro
     return new Response('Retorno OAuth inválido. Volte ao Telegram e inicie novamente com /mlautorizar.', { status: 400 });
   }
   const stateKey = `mercadolivre:oauth:state:${state}`;
-  const ownerId = await env.ML_OAUTH_KV.get(stateKey);
+  const ownerId = await oauthKV(env).get(stateKey);
   if (!ownerId) return new Response('Estado OAuth expirado ou já utilizado. Volte ao Telegram e inicie novamente com /mlautorizar.', { status: 400 });
   await oauthKV(env).delete(stateKey);
   const config = oauthConfiguration(env);
@@ -249,7 +249,7 @@ async function handleMessage(env: Env, update: TelegramUpdate) {
   if (command === '/mlautorizar') {
     try {
       const authorizationUrl = await beginMercadoLivreAuthorization(env, ownerId);
-      await send(env, ownerId, '🔐 <b>Autorizar Mercado Livre</b>\\n\\nAbra este link e entre na conta que deseja conectar. O link expira em 10 minutos e só pode ser usado uma vez:\\n' + authorizationUrl + '\\n\\nDepois da autorização, você receberá a confirmação aqui. Nenhuma oferta será publicada.');
+      await send(env, ownerId, '🔐 <b>Autorizar Mercado Livre</b>\n\nAbra este link e entre na conta que deseja conectar. O link expira em 10 minutos e só pode ser usado uma vez:\n' + authorizationUrl + '\n\nDepois da autorização, você receberá a confirmação aqui. Nenhuma oferta será publicada.');
     } catch (error) {
       await send(env, ownerId, '⚠️ ' + escapeHtml(error instanceof Error ? error.message : 'Não consegui iniciar a autorização.'));
     }
