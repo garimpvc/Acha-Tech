@@ -1,0 +1,63 @@
+name: Testes do resolvedor de links do Mercado Livre
+
+on:
+  pull_request:
+    paths:
+      - 'src/mercadolivre-short-link.ts'
+      - 'src/mercadolivre-preview.ts'
+      - 'src/mercadolivre-product.ts'
+      - 'src/bot.ts'
+      - 'src/run.ts'
+      - 'src/github-checkpoint.ts'
+      - 'src/types.ts'
+      - 'src/store.ts'
+      - 'tests/mercadolivre-short-link.test.ts'
+      - 'tests/mercadolivre-preview.test.ts'
+      - 'tests/mercadolivre-product.test.ts'
+      - 'tests/mercadolivre-approval.test.ts'
+      - 'tests/github-checkpoint.test.ts'
+      - '.github/workflows/mercadolivre-short-link-tests.yml'
+      - '.github/workflows/acha-tech.yml'
+      - 'scripts/mercadolivre-link-diagnostic.mjs'
+      - '.github/workflows/mercadolivre-preview-only.yml'
+      - 'scripts/mercadolivre-preview-bot.mjs'
+      - 'scripts/mercadolivre-link-diagnostic.mjs'
+  push:
+    branches:
+      - feature/ml-preview-current-main
+    paths:
+      - 'src/mercadolivre-short-link.ts'
+      - 'src/mercadolivre-preview.ts'
+      - 'src/mercadolivre-product.ts'
+      - 'src/bot.ts'
+      - 'src/run.ts'
+      - 'src/github-checkpoint.ts'
+      - 'src/types.ts'
+      - 'src/store.ts'
+      - 'tests/mercadolivre-short-link.test.ts'
+      - 'tests/mercadolivre-preview.test.ts'
+      - 'tests/mercadolivre-product.test.ts'
+      - 'tests/mercadolivre-approval.test.ts'
+      - 'tests/github-checkpoint.test.ts'
+      - '.github/workflows/mercadolivre-short-link-tests.yml'
+      - '.github/workflows/acha-tech.yml'
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - name: Diagnóstico real do link curto (somente leitura, sem Telegram)
+        run: npx tsx scripts/mercadolivre-link-diagnostic.mjs
+        continue-on-error: true
+      - run: npx vitest run tests/mercadolivre-short-link.test.ts tests/mercadolivre-preview.test.ts tests/mercadolivre-product.test.ts tests/mercadolivre-approval.test.ts tests/github-checkpoint.test.ts
+      - run: npm run typecheck

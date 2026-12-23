@@ -1,0 +1,45 @@
+name: Validar compilação do Worker Mercado Livre
+
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - "workers/mercadolivre-preview/**"
+      - "src/mercadolivre-preview.ts"
+      - "src/mercadolivre-short-link.ts"
+      - "src/mercadolivre-product.ts"
+      - "src/copy.ts"
+      - "package.json"
+      - "package-lock.json"
+      - ".github/workflows/mercadolivre-worker-dry-run.yml"
+  push:
+    branches: [feature/ml-preview-current-main]
+    paths:
+      - "workers/mercadolivre-preview/**"
+      - "src/mercadolivre-preview.ts"
+      - "src/mercadolivre-short-link.ts"
+      - "src/mercadolivre-product.ts"
+      - "src/copy.ts"
+      - "package.json"
+      - "package-lock.json"
+      - ".github/workflows/mercadolivre-worker-dry-run.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  compile-worker:
+    name: Compilar sem publicar
+    runs-on: ubuntu-latest
+    steps:
+      - name: Baixar código
+        uses: actions/checkout@v4
+      - name: Configurar Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - name: Instalar dependências
+        run: npm ci
+      - name: Validar bundle Cloudflare (dry-run)
+        run: npx --yes wrangler@4 deploy --dry-run --config workers/mercadolivre-preview/wrangler.toml

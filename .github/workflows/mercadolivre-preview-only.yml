@@ -1,0 +1,19 @@
+name: Prévia isolada do Mercado Livre (desativada)
+
+# O recebimento das mensagens do bot é feito pelo webhook da Cloudflare.
+# Este workflow antigo usava getUpdates (polling), incompatível com webhook.
+# Mantido apenas como acionamento manual informativo para evitar reativação acidental.
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  retired:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Informar fluxo substituto
+        run: |
+          echo "Este fluxo de polling foi desativado para evitar conflito HTTP 409 com o webhook."
+          echo "Use o bot de prévias conectado ao Worker Cloudflare; nenhuma mensagem foi consultada ou publicada."
