@@ -1,0 +1,131 @@
+import { mkdir, writeFile } from 'node:fs/promises';
+import { ShopeeClient } from '../src/shopee.ts';
+import { downloadImage, renderCard } from '../src/card.ts';
+import { parseShopeeFeedRow } from '../src/shopee-feed-scan.ts';
+import { verifyShopeeFeedPrices } from '../src/shopee-feed-pricing.ts';
+
+const required = ['SHOPEE_APP_ID', 'SHOPEE_SECRET', 'SHOPEE_FEED_ID'] as const;
+for (const name of required) {
+  if (!process.env[name]?.trim()) {
+    console.error(`CONFIGURAÇÃO AUSENTE: ${name}. Nenhum dado foi publicado.`);
+    process.exit(1);
+  }
+}
+
+const client = new ShopeeClient(
+  process.env.SHOPEE_APP_ID!,
+  process.env.SHOPEE_SECRET!,
+);
+
+console.log('1/4 Credenciais presentes (valores ocultos). Consultando a primeira página do feed...');
+const query = `query { sample: getItemFeedData(datafeedId: ${JSON.stringify(process.env.SHOPEE_FEED_ID)}, offset: 0, limit: 500) { rows { columns updateType } } }`;
+const data = await client.gql<{ sample?: { rows?: { columns: string }[] } }>(query);
+const rows = data.sample?.rows;
+if (!Array.isArray(rows)) throw new Error('A Shopee não devolveu a lista de linhas do feed.');
+console.log(`2/4 Feed acessível: ${rows.length} linha(s) recebida(s) na primeira página.`);
+
+const seen = new Set<string>();
+const candidates = rows
+  .map((row) => parseShopeeFeedRow({ columns: row.columns }))
+  .filter((item): item is NonNullable<typeof item> => Boolean(item?.shopId && item.itemId))
+  .filter((item) => {
+    const key = `${item.itemId}:${item.shopId}`;
+    if (seen.has(key)) return false;
+    seen.add(key);
+    return true;
+  })
+  .slice(0, 5);
+
+if (!candidates.length) {
+  console.log('3/4 Nenhum produto com itemId e shopId verificáveis nesta página. Preço anterior e desconto permanecem ocultos.');
+  console.log('4/4 Prévia encerrada sem publicação.');
+  process.exit(0);
+}
+
+let matched = 0;
+let verified = 0;
+let hidden = 0;
+let sellerMismatchChecks = 0;
+let apiErrors = 0;
+let cardGenerated = false;
+
+const matchesFeedSeller = (
+  offer: { itemId?: string | number; shopId?: string | number },
+  expected: { itemId: string; shopId: string },
+) => String(offer.itemId ?? '') === expected.itemId
+  && String(offer.shopId ?? '') === expected.shopId;
+
+for (let index = 0; index < candidates.length; index++) {
+  const item = candidates[index];
+  console.log(`3/4 Consultando candidato ${index + 1}/${candidates.length} (itemId ${item.itemId})...`);
+  try {
+    const offers = await client.productOffers({ itemId: item.itemId, page: 1, limit: 50 });
+    const live = offers.find((offer) => matchesFeedSeller(offer, item));
+
+    // Controle negativo local: mesmo item com shopId alterado deve ser rejeitado.
+    const syntheticWrongSeller = {
+      itemId: item.itemId,
+      shopId: `${item.shopId}__mismatch`,
+    };
+    if (matchesFeedSeller(syntheticWrongSeller, item)) {
+      throw new Error('Falha no controle negativo de vendedor divergente.');
+    }
+    sellerMismatchChecks++;
+
+    if (!live) {
+      hidden++;
+      console.log(`VENDEDOR NÃO CONFIRMADO: itemId ${item.itemId}; preço anterior e desconto ocultos.`);
+      continue;
+    }
+    matched++;
+
+    const result = verifyShopeeFeedPrices(
+      {
+        price: item.price,
+        sale_price: item.sale_price,
+        discount_percentage: item.discount_percentage,
+        model_ids: item.model_ids,
+        model_names: item.model_names,
+      },
+      {
+        priceMin: live.priceMin,
+        priceMax: live.priceMax,
+        priceDiscountRate: live.priceDiscountRate,
+      },
+    );
+
+    if (result.verified && result.originalPrice !== null && result.discount > 0) {
+      verified++;
+      console.log(`PRÉVIA VERIFICADA: itemId ${item.itemId}; de R$ ${result.originalPrice.toFixed(2)} por R$ ${result.currentPrice.toFixed(2)} — desconto oficial Shopee: ${result.discount}%.`);
+      if (!cardGenerated) {
+        const image = await downloadImage(live.imageUrl ?? null);
+        const card = await renderCard({
+          brand: 'Garimpei pra Você',
+          brandColor: '#7C3AED',
+          name: live.productName?.trim() || `Produto Shopee ${item.itemId}`,
+          price: result.currentPrice,
+          originalPrice: result.originalPrice,
+          discount: result.discount,
+          rating: live.ratingStar == null ? null : Number(live.ratingStar),
+          sales: live.sales == null ? undefined : Number(live.sales),
+          image,
+        });
+        await mkdir('artifacts', { recursive: true });
+        await writeFile('artifacts/preview-shopee-card.jpg', card);
+        cardGenerated = true;
+        console.log(`ARTE REAL GERADA: artifacts/preview-shopee-card.jpg; imagem do produto ${image ? 'carregada' : 'indisponível (espaço neutro)'}.`);
+      }
+    } else {
+      hidden++;
+      console.log(`PREÇO ANTERIOR OCULTO: itemId ${item.itemId}; motivo: ${result.reason}; preço atual consultado: R$ ${result.currentPrice.toFixed(2)}.`);
+    }
+  } catch {
+    apiErrors++;
+    hidden++;
+    console.log(`CONSULTA INDISPONÍVEL: itemId ${item.itemId}; preço anterior e desconto permanecem ocultos.`);
+  }
+}
+
+console.log('4/4 RESUMO DA PRÉVIA (somente leitura):');
+console.log(`Candidatos testados: ${candidates.length}; vendedores confirmados: ${matched}; prévias verificadas: ${verified}; preços anteriores ocultos: ${hidden}; controles de vendedor divergente aprovados: ${sellerMismatchChecks}; falhas de consulta: ${apiErrors}; arte gerada: ${cardGenerated ? 'sim' : 'não'}.`);
+console.log('Nenhuma mensagem foi publicada e nenhum estado do bot foi alterado.');

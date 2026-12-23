@@ -10,6 +10,8 @@ import { shouldPost, pickCandidates, registerPost } from './scheduler.ts';
 import { buildCaption, escapeHtml, pickHook } from './copy.ts';
 import { downloadImage, renderCard } from './card.ts';
 import { enrichShopee } from './shopeelink.ts';
+import { readShopeeFeedBatch, verifyCachedShopeeItemPrice } from './shopee-feed-reader.ts';
+import { makeShopeeCatalogKey } from './shopee-feed-scan.ts';
 import { APP_TAG, fetchReport } from './reports.ts';
 import { handleUpdates, ownerOf, reportText } from './bot.ts';
 import { loadState, log, saveState } from './store.ts';
@@ -107,6 +109,26 @@ export async function runOnce(deps: RunDeps): Promise<State> {
   // Reclassifica também os registros antigos do catálogo persistido após mudanças nas regras.
   // Não faz chamadas externas: só corrige o destino de produtos já armazenados.
   state.catalog.products = reclassifyCachedCatalog(state.catalog.products, config);
+
+  // 2.1) Feed FULL oficial: cache seller-aware, persistido junto ao estado criptografado.
+  if (shopee && env.shopeeFeedId && state.catalog.products.length > 0) {
+    const feedState = state.shopeeFeed ?? { cache: null, checkpoint: null, savedAt: null };
+    const catalogKey = makeShopeeCatalogKey(state.catalog.products.map((product) => `${product.itemId}:${product.shopId ?? 'unknown'}`));
+    const catalogChanged = feedState.checkpoint?.catalogKey !== catalogKey;
+    const shouldRefreshFeed = !feedState.cache || !feedState.checkpoint || !feedState.checkpoint.complete || catalogChanged || hoursSince(feedState.savedAt, now) >= config.catalogo.atualizarACadaHoras;
+    if (shouldRefreshFeed) {
+      try {
+        const allowedItemIds = new Set(state.catalog.products.map((product) => product.itemId));
+        const batch = await readShopeeFeedBatch(shopee, env.shopeeFeedId, null, feedState.checkpoint, feedState.cache, now.toISOString(), allowedItemIds, 5000, catalogKey);
+        state.shopeeFeed = { cache: batch.cache, checkpoint: batch.checkpoint, savedAt: now.toISOString() };
+        log(state, 'info', `Feed Shopee: ${batch.receivedRows} linhas lidas; ${batch.acceptedRows} ofertas associadas por produto e loja; offset ${batch.checkpoint.nextOffset}${batch.checkpoint.complete ? ' (feed concluído)' : ''}.`, now);
+      } catch (e) {
+        log(state, 'aviso', `Feed oficial Shopee indisponível; preço anterior ficará oculto: ${(e as Error).message}`, now);
+      }
+    }
+  } else if (shopee && !env.shopeeFeedId) {
+    log(state, 'aviso', 'SHOPEE_FEED_ID não configurado; preço anterior e desconto do feed permanecerão ocultos.', now);
+  }
 
   // 3) Relatórios de comissão
   if (shopee && hoursSince(state.reports.updatedAt, now) >= config.relatorios.atualizarACadaHoras) {
@@ -206,9 +228,13 @@ async function revalidate(
   if (!shopee) return p;
 
   try {
-    const nodes = await shopee.productOffers({ itemId: p.itemId, limit: 1 });
-    const fresh = nodes[0]
-      ? normalizeOffer(nodes[0], p.niche, now.toISOString())
+    const nodes = await shopee.productOffers({ itemId: p.itemId, limit: 50 });
+    // Registros antigos sem shopId não podem escolher arbitrariamente o primeiro vendedor.
+    const matchingOffer = p.shopId
+      ? nodes.find((offer) => String(offer.shopId ?? '') === p.shopId)
+      : undefined;
+    const fresh = matchingOffer
+      ? normalizeOffer(matchingOffer, p.niche, now.toISOString())
       : null;
 
     if (!fresh) return null;
@@ -254,17 +280,25 @@ async function postShopee(
 
   if (!p) {
     state.catalog.products = state.catalog.products.filter((x) => x.id !== product.id);
-    log(state, 'info', `Descartado na revalidação (preço, estoque ou filtros mudaram): ${product.name}`, now);
+    const reason = product.shopId ? 'preço, estoque ou filtros mudaram' : 'registro antigo sem identificador do vendedor';
+    log(state, 'info', `Descartado na revalidação (${reason}; será necessário atualizar o catálogo): ${product.name}`, now);
     return null;
   }
 
-  // Consulta a página oficial para obter o preço anterior real; se não estiver disponível, não inventa.
-  const pageInfo = await enrichShopee(p.productLink, fetcher, p.price, p.discount);
-  if (pageInfo.originalPrice && p.price !== null && pageInfo.originalPrice > p.price) {
-    p.originalPrice = pageInfo.originalPrice;
-    p.discount = Math.round((1 - p.price / pageInfo.originalPrice) * 100);
-  } else {
-    p.originalPrice = null;
+  // Preço anterior só é liberado quando feed e API ao vivo confirmam o mesmo item e vendedor.
+  p.originalPrice = null;
+  p.discount = 0;
+  if (shopee && p.shopId) {
+    try {
+      const verified = await verifyCachedShopeeItemPrice(shopee, state.shopeeFeed?.cache ?? null, p.itemId, p.shopId);
+      if (verified) {
+        p.price = verified.currentPrice;
+        p.originalPrice = verified.verified ? verified.originalPrice : null;
+        p.discount = verified.discount;
+      }
+    } catch (e) {
+      log(state, 'aviso', `Não foi possível confirmar o preço da oferta ${p.itemId}/${p.shopId}; preço anterior oculto: ${(e as Error).message}`, now);
+    }
   }
 
   const postId = `p${now.getTime().toString(36)}${state.posts.length}`;
@@ -351,12 +385,8 @@ async function postManual(
   item.title = item.title ?? info.title;
   item.price = item.price ?? info.price;
   item.image = item.image ?? info.image;
-  item.originalPrice = item.originalPrice ?? info.originalPrice;
-  if (item.price !== null && item.originalPrice !== null && item.originalPrice !== undefined && item.originalPrice > item.price) {
-    item.originalPrice = Math.round(item.originalPrice * 100) / 100;
-  } else {
-    item.originalPrice = null;
-  }
+  // Links manuais não têm vínculo confiável entre feed e vendedor; não exibir preço anterior.
+  item.originalPrice = null;
   if (!item.title || item.price === null || !item.image) {
     if (info.itemId && shopee && (!item.title || item.price === null || !item.image)) {
       try {
@@ -437,9 +467,7 @@ async function postManual(
       name,
       price: item.price,
       originalPrice: item.originalPrice,
-      discount: item.originalPrice && item.price !== null
-        ? Math.round((1 - item.price / item.originalPrice) * 100)
-        : undefined,
+      discount: undefined,
       coupon: item.coupon,
       couponLink: item.couponLink,
       link: item.link,
@@ -451,9 +479,7 @@ async function postManual(
         name,
         price: item.price,
         originalPrice: item.originalPrice,
-        discount: item.originalPrice && item.price !== null
-          ? Math.round((1 - item.price / item.originalPrice) * 100)
-          : undefined,
+        discount: undefined,
         image: item.image,
       },
       fetcher,

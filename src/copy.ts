@@ -43,15 +43,13 @@ export function buildCaption(i: CaptionInput): string {
 
   if (i.price !== null) {
     if (i.originalPrice && i.originalPrice > i.price) {
-      lines.push(`💰 De ${brl(i.originalPrice)} por ${brl(i.price)}`);
+      lines.push(`💰 <s>De ${brl(i.originalPrice)}</s> por ${brl(i.price)}`);
     } else {
       lines.push(`🔥 Agora: <b>${brl(i.price)}</b>`);
     }
 
-    // O percentual vem da API oficial. Só calculamos outro percentual quando o preço anterior foi confirmado na página.
-    const verifiedDiscount = i.originalPrice && i.originalPrice > i.price
-      ? Math.round((1 - i.price / i.originalPrice) * 100)
-      : i.discount ?? 0;
+    // O percentual exibido é sempre o valor oficial recebido da API; nunca é recalculado.
+    const verifiedDiscount = i.discount ?? 0;
     if (verifiedDiscount >= 5) {
       lines.push(`🔥 ${verifiedDiscount}% de desconto`);
     }

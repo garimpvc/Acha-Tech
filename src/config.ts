@@ -43,6 +43,7 @@ export function loadEnv(e: NodeJS.ProcessEnv = process.env): Env {
   return {
     shopeeAppId: clean(e.SHOPEE_APP_ID),
     shopeeSecret: clean(e.SHOPEE_SECRET),
+    shopeeFeedId: clean(e.SHOPEE_FEED_ID),
     telegramToken: clean(e.TELEGRAM_BOT_TOKEN),
     telegramOwnerId: owner && /^-?\d+$/.test(owner) ? Number(owner) : null,
     dashboardPassword: clean(e.DASHBOARD_PASSWORD),

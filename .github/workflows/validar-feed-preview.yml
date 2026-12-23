@@ -1,0 +1,54 @@
+name: Validar prévia de preço Shopee (somente leitura)
+# Consulta apenas APIs de leitura; não publica no Telegram.
+
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - 'scripts/preview-shopee-feed.ts'
+      - '.github/workflows/validar-feed-preview.yml'
+      - 'src/shopee.ts'
+      - 'src/card.ts'
+      - 'assets/fonts/**'
+      - 'config/acha-tech.json'
+      - 'src/shopee-feed-scan.ts'
+      - 'src/shopee-feed-pricing.ts'
+      - 'src/shopee-feed-reader.ts'
+      - 'src/run.ts'
+      - 'tests/shopee-feed-reader.test.ts'
+      - 'package.json'
+
+permissions:
+  contents: read
+
+jobs:
+  preview:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - name: Baixar código da branch de integração
+        uses: actions/checkout@v4
+
+      - name: Preparar Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Instalar dependências
+        run: npm ci --no-audit --no-fund
+
+      - name: Consultar feed e gerar prévia sem publicar
+        env:
+          SHOPEE_APP_ID: ${{ secrets.SHOPEE_APP_ID }}
+          SHOPEE_SECRET: ${{ secrets.SHOPEE_SECRET }}
+          SHOPEE_FEED_ID: ${{ secrets.SHOPEE_FEED_ID }}
+        run: npx tsx scripts/preview-shopee-feed.ts
+
+      - name: Disponibilizar arte real para conferência (sem publicar)
+        uses: actions/upload-artifact@v4
+        with:
+          name: previa-visual-shopee
+          path: artifacts/preview-shopee-card.jpg
+          if-no-files-found: warn
+          retention-days: 3

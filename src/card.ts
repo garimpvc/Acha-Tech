@@ -90,10 +90,10 @@ export async function renderCard(i: CardInput): Promise<Buffer> {
     .toBuffer();
   layers.push({ input: nameCropped, top: boxTop + box + 36, left: pad });
 
-  // Preço anterior em texto normal apenas quando confirmado; preço atual permanece em destaque.
+  // Preço anterior riscado apenas quando confirmado; preço atual permanece em destaque.
   if (i.originalPrice && i.price !== null && i.originalPrice > i.price) {
     const range = await textImage(
-      `<span foreground="#6B7280">De ${esc(brl(i.originalPrice))} por</span>`,
+      `<span foreground="#6B7280" strikethrough="true">De ${esc(brl(i.originalPrice))}</span><span foreground="#6B7280"> por</span>`,
       'Inter SemiBold 30',
       'Inter-SemiBold.otf',
       W - pad * 2,
