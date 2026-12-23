@@ -15,7 +15,7 @@ describe('isolated official Shopee feed probe', () => {
     expect(gql).toHaveBeenCalledOnce();
     expect(gql.mock.calls[0][0]).toContain('getItemFeedData');
     expect(result.cache.byItemId['46806113236'].sale_price).toBe('22.99');
-    expect(result.checkpoint).toEqual({ feedId: 'feed-test', nextOffset: 1, complete: true });
+    expect(result.checkpoint).toEqual({ feedId: 'feed-test', nextOffset: 1, complete: true, catalogKey: '46806113236' });
   });
 
   it('rejects an incomplete planned batch without advancing the checkpoint', async () => {
