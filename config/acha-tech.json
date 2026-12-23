@@ -29,7 +29,7 @@
   },
   "catalogo": {
     "atualizarACadaHoras": 4,
-    "produtosPorBusca": 40,
+    "produtosPorBusca": 50,
     "maximoPorNicho": 60
   },
   "relatorios": {
@@ -56,7 +56,14 @@
         "prateleira organizadora",
         "suporte multiuso",
         "porta objetos",
-        "organizador de cabos"
+        "organizador de cabos",
+        "organizador de mala",
+        "organizador de carro",
+        "organizador de lavanderia",
+        "suporte adesivo sem furar",
+        "organizador de mesa criativo",
+        "organizador de viagem",
+        "produto organizador importado"
       ]
     },
     {
@@ -78,7 +85,14 @@
         "porta temperos",
         "utensilios de silicone",
         "suporte para panelas",
-        "escova de limpeza cozinha"
+        "escova de limpeza cozinha",
+        "mini processador",
+        "seladora portátil",
+        "escorredor retrátil",
+        "cortador multifuncional",
+        "utensílio de cozinha criativo",
+        "acessório diferente para cozinha",
+        "utensílio de cozinha importado"
       ]
     },
     {
@@ -202,7 +216,12 @@
         "jogos de tabuleiro infantil",
         "brinquedos musicais",
         "brinquedos de banho",
-        "kit de brinquedo educativo"
+        "kit de brinquedo educativo",
+        "brinquedo educativo diferente",
+        "brinquedo sensorial montessori",
+        "acessório criativo para bebê",
+        "organizador de viagem infantil",
+        "produto infantil importado"
       ]
     },
     {
@@ -224,7 +243,14 @@
         "vaso para plantas",
         "cortina blackout",
         "espelho de parede",
-        "quadro decorativo moderno"
+        "quadro decorativo moderno",
+        "projetor de galáxia",
+        "luminária solar",
+        "luminária com sensor",
+        "fita led decorativa",
+        "vaso autoirrigável",
+        "jardim vertical",
+        "decoração criativa importada"
       ]
     }
   ]
