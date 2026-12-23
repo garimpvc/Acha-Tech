@@ -34,7 +34,9 @@ export function planShopeeFeedScan(
   }
 
   const reset = !previous || previous.feedId !== feedId || previous.complete;
-  const start = reset ? 0 : previous.nextOffset;
+  const start = previous === null || previous.feedId !== feedId || previous.complete
+    ? 0
+    : previous.nextOffset;
   if (!Number.isInteger(start) || start < 0 || start > totalRows) {
     throw new Error('nextOffset inválido para este feed');
   }
