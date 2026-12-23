@@ -8,6 +8,9 @@ on:
       - 'scripts/preview-shopee-feed.ts'
       - '.github/workflows/validar-feed-preview.yml'
       - 'src/shopee.ts'
+      - 'src/card.ts'
+      - 'assets/fonts/**'
+      - 'config/acha-tech.json'
       - 'src/shopee-feed-scan.ts'
       - 'src/shopee-feed-pricing.ts'
       - 'src/shopee-feed-reader.ts'
@@ -41,3 +44,11 @@ jobs:
           SHOPEE_SECRET: ${{ secrets.SHOPEE_SECRET }}
           SHOPEE_FEED_ID: ${{ secrets.SHOPEE_FEED_ID }}
         run: npx tsx scripts/preview-shopee-feed.ts
+
+      - name: Disponibilizar arte real para conferência (sem publicar)
+        uses: actions/upload-artifact@v4
+        with:
+          name: previa-visual-shopee
+          path: artifacts/preview-shopee-card.jpg
+          if-no-files-found: warn
+          retention-days: 3
