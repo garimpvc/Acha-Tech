@@ -23,7 +23,7 @@ interface TelegramUpdate {
 
 const escapeHtml = (value: unknown) => String(value ?? '').replace(/[&<>"]/g, (char) => ({
   '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;',
-}[char]));
+}[char] ?? char));
 
 const money = (value: number | null) => value === null
   ? 'não localizado'
@@ -78,6 +78,12 @@ function base64ToBytes(value: string): Uint8Array {
   return Uint8Array.from(binary, char => char.charCodeAt(0));
 }
 
+function bytesToArrayBuffer(value: Uint8Array): ArrayBuffer {
+  const copy = new Uint8Array(value.byteLength);
+  copy.set(value);
+  return copy.buffer;
+}
+
 function base64Url(value: Uint8Array): string {
   return bytesToBase64(value).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/g, '');
 }
@@ -119,7 +125,8 @@ async function readOAuthToken(env: Env): Promise<MercadoLivreOAuthToken | null> 
     if (envelope.version !== 1 || !envelope.iv || !envelope.data) throw new Error('Formato inválido');
     const key = await tokenCryptoKey(env);
     const plain = await crypto.subtle.decrypt(
-      { name: 'AES-GCM', iv: base64ToBytes(envelope.iv) }, key, base64ToBytes(envelope.data),
+      { name: 'AES-GCM', iv: bytesToArrayBuffer(base64ToBytes(envelope.iv)) }, key,
+      bytesToArrayBuffer(base64ToBytes(envelope.data)),
     );
     const token = JSON.parse(new TextDecoder().decode(plain)) as MercadoLivreOAuthToken;
     if (!token.access_token || !token.refresh_token || !Number.isFinite(token.expires_at)) throw new Error('Token incompleto');
