@@ -32,7 +32,9 @@ Nunca coloque tokens, Client Secret, chave de cifragem ou segredos do Telegram n
 
 ## 3. Registrar a URL de retorno no DevCenter
 
-Na configuração de permissões/scopes do aplicativo no DevCenter, habilite `offline_access` (necessário para receber e renovar Refresh Tokens) e a permissão de leitura `read`. Se PKCE estiver habilitado no aplicativo, configure `MERCADOLIVRE_PKCE_ENABLED=true`; o Worker gera `code_challenge` S256 e envia `code_verifier` na troca do código. Se PKCE estiver desabilitado, não defina essa variável como `true`.\n\nDepois de saber o domínio `workers.dev` do Worker, cadastre no aplicativo do Mercado Livre a URL de retorno exatamente igual a:
+Na configuração de permissões/scopes do aplicativo no DevCenter, habilite `offline_access` (necessário para receber e renovar Refresh Tokens) e a permissão de leitura `read`. Se PKCE estiver habilitado no aplicativo, configure `MERCADOLIVRE_PKCE_ENABLED=true`; o Worker gera `code_challenge` S256 e envia `code_verifier` na troca do código. Se PKCE estiver desabilitado, não defina essa variável como `true`.
+
+Depois de saber o domínio `workers.dev` do Worker, cadastre no aplicativo do Mercado Livre a URL de retorno exatamente igual a:
 
 ```
 https://SEU-WORKER.workers.dev/oauth/callback
