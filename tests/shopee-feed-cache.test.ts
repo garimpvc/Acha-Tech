@@ -6,6 +6,7 @@ const row = (itemid: string, price = '39.99') => ({
   columns: JSON.stringify({ itemid, price, sale_price: '22.99', discount_percentage: 43 }),
 });
 const timestamp = '2026-12-22T12:00:00.000Z';
+const allowed = new Set(['101', '102', '103', '104', '201']);
 
 describe('commitShopeeFeedBatch', () => {
   it('grava registros e checkpoint correspondentes à fatia lida', () => {
@@ -13,7 +14,7 @@ describe('commitShopeeFeedBatch', () => {
     const result = commitShopeeFeedBatch(null, plan, [
       { offset: 0, rows: [row('101')] },
       { offset: 1, rows: [row('102')] },
-    ], timestamp);
+    ], timestamp, allowed);
     expect(Object.keys(result.cache.byItemId).sort()).toEqual(['101', '102']);
     expect(result.checkpoint).toEqual({ feedId: 'feed-A', nextOffset: 2, complete: true });
     expect(result.cache.scannedRows).toBe(2);
@@ -25,7 +26,7 @@ describe('commitShopeeFeedBatch', () => {
     const result = commitShopeeFeedBatch(null, plan, [
       { offset: 0, rows: [row('101', '39.99')] },
       { offset: 1, rows: [row('101', '35.99')] },
-    ], timestamp);
+    ], timestamp, allowed);
     expect(Object.keys(result.cache.byItemId)).toEqual(['101']);
     expect(result.cache.byItemId['101'].price).toBe('35.99');
     expect(result.duplicateItemIds).toBe(1);
@@ -33,9 +34,9 @@ describe('commitShopeeFeedBatch', () => {
 
   it('mantém cache anterior e acrescenta nova fatia', () => {
     const firstPlan = planShopeeFeedScan(null, 'feed-A', 4, { pageSize: 2, maxRowsPerRun: 2 });
-    const first = commitShopeeFeedBatch(null, firstPlan, [{ offset: 0, rows: [row('101'), row('102')] }], timestamp);
+    const first = commitShopeeFeedBatch(null, firstPlan, [{ offset: 0, rows: [row('101'), row('102')] }], timestamp, allowed);
     const nextPlan = planShopeeFeedScan(first.checkpoint, 'feed-A', 4, { pageSize: 2, maxRowsPerRun: 2 });
-    const second = commitShopeeFeedBatch(first.cache, nextPlan, [{ offset: 2, rows: [row('103'), row('104')] }], timestamp);
+    const second = commitShopeeFeedBatch(first.cache, nextPlan, [{ offset: 2, rows: [row('103'), row('104')] }], timestamp, allowed);
     expect(Object.keys(second.cache.byItemId).sort()).toEqual(['101', '102', '103', '104']);
     expect(second.cache.scannedRows).toBe(4);
   });
@@ -46,13 +47,13 @@ describe('commitShopeeFeedBatch', () => {
       scannedRows: 1, acceptedRows: 1, invalidRows: 0, duplicateItemIds: 0,
     };
     const plan = planShopeeFeedScan({ feedId: 'old', nextOffset: 1, complete: false }, 'new', 1, { pageSize: 1, maxRowsPerRun: 1 });
-    const result = commitShopeeFeedBatch(old, plan, [{ offset: 0, rows: [row('201')] }], timestamp);
+    const result = commitShopeeFeedBatch(old, plan, [{ offset: 0, rows: [row('201')] }], timestamp, allowed);
     expect(Object.keys(result.cache.byItemId)).toEqual(['201']);
   });
 
   it('não confirma checkpoint se uma página faltar ou estiver fora de ordem', () => {
     const plan = planShopeeFeedScan(null, 'feed-A', 2, { pageSize: 1, maxRowsPerRun: 2 });
-    expect(() => commitShopeeFeedBatch(null, plan, [{ offset: 1, rows: [row('102')] }], timestamp))
+    expect(() => commitShopeeFeedBatch(null, plan, [{ offset: 1, rows: [row('102')] }], timestamp, allowed))
       .toThrow('quantidade de páginas não corresponde ao plano');
     expect(() => commitShopeeFeedBatch(null, plan, [
       { offset: 1, rows: [row('102')] }, { offset: 0, rows: [row('101')] },
@@ -63,7 +64,7 @@ describe('commitShopeeFeedBatch', () => {
     const plan = planShopeeFeedScan(null, 'feed-A', 2, { pageSize: 2, maxRowsPerRun: 2 });
     const result = commitShopeeFeedBatch(null, plan, [{
       offset: 0, rows: [row('101'), { columns: '{inválido' }],
-    }], timestamp);
+    }], timestamp, allowed);
     expect(result.acceptedRows).toBe(1);
     expect(result.invalidRows).toBe(1);
     expect(result.cache.byItemId['101']).toBeDefined();
@@ -71,7 +72,7 @@ describe('commitShopeeFeedBatch', () => {
 
   it('consulta somente por itemId exato', () => {
     const plan = planShopeeFeedScan(null, 'feed-A', 1);
-    const result = commitShopeeFeedBatch(null, plan, [{ offset: 0, rows: [row('101')] }], timestamp);
+    const result = commitShopeeFeedBatch(null, plan, [{ offset: 0, rows: [row('101')] }], timestamp, allowed);
     expect(getShopeeFeedItem(result.cache, '101')?.itemId).toBe('101');
     expect(getShopeeFeedItem(result.cache, '0101')).toBeNull();
     expect(getShopeeFeedItem(null, '101')).toBeNull();
