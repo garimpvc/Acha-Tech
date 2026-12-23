@@ -50,6 +50,9 @@ const compactSample = (item) => ({
   discount_percentage: item.discount_percentage ?? null,
   modelIdCount: countIds(item.model_ids),
   modelNameCount: countIds(item.model_names),
+  shop_name: item.shop_name ?? null,
+  product_link: item.product_link ?? null,
+  product_short_link: item['product_short link'] ?? null,
 });
 
 for (let offset = start; offset < end; offset += 500) {
