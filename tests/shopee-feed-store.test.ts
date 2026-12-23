@@ -23,7 +23,7 @@ describe('encrypted Shopee feed state persistence', () => {
     const now = new Date('2026-12-22T12:00:00.000Z'), state = emptyState(now);
     const cache = {
       feedId: 'feed-A', updatedAt: now.toISOString(),
-      byItemId: { '123': { itemId: '123', price: 100, sale_price: 75, discount_percentage: 25 } },
+      byItemShopKey: { '123:9001': { itemId: '123', shopId: '9001', price: 100, sale_price: 75, discount_percentage: 25 } },
       scannedRows: 500, acceptedRows: 500, invalidRows: 0, duplicateItemIds: 0,
     };
     const checkpoint = { feedId: 'feed-A', nextOffset: 500, complete: false };
@@ -44,12 +44,12 @@ describe('encrypted Shopee feed state persistence', () => {
       offset: 0,
       rows: [{ columns: JSON.stringify({
         itemid: itemId, price: '100.00', sale_price: '75.00',
-        discount_percentage: 25, model_ids: '', model_names: '',
+        discount_percentage: 25, model_ids: '', model_names: '', product_link: `https://shopee.com.br/product/9001/${itemId}`,
       }) }],
     }], now.toISOString(), new Set([itemId]));
     await saveShopeeFeedSnapshot(path, state, committed.cache, committed.checkpoint, now.toISOString(), password);
     const restored = await loadState(path, password, now);
-    const cached = getShopeeFeedItem(restored.shopeeFeed.cache, itemId);
+    const cached = getShopeeFeedItem(restored.shopeeFeed.cache, itemId, '9001');
     expect(cached?.sale_price).toBe('75.00');
     expect(restored.shopeeFeed.checkpoint?.complete).toBe(true);
     const verified = verifyShopeeFeedPrices(cached!, {
