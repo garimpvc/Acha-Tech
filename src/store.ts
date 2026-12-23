@@ -14,6 +14,7 @@ export function emptyState(now: Date, demo = false): State {
     paused: { telegram: false, reason: null },
     consecutiveFailures: 0,
     catalog: { updatedAt: null, products: [] },
+    shopeeFeed: { cache: null, checkpoint: null, savedAt: null },
     queue: [],
     posts: [],
     schedule: { nextPostAt: null, day: null, countToday: 0 },
