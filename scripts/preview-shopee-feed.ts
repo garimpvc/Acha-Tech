@@ -1,4 +1,6 @@
+import { mkdir, writeFile } from 'node:fs/promises';
 import { ShopeeClient } from '../src/shopee.ts';
+import { downloadImage, renderCard } from '../src/card.ts';
 import { parseShopeeFeedRow } from '../src/shopee-feed-scan.ts';
 import { verifyShopeeFeedPrices } from '../src/shopee-feed-pricing.ts';
 
@@ -45,6 +47,7 @@ let verified = 0;
 let hidden = 0;
 let sellerMismatchChecks = 0;
 let apiErrors = 0;
+let cardGenerated = false;
 
 const matchesFeedSeller = (
   offer: { itemId?: string | number; shopId?: string | number },
@@ -94,6 +97,24 @@ for (let index = 0; index < candidates.length; index++) {
     if (result.verified && result.originalPrice !== null && result.discount > 0) {
       verified++;
       console.log(`PRÉVIA VERIFICADA: itemId ${item.itemId}; de R$ ${result.originalPrice.toFixed(2)} por R$ ${result.currentPrice.toFixed(2)} — desconto oficial Shopee: ${result.discount}%.`);
+      if (!cardGenerated) {
+        const image = await downloadImage(live.imageUrl ?? null);
+        const card = await renderCard({
+          brand: 'Garimpei pra Você',
+          brandColor: '#7C3AED',
+          name: live.productName?.trim() || `Produto Shopee ${item.itemId}`,
+          price: result.currentPrice,
+          originalPrice: result.originalPrice,
+          discount: result.discount,
+          rating: live.ratingStar == null ? null : Number(live.ratingStar),
+          sales: live.sales == null ? undefined : Number(live.sales),
+          image,
+        });
+        await mkdir('artifacts', { recursive: true });
+        await writeFile('artifacts/preview-shopee-card.jpg', card);
+        cardGenerated = true;
+        console.log(`ARTE REAL GERADA: artifacts/preview-shopee-card.jpg; imagem do produto ${image ? 'carregada' : 'indisponível (espaço neutro)'}.`);
+      }
     } else {
       hidden++;
       console.log(`PREÇO ANTERIOR OCULTO: itemId ${item.itemId}; motivo: ${result.reason}; preço atual consultado: R$ ${result.currentPrice.toFixed(2)}.`);
@@ -106,5 +127,5 @@ for (let index = 0; index < candidates.length; index++) {
 }
 
 console.log('4/4 RESUMO DA PRÉVIA (somente leitura):');
-console.log(`Candidatos testados: ${candidates.length}; vendedores confirmados: ${matched}; prévias verificadas: ${verified}; preços anteriores ocultos: ${hidden}; controles de vendedor divergente aprovados: ${sellerMismatchChecks}; falhas de consulta: ${apiErrors}.`);
+console.log(`Candidatos testados: ${candidates.length}; vendedores confirmados: ${matched}; prévias verificadas: ${verified}; preços anteriores ocultos: ${hidden}; controles de vendedor divergente aprovados: ${sellerMismatchChecks}; falhas de consulta: ${apiErrors}; arte gerada: ${cardGenerated ? 'sim' : 'não'}.`);
 console.log('Nenhuma mensagem foi publicada e nenhum estado do bot foi alterado.');
