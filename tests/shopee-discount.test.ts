@@ -23,13 +23,14 @@ describe('Desconto oficial da Shopee', () => {
       name: 'Produto',
       price: 69.9,
       originalPrice: 99.9,
-      discount: 30,
+      discount: 43,
       link: 'https://s.shopee.com.br/teste',
     });
 
     expect(caption).toContain('De R$ 99,90 por R$ 69,90');
     expect(caption).not.toContain('<s>');
-    expect(caption).toContain('30% de desconto');
+    expect(caption).toContain('43% de desconto');
+    expect(caption).not.toContain('30% de desconto');
   });
 
   it('não exibe desconto abaixo do limite mínimo e mantém o preço atual', () => {
