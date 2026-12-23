@@ -8,7 +8,7 @@ No Cloudflare, abra **Workers & Pages → KV → Create namespace** e crie um na
 
 Copie o ID do namespace e substitua `SUBSTITUA_PELO_ID_DO_NAMESPACE_KV` em `workers/mercadolivre-preview/wrangler.toml`. O binding deve permanecer com o nome exato `ML_OAUTH_KV`.
 
-O Worker grava o Access Token e Refresh Token nesse KV **cifrados com AES-GCM**. A chave de cifragem fica somente nos Secrets do Worker. O parâmetro `state` do OAuth também fica no KV por até 10 minutos e é apagado após o uso.
+O Worker grava o Access Token e Refresh Token nesse KV **cifrados com AES-GCM**. A chave de cifragem é derivada do Client Secret por HKDF-SHA-256 e nunca é armazenada no KV. O parâmetro `state` do OAuth também fica no KV por até 10 minutos e é apagado após o uso.
 
 ## 2. Configurar variáveis e Secrets
 
@@ -28,7 +28,7 @@ Em **Workers & Pages → garimpei-ml-preview → Settings → Variables and Secr
 
 Gere a chave de cifragem uma única vez, por exemplo, com `openssl rand -base64 32`. Guarde-a em local seguro: **não a regenere depois da autorização**, pois isso impediria a leitura dos tokens já cifrados.
 
-Nunca coloque tokens, Client Secret, chave de cifragem ou segredos do Telegram no código, no GitHub ou em mensagens.
+Nunca coloque tokens, Client Secret ou segredos do Telegram no código, no GitHub ou em mensagens. Não altere o Client Secret depois da autorização sem planejar uma nova autorização: ele também deriva a chave usada para decifrar os tokens salvos.
 
 ## 3. Registrar a URL de retorno no DevCenter
 
@@ -100,6 +100,6 @@ O link de afiliada original permanece na legenda. O link público alternativo é
 - O Worker só responde ao proprietário configurado e somente em conversa privada.
 - A autorização OAuth não publica ofertas, não acessa canais e não aprova produtos.
 - O Client Secret e os tokens não são devolvidos ao navegador nem enviados pelo Telegram.
-- Se a chave `ML_TOKEN_ENCRYPTION_KEY` for perdida ou alterada, será necessário remover o token salvo e autorizar novamente.
+- Se o Client Secret for alterado, os tokens armazenados não poderão mais ser decifrados; será necessário autorizar novamente.
 - O Worker usa webhook; não execute ao mesmo tempo o workflow antigo de polling para este mesmo token. Polling e webhook são modos mutuamente exclusivos no Telegram.
 - Para voltar temporariamente ao polling, remova o webhook com o método `deleteWebhook` da Bot API antes de executar o workflow antigo.
