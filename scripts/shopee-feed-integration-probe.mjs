@@ -3,7 +3,7 @@ import { readShopeeFeedBatch, verifyCachedShopeeItemPrice } from '../src/shopee-
 
 const appId = process.env.SHOPEE_APP_ID;
 const secret = process.env.SHOPEE_SECRET;
-const feedId = process.env.SHOPEE_FEED_ID ?? '428536169534861312_FULL_2026-12-21';
+const feedId = process.env.SHOPEE_FEED_ID?.trim() || '428536169534861312_FULL_2026-12-21';
 if (!appId || !secret) throw new Error('Credenciais Shopee ausentes para o teste de leitura real.');
 
 const client = new ShopeeClient(appId, secret);
