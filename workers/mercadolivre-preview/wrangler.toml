@@ -2,7 +2,11 @@ name = "garimpei-ml-preview"
 main = "src/index.ts"
 compatibility_date = "2026-12-19"
 workers_dev = true
-previews = {}
+
+[previews]
+[[previews.kv_namespaces]]
+binding = "ML_OAUTH_KV"
+id = "bd9cd612ad0f4e6ea1f481a1bffaec6f"
 
 # Namespace KV para estado OAuth de uso único e tokens cifrados com AES-GCM.
 [[kv_namespaces]]
