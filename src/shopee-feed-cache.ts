@@ -31,9 +31,9 @@ export interface ShopeeFeedCacheCommit {
 }
 
 /**
- * Aplica uma fatia de páginas de forma atômica em memória.
- * O chamador deve persistir cache e checkpoint juntos, em uma única gravação.
- * Em caso de página ausente/fora de ordem, lança erro e não retorna checkpoint.
+ * Aplica páginas consecutivas de forma atômica em memória.
+ * Uma resposta curta (menos que pageSize) encerra o feed, inclusive se vazia.
+ * Sem resposta curta, todas as páginas planejadas precisam estar presentes.
  */
 export function commitShopeeFeedBatch(
   previous: ShopeeFeedCache | null,
@@ -43,7 +43,8 @@ export function commitShopeeFeedBatch(
   allowedItemIds: ReadonlySet<string>,
 ): ShopeeFeedCacheCommit {
   if (!updatedAt || !Number.isFinite(Date.parse(updatedAt))) throw new Error('updatedAt inválido');
-  if (pages.length !== plan.offsets.length) throw new Error('quantidade de páginas não corresponde ao plano');
+  if (pages.length === 0 && plan.offsets.length > 0) throw new Error('nenhuma página recebida; checkpoint não confirmado');
+  if (pages.length > plan.offsets.length) throw new Error('páginas excedem o plano');
 
   const expected = [...plan.offsets];
   for (let index = 0; index < pages.length; index++) {
@@ -51,6 +52,19 @@ export function commitShopeeFeedBatch(
       throw new Error('páginas ausentes ou fora de ordem; checkpoint não confirmado');
     }
     if (!Array.isArray(pages[index].rows)) throw new Error('resposta de página inválida');
+    if (index < pages.length - 1 && pages[index].rows.length !== plan.pageSize) {
+      throw new Error('página curta antes do fim; checkpoint não confirmado');
+    }
+  }
+
+  const lastPage = pages[pages.length - 1];
+  const terminalPage = Boolean(lastPage && lastPage.rows.length < plan.pageSize);
+  if (pages.length !== plan.offsets.length && !terminalPage) {
+    throw new Error('quantidade de páginas não corresponde ao plano');
+  }
+  if (pages.length === plan.offsets.length && !terminalPage && plan.offsets.length > 0 &&
+      lastPage.offset + lastPage.rows.length !== plan.nextOffset) {
+    throw new Error('página final incompleta; checkpoint não confirmado');
   }
 
   const base: Record<string, ShopeeFeedItem> = plan.reset || !previous || previous.feedId !== plan.feedId
@@ -86,12 +100,15 @@ export function commitShopeeFeedBatch(
     duplicateItemIds: (plan.reset || !previous || previous.feedId !== plan.feedId ? 0 : previous.duplicateItemIds) + duplicateItemIds,
   };
 
+  const checkpointNextOffset = terminalPage
+    ? lastPage.offset + lastPage.rows.length
+    : plan.nextOffset;
   return {
     cache,
     checkpoint: {
       feedId: plan.feedId,
-      nextOffset: plan.nextOffset,
-      complete: plan.complete,
+      nextOffset: checkpointNextOffset,
+      complete: plan.complete || terminalPage,
       catalogKey: plan.catalogKey,
     },
     receivedRows,
