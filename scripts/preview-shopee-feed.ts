@@ -46,20 +46,28 @@ let hidden = 0;
 let sellerMismatchChecks = 0;
 let apiErrors = 0;
 
+const matchesFeedSeller = (
+  offer: { itemId?: string | number; shopId?: string | number },
+  expected: { itemId: string; shopId: string },
+) => String(offer.itemId ?? '') === expected.itemId
+  && String(offer.shopId ?? '') === expected.shopId;
+
 for (let index = 0; index < candidates.length; index++) {
   const item = candidates[index];
   console.log(`3/4 Consultando candidato ${index + 1}/${candidates.length} (itemId ${item.itemId})...`);
   try {
     const offers = await client.productOffers({ itemId: item.itemId, page: 1, limit: 50 });
-    const live = offers.find((offer) =>
-      String(offer.itemId) === item.itemId && String(offer.shopId ?? '') === item.shopId,
-    );
+    const live = offers.find((offer) => matchesFeedSeller(offer, item));
 
-    // Controle negativo: o mesmo item não pode ser aceito sob um vendedor diferente.
-    const wrongSeller = offers.find((offer) =>
-      String(offer.itemId) === item.itemId && String(offer.shopId ?? '') === '__seller_mismatch_test__',
-    );
-    if (!wrongSeller) sellerMismatchChecks++;
+    // Controle negativo local: mesmo item com shopId alterado deve ser rejeitado.
+    const syntheticWrongSeller = {
+      itemId: item.itemId,
+      shopId: `${item.shopId}__mismatch`,
+    };
+    if (matchesFeedSeller(syntheticWrongSeller, item)) {
+      throw new Error('Falha no controle negativo de vendedor divergente.');
+    }
+    sellerMismatchChecks++;
 
     if (!live) {
       hidden++;
