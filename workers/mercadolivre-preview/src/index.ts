@@ -275,7 +275,7 @@ async function handleMessage(env: Env, update: TelegramUpdate) {
   if (command === '/mlautorizar') {
     try {
       const authorizationUrl = await beginMercadoLivreAuthorization(env, ownerId);
-      await send(env, ownerId, '🔐 <b>Autorizar Mercado Livre</b>\n\nAbra este link e entre na conta que deseja conectar. O link expira em 10 minutos e só pode ser usado uma vez:\n' + authorizationUrl + '\n\nDepois da autorização, você receberá a confirmação aqui. Nenhuma oferta será publicada.');
+      await send(env, ownerId, '🔐 <b>Autorizar Mercado Livre</b>\n\nAbra este link e entre na conta que deseja conectar. O link expira em 10 minutos e só pode ser usado uma vez:\n' + escapeHtml(authorizationUrl) + '\n\nDepois da autorização, você receberá a confirmação aqui. Nenhuma oferta será publicada.');
     } catch (error) {
       await send(env, ownerId, '⚠️ ' + escapeHtml(error instanceof Error ? error.message : 'Não consegui iniciar a autorização.'));
     }
@@ -300,7 +300,7 @@ async function handleMessage(env: Env, update: TelegramUpdate) {
       'Agora você pode enviar somente o link curto de afiliada do Mercado Livre — sem comando.',
       'Se o link curto não identificar o anúncio ou retornar HTTP 403, envie o link curto, uma barra vertical (|) e o link público do anúncio.',
       '',
-      '🔒 Este bot apenas consulta e mostra prévias. Não aprova nem publica ofertas.',
+      '🔒 Este bot apenas consulta e mostra prévias. Não aprova nem publica ofertas.',\n      '🔐 /mlautorizar — conectar sua conta Mercado Livre; /mlstatus — verificar a conexão.',
     ].join('\n'));
     return;
   }
