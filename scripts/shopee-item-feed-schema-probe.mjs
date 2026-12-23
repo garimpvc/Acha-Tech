@@ -118,33 +118,37 @@ for (let offset = start; offset < end; offset += 500) {
 }
 
 const liveComparisons = [];
-for (const itemId of ['46806113236', '22597644465', '22597665689', '22597922499', '22597981206', '22697613009']) {
+for (const itemId of ['46806113236']) {
   const query = `{ productOfferV2(itemId: ${itemId}, page: 1, limit: 1) { nodes { itemId productName priceMin priceMax priceDiscountRate shopId shopName } } }`;
   const payload = JSON.stringify({ query });
   const timestamp = Math.floor(Date.now() / 1000);
   const signature = createHash('sha256').update(`${appId}${timestamp}${payload}${secret}`).digest('hex');
-  const response = await fetch('https://open-api.affiliate.shopee.com.br/graphql', {
-    method: 'POST',
-    headers: {
-      'Content-Type': 'application/json',
-      Authorization: `SHA256 Credential=${appId}, Timestamp=${timestamp}, Signature=${signature}`,
-    },
-    body: payload,
-  });
-  const body = await response.json();
-  if (body.errors?.length) {
-    liveComparisons.push({ itemId, errors: body.errors.map((error) => ({ message: error.message, code: error.extensions?.code })) });
-  } else {
-    const offer = body.data?.productOfferV2?.nodes?.[0] ?? null;
-    liveComparisons.push(offer ? {
-      itemId,
-      shopId: offer.shopId ?? null,
-      shopName: offer.shopName ?? null,
-      priceMin: offer.priceMin,
-      priceMax: offer.priceMax,
-      priceDiscountRate: offer.priceDiscountRate,
-    } : { itemId, offer: null });
+  try {
+    const response = await fetch('https://open-api.affiliate.shopee.com.br/graphql', {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        Authorization: `SHA256 Credential=${appId}, Timestamp=${timestamp}, Signature=${signature}`,
+      },
+      body: payload,
+      signal: AbortSignal.timeout(15000),
+    });
+    const body = await response.json();
+    if (body.errors?.length) {
+      liveComparisons.push({ itemId, errors: body.errors.map((error) => ({ message: error.message, code: error.extensions?.code })) });
+    } else {
+      const offer = body.data?.productOfferV2?.nodes?.[0] ?? null;
+      liveComparisons.push(offer ? {
+        itemId,
+        shopId: offer.shopId ?? null,
+        shopName: offer.shopName ?? null,
+        priceMin: offer.priceMin,
+        priceMax: offer.priceMax,
+        priceDiscountRate: offer.priceDiscountRate,
+      } : { itemId, offer: null });
+    }
+  } catch (error) {
+    liveComparisons.push({ itemId, requestError: error instanceof Error ? error.message : String(error) });
   }
 }
-
 console.log(JSON.stringify({ httpStatus: lastStatus, range: { start, end }, counters, samples, liveComparisons, errors }, null, 2));
