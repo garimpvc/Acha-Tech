@@ -12,24 +12,25 @@ export interface ShopeeFeedScanPlan {
   complete: boolean;
   reset: boolean;
   catalogKey: string;
+  pageSize: number;
 }
 
 /**
- * Planeja uma fatia determinística da leitura do feed FULL.
- * O chamador só deve persistir nextOffset depois de todas as páginas da fatia
- * terem sido lidas e gravadas com sucesso.
+ * Planeja uma fatia determinística do feed FULL.
+ * totalRows pode ser null: a API não informa o total; nesse caso o fim
+ * é detectado pela primeira página com menos registros que pageSize.
  */
 export function planShopeeFeedScan(
   previous: ShopeeFeedScanState | null,
   feedId: string,
-  totalRows: number,
+  totalRows: number | null,
   options: { pageSize?: number; maxRowsPerRun?: number; catalogKey?: string } = {},
 ): ShopeeFeedScanPlan {
   const pageSize = options.pageSize ?? 500;
   const maxRowsPerRun = options.maxRowsPerRun ?? 5_000;
 
   if (!feedId.trim()) throw new Error('feedId obrigatório');
-  if (!Number.isInteger(totalRows) || totalRows < 0) throw new Error('totalRows inválido');
+  if (totalRows !== null && (!Number.isInteger(totalRows) || totalRows < 0)) throw new Error('totalRows inválido');
   if (!Number.isInteger(pageSize) || pageSize < 1) throw new Error('pageSize inválido');
   if (!Number.isInteger(maxRowsPerRun) || maxRowsPerRun < pageSize) {
     throw new Error('maxRowsPerRun deve ser pelo menos pageSize');
@@ -40,11 +41,11 @@ export function planShopeeFeedScan(
   const start = previous === null || previous.feedId !== feedId || previous.complete || (previous.catalogKey ?? '') !== catalogKey
     ? 0
     : previous.nextOffset;
-  if (!Number.isInteger(start) || start < 0 || start > totalRows) {
+  if (!Number.isInteger(start) || start < 0 || (totalRows !== null && start > totalRows)) {
     throw new Error('nextOffset inválido para este feed');
   }
 
-  const end = Math.min(totalRows, start + maxRowsPerRun);
+  const end = totalRows === null ? start + maxRowsPerRun : Math.min(totalRows, start + maxRowsPerRun);
   const offsets: number[] = [];
   for (let offset = start; offset < end; offset += pageSize) offsets.push(offset);
 
@@ -52,9 +53,10 @@ export function planShopeeFeedScan(
     feedId,
     offsets,
     nextOffset: end,
-    complete: end >= totalRows,
+    complete: totalRows !== null && end >= totalRows,
     reset,
     catalogKey,
+    pageSize,
   };
 }
 
