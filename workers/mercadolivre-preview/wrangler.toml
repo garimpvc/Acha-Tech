@@ -6,7 +6,7 @@ workers_dev = true
 [previews]
 [[previews.kv_namespaces]]
 binding = "ML_OAUTH_KV"
-id = "bd9cd612ad0f4e6ea1f481a1bffaec6f"
+id = "17579d301f1f4f86bb15ab69c507e7a6"
 
 [previews.observability]
 enabled = true
