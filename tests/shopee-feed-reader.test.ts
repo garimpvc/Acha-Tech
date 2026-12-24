@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { readShopeeFeedBatch, auditCachedShopeeItemPrice } from '../src/shopee-feed-reader.ts';
-import { resolveShopeeDisplayPrices } from '../src/shopee-feed-pricing.ts';
+import { resolveShopeeDisplayPrices, shopeeAuditLogLevel } from '../src/shopee-feed-pricing.ts';
 import type { ShopeeClient } from '../src/shopee.ts';
 
 describe('readShopeeFeedBatch', () => {
@@ -45,6 +45,17 @@ describe('readShopeeFeedBatch', () => {
     expect(queries[0]).toContain('offset: 0');
     expect(queries[1]).toContain('offset: 500');
     expect(second.checkpoint).toMatchObject({ nextOffset: 500, complete: true, catalogKey });
+  });
+});
+
+describe('Shopee audit log level', () => {
+  it('treats verified offers with no discount as normal information', () => {
+    expect(shopeeAuditLogLevel(true)).toBe('info');
+  });
+
+  it('keeps failed or missing verification as a warning', () => {
+    expect(shopeeAuditLogLevel(false)).toBe('aviso');
+    expect(shopeeAuditLogLevel(undefined)).toBe('aviso');
   });
 });
 
