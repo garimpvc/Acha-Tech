@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { readShopeeFeedBatch, auditCachedShopeeItemPrice } from '../src/shopee-feed-reader.ts';
+import { resolveShopeeDisplayPrices } from '../src/shopee-feed-pricing.ts';
 import type { ShopeeClient } from '../src/shopee.ts';
 
 describe('readShopeeFeedBatch', () => {
@@ -126,4 +127,65 @@ describe('auditCachedShopeeItemPrice', () => {
     const result = await auditCachedShopeeItemPrice(makeClient(null), makeCache(), '123', '456');
     expect(result).toMatchObject({ status: 'live-offer-not-found', live: null, verification: null });
   });
+
+  it('não libera preço anterior quando o Feed contém múltiplas variações', async () => {
+    const result = await auditCachedShopeeItemPrice(makeClient({
+      priceMin: '29.99',
+      priceMax: '29.99',
+      priceDiscountRate: 25,
+    }), makeCache({ model_ids: '[101,102]' }), '123', '456');
+
+    expect(result.status).toBe('multiple-models');
+    expect(result.verification).toMatchObject({
+      verified: false,
+      reason: 'multiple-models',
+      originalPrice: null,
+    });
+  });
+
+  it('não associa a oferta ao produto quando a loja retornada é diferente', async () => {
+    const result = await auditCachedShopeeItemPrice(makeClient({
+      shopId: '999',
+      priceMin: '29.99',
+      priceMax: '29.99',
+      priceDiscountRate: 25,
+    }), makeCache(), '123', '456');
+
+    expect(result).toMatchObject({
+      status: 'live-offer-not-found',
+      live: null,
+      verification: null,
+    });
+  });
+
+  it('preserva o desconto da API e oculta preço anterior sem validação', () => {
+    expect(resolveShopeeDisplayPrices(37, null)).toEqual({
+      originalPrice: null,
+      discount: 37,
+    });
+    expect(resolveShopeeDisplayPrices(37, {
+      currentPrice: 29.99,
+      originalPrice: null,
+      discount: 37,
+      verified: false,
+      reason: 'discount-mismatch',
+    })).toEqual({
+      originalPrice: null,
+      discount: 37,
+    });
+  });
+
+  it('não inventa preço anterior quando a validação confirma ausência de desconto', () => {
+    expect(resolveShopeeDisplayPrices(0, {
+      currentPrice: 29.99,
+      originalPrice: null,
+      discount: 0,
+      verified: true,
+      reason: 'no-discount',
+    })).toEqual({
+      originalPrice: null,
+      discount: 0,
+    });
+  });
+
 });
