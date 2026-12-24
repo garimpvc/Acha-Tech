@@ -10,7 +10,7 @@ import { shouldPost, pickCandidates, registerPost } from './scheduler.ts';
 import { buildCaption, escapeHtml, pickHook } from './copy.ts';
 import { downloadImage, renderCard } from './card.ts';
 import { enrichShopee } from './shopeelink.ts';
-import { readShopeeFeedBatch, verifyCachedShopeeItemPrice } from './shopee-feed-reader.ts';
+import { readShopeeFeedBatch, auditCachedShopeeItemPrice } from './shopee-feed-reader.ts';
 import { resolveShopeeDisplayPrices } from './shopee-feed-pricing.ts';
 import { makeShopeeCatalogKey } from './shopee-feed-scan.ts';
 import { APP_TAG, fetchReport } from './reports.ts';
@@ -290,13 +290,20 @@ async function postShopee(
   p.originalPrice = null;
   if (shopee && p.shopId) {
     try {
-      const verified = await verifyCachedShopeeItemPrice(shopee, state.shopeeFeed?.cache ?? null, p.itemId, p.shopId);
-      if (verified) p.price = verified.currentPrice;
+      const audit = await auditCachedShopeeItemPrice(shopee, state.shopeeFeed?.cache ?? null, p.itemId, p.shopId);
+      const verified = audit.verification;
       const displayPrices = resolveShopeeDisplayPrices(p.discount, verified);
+      if (verified) p.price = verified.currentPrice;
       p.originalPrice = displayPrices.originalPrice;
       p.discount = displayPrices.discount;
+      log(
+        state,
+        verified?.verified && verified.reason === 'verified' ? 'info' : 'aviso',
+        `Auditoria de preço Shopee ${p.itemId}/${p.shopId}: status=${audit.status}; API=${JSON.stringify(audit.live)}; Feed=${JSON.stringify(audit.feed)}; validação=${verified?.reason ?? 'not-verified'}; preço anterior exibido=${p.originalPrice ?? 'não'}; desconto exibido=${p.discount}%.`,
+        now,
+      );
     } catch (e) {
-      log(state, 'aviso', `Não foi possível confirmar o preço da oferta ${p.itemId}/${p.shopId}; preço anterior oculto: ${(e as Error).message}`, now);
+      log(state, 'aviso', `Auditoria de preço Shopee falhou para ${p.itemId}/${p.shopId}; preço anterior oculto: ${(e as Error).message}`, now);
     }
   }
 
