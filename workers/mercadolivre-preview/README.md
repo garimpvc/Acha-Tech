@@ -4,16 +4,13 @@ Este Worker é um ambiente de **teste privado de prévias**. Não tem comandos d
 
 ## 1. Armazenamento KV isolado
 
-O binding `ML_OAUTH_KV` usa namespaces separados para evitar que os testes do Preview compartilhem tokens OAuth com a configuração de produção:
+O binding `ML_OAUTH_KV` deste Worker dedicado usa exclusivamente o namespace `garimpei-ml-preview-oauth`:
 
 | Ambiente | Namespace | ID |
 | --- | --- | --- |
-| Preview deste Worker | `garimpei-ml-preview-oauth` | `17579d301f1f4f86bb15ab69c507e7a6` |
-| Produção / configuração principal | `garimpei-ml-oauth` | `bd9cd612ad0f4e6ea1f481a1bffaec6f` |
+| Worker dedicado `garimpei-ml-preview` e seus Previews de branch | `garimpei-ml-preview-oauth` | `17579d301f1f4f86bb15ab69c507e7a6` |
 
-O arquivo `wrangler.toml` vincula o namespace exclusivo de Preview em `[previews.kv_namespaces]` e mantém o namespace principal em `[[kv_namespaces]]`. **Não reutilize o ID de produção na vinculação de Preview.**
-
-O Worker grava o Access Token e Refresh Token nesse KV **cifrados com AES-GCM**. A chave de cifragem é derivada do Client Secret por HKDF-SHA-256 e nunca é armazenada no KV. O parâmetro `state` do OAuth também fica no KV por até 10 minutos e é apagado após o uso.
+Tanto o binding principal `[[kv_namespaces]]` quanto o binding de Previews `[previews.kv_namespaces]` apontam para esse namespace isolado. O namespace principal `garimpei-ml-oauth` (`bd9cd612ad0f4e6ea1f481a1bffaec6f`) não é referenciado pela configuração deste Worker.
 
 O Worker grava o Access Token e Refresh Token nesse KV **cifrados com AES-GCM**. A chave de cifragem é derivada do Client Secret por HKDF-SHA-256 e nunca é armazenada no KV. O parâmetro `state` do OAuth também fica no KV por até 10 minutos e é apagado após o uso.
 
@@ -32,7 +29,6 @@ Em **Workers & Pages → garimpei-ml-preview → Settings → Variables and Secr
 | `MERCADOLIVRE_REDIRECT_URI` | Variable | URL HTTPS exata do Worker terminando em `/oauth/callback` |
 | `MERCADOLIVRE_PKCE_ENABLED` | Variable (opcional) | `true` somente se PKCE estiver habilitado no DevCenter; caso contrário, deixe ausente ou use `false` |
 
-
 Nunca coloque tokens, Client Secret ou segredos do Telegram no código, no GitHub ou em mensagens. Não altere o Client Secret depois da autorização sem planejar uma nova autorização: ele também deriva a chave usada para decifrar os tokens salvos.
 
 ## 3. Registrar a URL de retorno no DevCenter
@@ -49,7 +45,9 @@ Os dois valores precisam ser idênticos. Use HTTPS e não acrescente barra final
 
 ## 4. Deploy e webhook do Telegram
 
-No terminal, na pasta do repositório, depois de substituir o ID do KV:
+O deploy deste arquivo atualiza somente o Worker dedicado `garimpei-ml-preview`, que usa o KV isolado acima. Não use a configuração principal de outro Worker e não execute deploy da Shopee.
+
+Depois de revisar a configuração e autorizar explicitamente o deploy, o comando é:
 
 ```bash
 npx wrangler login
@@ -59,13 +57,13 @@ npx wrangler deploy --config workers/mercadolivre-preview/wrangler.toml
 O endereço `workers.dev` exibido pelo deploy é a URL pública do Worker. Confira:
 
 ```
-https://SEU-WORKER.workers.dev/health
+https://garimpei-ml-preview.marinagp2012.workers.dev/health
 ```
 
 Depois de configurar os segredos do Telegram, configure o webhook uma única vez:
 
 ```bash
-curl -X POST "https://SEU-WORKER.workers.dev/setup" \
+curl -X POST "https://garimpei-ml-preview.marinagp2012.workers.dev/setup" \
   -H "Authorization: Bearer SEU_SETUP_SECRET"
 ```
 
