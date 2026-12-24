@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { readShopeeFeedBatch } from '../src/shopee-feed-reader.ts';
+import { readShopeeFeedBatch, auditCachedShopeeItemPrice } from '../src/shopee-feed-reader.ts';
 import type { ShopeeClient } from '../src/shopee.ts';
 
 describe('readShopeeFeedBatch', () => {
@@ -44,5 +44,48 @@ describe('readShopeeFeedBatch', () => {
     expect(queries[0]).toContain('offset: 0');
     expect(queries[1]).toContain('offset: 500');
     expect(second.checkpoint).toMatchObject({ nextOffset: 500, complete: true, catalogKey });
+  });
+});
+
+
+describe('auditCachedShopeeItemPrice', () => {
+  it('retorna os valores brutos do Feed e da API junto ao motivo da validação', async () => {
+    const cache = {
+      feedId: 'feed-A',
+      updatedAt: '2026-12-24T12:00:00.000Z',
+      byItemShopKey: {
+        '123:456': {
+          itemId: '123',
+          shopId: '456',
+          price: '39.99',
+          sale_price: '29.99',
+          discount_percentage: 25,
+        },
+      },
+      scannedRows: 1,
+      acceptedRows: 1,
+      invalidRows: 0,
+      duplicateItemIds: 0,
+    };
+    const fakeClient = {
+      productOffers: async () => [{
+        itemId: '123',
+        shopId: '456',
+        priceMin: '29.99',
+        priceMax: '29.99',
+        priceDiscountRate: 25,
+      }],
+    } as unknown as ShopeeClient;
+
+    const result = await auditCachedShopeeItemPrice(fakeClient, cache, '123', '456');
+    expect(result.status).toBe('verified');
+    expect(result.feed).toMatchObject({ price: '39.99', sale_price: '29.99', discount_percentage: 25 });
+    expect(result.live).toMatchObject({ priceMin: '29.99', priceMax: '29.99', priceDiscountRate: 25 });
+    expect(result.verification).toMatchObject({ verified: true, reason: 'verified', originalPrice: 39.99 });
+  });
+
+  it('identifica quando o produto não está associado no Feed', async () => {
+    const result = await auditCachedShopeeItemPrice({} as ShopeeClient, null, '123', '456');
+    expect(result).toMatchObject({ status: 'feed-not-found', feed: null, live: null, verification: null });
   });
 });
