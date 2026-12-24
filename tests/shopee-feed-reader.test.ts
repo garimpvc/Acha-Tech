@@ -47,45 +47,83 @@ describe('readShopeeFeedBatch', () => {
   });
 });
 
-
 describe('auditCachedShopeeItemPrice', () => {
-  it('retorna os valores brutos do Feed e da API junto ao motivo da validação', async () => {
-    const cache = {
-      feedId: 'feed-A',
-      updatedAt: '2026-12-24T12:00:00.000Z',
-      byItemShopKey: {
-        '123:456': {
-          itemId: '123',
-          shopId: '456',
-          price: '39.99',
-          sale_price: '29.99',
-          discount_percentage: 25,
-        },
-      },
-      scannedRows: 1,
-      acceptedRows: 1,
-      invalidRows: 0,
-      duplicateItemIds: 0,
-    };
-    const fakeClient = {
-      productOffers: async () => [{
+  const makeCache = (overrides: Record<string, unknown> = {}) => ({
+    feedId: 'feed-A',
+    updatedAt: '2026-12-24T12:00:00.000Z',
+    byItemShopKey: {
+      '123:456': {
         itemId: '123',
         shopId: '456',
-        priceMin: '29.99',
-        priceMax: '29.99',
-        priceDiscountRate: 25,
-      }],
-    } as unknown as ShopeeClient;
+        price: '39.99',
+        sale_price: '29.99',
+        discount_percentage: 25,
+        ...overrides,
+      },
+    },
+    scannedRows: 1,
+    acceptedRows: 1,
+    invalidRows: 0,
+    duplicateItemIds: 0,
+  });
 
-    const result = await auditCachedShopeeItemPrice(fakeClient, cache, '123', '456');
+  const makeClient = (offer: Record<string, unknown> | null) => ({
+    productOffers: async () => offer ? [{ itemId: '123', shopId: '456', ...offer }] : [],
+  }) as unknown as ShopeeClient;
+
+  it('registra os valores brutos e classifica uma oferta validada', async () => {
+    const result = await auditCachedShopeeItemPrice(makeClient({
+      priceMin: '29.99',
+      priceMax: '29.99',
+      priceDiscountRate: 25,
+    }), makeCache(), '123', '456');
+
     expect(result.status).toBe('verified');
     expect(result.feed).toMatchObject({ price: '39.99', sale_price: '29.99', discount_percentage: 25 });
     expect(result.live).toMatchObject({ priceMin: '29.99', priceMax: '29.99', priceDiscountRate: 25 });
     expect(result.verification).toMatchObject({ verified: true, reason: 'verified', originalPrice: 39.99 });
   });
 
+  it('classifica divergência de preço sem chamar a oferta de verificada', async () => {
+    const result = await auditCachedShopeeItemPrice(makeClient({
+      priceMin: '31.99',
+      priceMax: '31.99',
+      priceDiscountRate: 25,
+    }), makeCache(), '123', '456');
+
+    expect(result.status).toBe('live-price-mismatch');
+    expect(result.verification).toMatchObject({ verified: false, reason: 'live-price-mismatch', originalPrice: null });
+  });
+
+  it('classifica divergência percentual', async () => {
+    const result = await auditCachedShopeeItemPrice(makeClient({
+      priceMin: '29.99',
+      priceMax: '29.99',
+      priceDiscountRate: 20,
+    }), makeCache(), '123', '456');
+
+    expect(result.status).toBe('discount-mismatch');
+    expect(result.verification).toMatchObject({ verified: false, reason: 'discount-mismatch' });
+  });
+
+  it('identifica ausência de desconto sem liberar preço anterior', async () => {
+    const result = await auditCachedShopeeItemPrice(makeClient({
+      priceMin: '29.99',
+      priceMax: '29.99',
+      priceDiscountRate: 0,
+    }), makeCache({ price: '29.99', sale_price: '29.99', discount_percentage: 0 }), '123', '456');
+
+    expect(result.status).toBe('no-discount');
+    expect(result.verification).toMatchObject({ verified: true, reason: 'no-discount', originalPrice: null });
+  });
+
   it('identifica quando o produto não está associado no Feed', async () => {
     const result = await auditCachedShopeeItemPrice({} as ShopeeClient, null, '123', '456');
     expect(result).toMatchObject({ status: 'feed-not-found', feed: null, live: null, verification: null });
+  });
+
+  it('identifica quando a oferta não aparece na consulta ao vivo', async () => {
+    const result = await auditCachedShopeeItemPrice(makeClient(null), makeCache(), '123', '456');
+    expect(result).toMatchObject({ status: 'live-offer-not-found', live: null, verification: null });
   });
 });
