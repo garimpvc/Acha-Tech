@@ -11,7 +11,7 @@ import { buildCaption, escapeHtml, pickHook } from './copy.ts';
 import { downloadImage, renderCard } from './card.ts';
 import { enrichShopee } from './shopeelink.ts';
 import { readShopeeFeedBatch, auditCachedShopeeItemPrice } from './shopee-feed-reader.ts';
-import { resolveShopeeDisplayPrices } from './shopee-feed-pricing.ts';
+import { resolveShopeeDisplayPrices, shopeeAuditLogLevel } from './shopee-feed-pricing.ts';
 import { makeShopeeCatalogKey } from './shopee-feed-scan.ts';
 import { APP_TAG, fetchReport } from './reports.ts';
 import { handleUpdates, ownerOf, reportText } from './bot.ts';
@@ -298,7 +298,7 @@ async function postShopee(
       p.discount = displayPrices.discount;
       log(
         state,
-        verified?.verified && verified.reason === 'verified' ? 'info' : 'aviso',
+        shopeeAuditLogLevel(verified?.verified),
         `Auditoria de preço Shopee ${p.itemId}/${p.shopId}: status=${audit.status}; API=${JSON.stringify(audit.live)}; Feed=${JSON.stringify(audit.feed)}; validação=${verified?.reason ?? 'not-verified'}; preço anterior exibido=${p.originalPrice ?? 'não'}; desconto exibido=${p.discount}%.`,
         now,
       );
