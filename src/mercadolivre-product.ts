@@ -215,10 +215,10 @@ function findProductObjects(html: string): Record<string, unknown>[] {
     for (const item of collectObjects(root, [])) {
       const type = item['@type'];
       const id = [item.id, item.item_id, item.itemId, item.catalog_product_id]
-        .find(value => typeof value === 'string' && /^MLB-?\\d{6,}$/i.test(value));
+        .find(value => typeof value === 'string' && /^MLB-?\d{6,}$/i.test(value));
       const productUrl = [item.permalink, item.url, item.link, item.href]
         .find(value => typeof value === 'string' && /mercadolivre\\.com\\.br/i.test(value) &&
-          /MLB-?\\d{6,}/i.test(value));
+          /MLB-?\d{6,}/i.test(value));
       const hasProductData = item.price !== undefined || item.pictures !== undefined ||
         item.thumbnail !== undefined || item.image !== undefined || item.secure_thumbnail !== undefined;
       // Páginas sociais/listas do Mercado Livre podem embutir os cards como
