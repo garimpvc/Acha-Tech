@@ -16,7 +16,7 @@ enabled = true
 invocation_logs = true
 persist = true
 
-# Namespace KV para estado OAuth de uso único e tokens cifrados com AES-GCM.
+# Namespace KV isolado do Worker dedicado de prévias do Mercado Livre.
 [[kv_namespaces]]
 binding = "ML_OAUTH_KV"
-id = "bd9cd612ad0f4e6ea1f481a1bffaec6f"
+id = "17579d301f1f4f86bb15ab69c507e7a6"
