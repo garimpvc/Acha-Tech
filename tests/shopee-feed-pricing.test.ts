@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { resolveShopeeDisplayPrices, verifyShopeeFeedPrices } from '../src/shopee-feed-pricing.ts';
+import { isShopeeFeedCacheFresh, resolveShopeeDisplayPrices, verifyShopeeFeedPrices } from '../src/shopee-feed-pricing.ts';
 describe('Validação isolada de preços do feed FULL Shopee', () => {
   it('libera preço anterior quando feed e consulta ao vivo coincidem', () => {
     expect(verifyShopeeFeedPrices({ price: '39.99', sale_price: '22.99', discount_percentage: 43, model_ids: '', model_names: '' }, { priceMin: '22.99', priceMax: '22.99', priceDiscountRate: 43 })).toEqual({ currentPrice: 22.99, originalPrice: 39.99, discount: 43, verified: true, reason: 'verified' });
@@ -54,5 +54,25 @@ describe('Exibição independente do desconto e do preço anterior', () => {
   });
   it('não inventa desconto se a própria API ao vivo não informa percentual', () => {
     expect(resolveShopeeDisplayPrices(0, null)).toEqual({ originalPrice: null, discount: 0 });
+  });
+});
+
+describe('Validade do cache do Feed Shopee', () => {
+  const now = new Date('2026-12-24T18:00:00.000Z');
+
+  it('aceita cache dentro da janela de atualização', () => {
+    expect(isShopeeFeedCacheFresh('2026-12-24T17:30:00.000Z', now, 2)).toBe(true);
+  });
+
+  it('rejeita cache vencido, ausente, inválido ou com data futura', () => {
+    expect(isShopeeFeedCacheFresh('2026-12-24T15:00:00.000Z', now, 2)).toBe(false);
+    expect(isShopeeFeedCacheFresh(null, now, 2)).toBe(false);
+    expect(isShopeeFeedCacheFresh('data-inválida', now, 2)).toBe(false);
+    expect(isShopeeFeedCacheFresh('2026-12-24T19:00:00.000Z', now, 2)).toBe(false);
+  });
+
+  it('rejeita janela de atualização inválida', () => {
+    expect(isShopeeFeedCacheFresh('2026-12-24T17:30:00.000Z', now, 0)).toBe(false);
+    expect(isShopeeFeedCacheFresh('2026-12-24T17:30:00.000Z', now, -1)).toBe(false);
   });
 });
