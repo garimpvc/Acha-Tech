@@ -414,12 +414,71 @@ export default {
       return new Response('Cloudflare preview worker online', { status: 200 });
     }
 
+    if (url.pathname === '/diagnostics/webhook' && request.method === 'GET') {
+      if (!env.SETUP_SECRET || request.headers.get('authorization') !== `Bearer ${env.SETUP_SECRET}`) {
+        return new Response('Unauthorized', { status: 401 });
+      }
+      if (!env.TELEGRAM_BOT_TOKEN) {
+        return Response.json({ ok: false, error: 'Missing Telegram bot token' }, { status: 503 });
+      }
+      try {
+        const response = await fetch(`https://api.telegram.org/bot${env.TELEGRAM_BOT_TOKEN}/getWebhookInfo`, {
+          method: 'GET',
+          signal: AbortSignal.timeout(10_000),
+        });
+        const data = await response.json() as {
+          ok?: boolean;
+          description?: string;
+          result?: {
+            url?: string;
+            has_custom_certificate?: boolean;
+            pending_update_count?: number;
+            last_error_date?: number;
+            last_error_message?: string;
+            max_connections?: number;
+            allowed_updates?: string[];
+          };
+        };
+        if (!response.ok || !data.ok || !data.result) {
+          return Response.json({ ok: false, error: data.description || 'Telegram getWebhookInfo failed' }, { status: 502 });
+        }
+        const info = data.result;
+        let webhook = '';
+        if (info.url) {
+          try {
+            const parsed = new URL(info.url);
+            webhook = parsed.origin + parsed.pathname;
+          } catch {
+            webhook = 'URL configurada, mas inválida';
+          }
+        }
+        return Response.json({
+          ok: true,
+          webhook,
+          pending_update_count: info.pending_update_count ?? 0,
+          last_error_date: info.last_error_date ?? null,
+          last_error_message: info.last_error_message ?? null,
+          max_connections: info.max_connections ?? null,
+          allowed_updates: info.allowed_updates ?? [],
+        });
+      } catch (error) {
+        console.error('[webhook-diagnostics] Telegram API request failed', error instanceof Error ? error.message : 'unknown error');
+        return Response.json({ ok: false, error: 'Não foi possível consultar o estado do webhook no Telegram.' }, { status: 502 });
+      }
+    }
+
     if (url.pathname === '/setup' && request.method === 'POST') {
       if (!env.SETUP_SECRET || request.headers.get('authorization') !== `Bearer ${env.SETUP_SECRET}`) {
         return new Response('Unauthorized', { status: 401 });
       }
       if (!env.TELEGRAM_BOT_TOKEN || !env.WEBHOOK_SECRET) {
         return new Response('Missing Telegram configuration', { status: 503 });
+      }
+      if (!/^[A-Za-z0-9_-]{1,256}$/.test(env.WEBHOOK_SECRET)) {
+        return Response.json({
+          ok: false,
+          error: 'WEBHOOK_SECRET inválido: use de 1 a 256 caracteres, somente letras, números, "_" ou "-".',
+        }, { status: 503 });
       }
       const webhookUrl = `${url.origin}/webhook`;
       try {
@@ -458,11 +517,12 @@ export default {
       }
       try {
         await handleMessage(env, update);
-      } catch {
-        // Return success to Telegram after a handled update to avoid endless retries.
-        // User-visible failures are sent by handleMessage whenever possible.
+        return new Response('ok');
+      } catch (error) {
+        console.error('[webhook] update processing failed', error instanceof Error ? error.message : 'unknown error');
+        // Telegram deve tentar novamente quando o processamento falhar.
+        return new Response('Webhook processing failed', { status: 500 });
       }
-      return new Response('ok');
     }
 
     return new Response('Not found', { status: 404 });
