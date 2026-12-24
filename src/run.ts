@@ -11,7 +11,7 @@ import { buildCaption, escapeHtml, pickHook } from './copy.ts';
 import { downloadImage, renderCard } from './card.ts';
 import { enrichShopee } from './shopeelink.ts';
 import { readShopeeFeedBatch, auditCachedShopeeItemPrice } from './shopee-feed-reader.ts';
-import { resolveShopeeDisplayPrices, shopeeAuditLogLevel } from './shopee-feed-pricing.ts';
+import { isShopeeFeedCacheFresh, resolveShopeeDisplayPrices, shopeeAuditLogLevel } from './shopee-feed-pricing.ts';
 import { makeShopeeCatalogKey } from './shopee-feed-scan.ts';
 import { APP_TAG, fetchReport } from './reports.ts';
 import { handleUpdates, ownerOf, reportText } from './bot.ts';
@@ -290,7 +290,13 @@ async function postShopee(
   p.originalPrice = null;
   if (shopee && p.shopId) {
     try {
-      const audit = await auditCachedShopeeItemPrice(shopee, state.shopeeFeed?.cache ?? null, p.itemId, p.shopId);
+      // Cache vencido (inclusive após falha de atualização) nunca valida preço anterior.
+      const feedCache = isShopeeFeedCacheFresh(
+        state.shopeeFeed?.savedAt,
+        now,
+        config.catalogo.atualizarACadaHoras,
+      ) ? state.shopeeFeed?.cache ?? null : null;
+      const audit = await auditCachedShopeeItemPrice(shopee, feedCache, p.itemId, p.shopId);
       const verified = audit.verification;
       const displayPrices = resolveShopeeDisplayPrices(p.discount, verified);
       if (verified) p.price = verified.currentPrice;
