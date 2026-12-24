@@ -12,6 +12,13 @@ const percentage=(v:unknown):number|null=>{if(v===null||v===undefined||v==='')re
 const modelCount=(v:unknown):number=>{if(v===null||v===undefined||v==='')return 0;if(Array.isArray(v))return v.filter(x=>x!==null&&x!==undefined&&String(x).trim()!=='').length;const s=String(v).trim();if(!s)return 0;if(s.startsWith('[')){try{const a:unknown=JSON.parse(s);if(Array.isArray(a))return a.filter(x=>x!==null&&x!==undefined&&String(x).trim()!=='').length;}catch{/* parse delimiters below */}}return s.replace(/^\[|\]$/g,'').replace(/["']/g,'').split(/[,;|]/).map(x=>x.trim()).filter(Boolean).length;};
 const sameMoney=(a:number,b:number)=>Math.abs(a-b)<=0.01;
 
+/** Cache fora da janela de atualização não pode validar preço anterior. */
+export function isShopeeFeedCacheFresh(savedAt: string | null | undefined, now: Date, maxAgeHours: number): boolean {
+ if (!savedAt || !Number.isFinite(Date.parse(savedAt)) || !Number.isFinite(maxAgeHours) || maxAgeHours <= 0) return false;
+ const ageMs = now.getTime() - Date.parse(savedAt);
+ return ageMs >= 0 && ageMs < maxAgeHours * 60 * 60 * 1000;
+}
+
 /** Mantém o desconto da API ao vivo; o preço anterior exige validação completa do Feed. */
 export function resolveShopeeDisplayPrices(liveDiscount: number, feed: VerifiedShopeePrices | null): ShopeeDisplayPrices {
  return {
