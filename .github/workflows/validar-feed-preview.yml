@@ -2,6 +2,7 @@ name: Validar prévia de preço Shopee (somente leitura)
 # Consulta apenas APIs de leitura; não publica no Telegram.
 
 on:
+  workflow_dispatch:
   pull_request:
     branches: [main]
     paths:
