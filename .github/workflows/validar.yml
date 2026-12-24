@@ -44,5 +44,5 @@ jobs:
         run: npm ci --no-audit --no-fund
       - name: Verificar tipos TypeScript
         run: npm run typecheck
-      - name: Executar somente os testes OAuth do Mercado Livre
-        run: npm run test:ml-oauth
+      - name: Executar testes isolados do Mercado Livre
+        run: npx vitest run tests/mercadolivre-oauth.test.ts tests/mercadolivre-product.test.ts
