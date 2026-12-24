@@ -157,6 +157,70 @@ describe('OAuth do Mercado Livre — Worker privado', () => {
     expect(fetchMock).not.toHaveBeenCalled();
   });
 
+  it('expõe diagnóstico do webhook somente com SETUP_SECRET e sem query da URL', async () => {
+    const fetchMock = vi.fn(async () => Response.json({
+      ok: true,
+      result: {
+        url: 'https://example.workers.dev/webhook?secret=nao-expor',
+        pending_update_count: 2,
+        last_error_date: 123,
+        last_error_message: 'Wrong response from the webhook: 502',
+        max_connections: 40,
+        allowed_updates: ['message'],
+      },
+    }));
+    vi.stubGlobal('fetch', fetchMock);
+
+    const unauthorized = await worker.fetch(
+      new Request('https://example.workers.dev/diagnostics/webhook'),
+      env() as any,
+    );
+    expect(unauthorized.status).toBe(401);
+    expect(fetchMock).not.toHaveBeenCalled();
+
+    const response = await worker.fetch(new Request('https://example.workers.dev/diagnostics/webhook', {
+      headers: { authorization: 'Bearer test-setup-secret' },
+    }), env() as any);
+    expect(response.status).toBe(200);
+    expect(fetchMock).toHaveBeenCalledWith(
+      'https://api.telegram.org/bottest-telegram-token/getWebhookInfo',
+      expect.objectContaining({ method: 'GET' }),
+    );
+    const body = await response.json() as Record<string, unknown>;
+    expect(body.webhook).toBe('https://example.workers.dev/webhook');
+    expect(body.pending_update_count).toBe(2);
+    expect(body.last_error_message).toBe('Wrong response from the webhook: 502');
+    expect(JSON.stringify(body)).not.toContain('nao-expor');
+  });
+
+  it('retorna 500 quando o processamento do webhook falha para permitir nova tentativa', async () => {
+    vi.stubGlobal('fetch', vi.fn(async () => {
+      throw new Error('Telegram temporariamente indisponível');
+    }));
+    const errorSpy = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+
+    const response = await worker.fetch(webhook('/mlstatus'), env() as any);
+    expect(response.status).toBe(500);
+    expect(await response.text()).toBe('Webhook processing failed');
+    expect(errorSpy).toHaveBeenCalledWith(
+      '[webhook] update processing failed',
+      'Telegram temporariamente indisponível',
+    );
+  });
+
+  it('rejeita WEBHOOK_SECRET fora do formato aceito pelo Telegram', async () => {
+    const invalidEnv = { ...env(), WEBHOOK_SECRET: 'segredo com espaços' };
+    const fetchMock = vi.fn();
+    vi.stubGlobal('fetch', fetchMock);
+    const response = await worker.fetch(new Request('https://example.workers.dev/setup', {
+      method: 'POST',
+      headers: { authorization: 'Bearer test-setup-secret' },
+    }), invalidEnv as any);
+    expect(response.status).toBe(503);
+    expect(await response.text()).toContain('WEBHOOK_SECRET inválido');
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
+
   it('bloqueia webhook sem o segredo configurado', async () => {
     const response = await worker.fetch(new Request('https://example.workers.dev/webhook', {
       method: 'POST',
