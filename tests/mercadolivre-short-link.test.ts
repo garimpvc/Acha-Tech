@@ -101,6 +101,18 @@ describe('resolvedor de link curto do Mercado Livre', () => {
     expect(result.productUrl).toBe('https://www.mercadolivre.com.br/p/MLB765432');
   });
 
+  it('encontra ID numérico em item_id na página intermediária', async () => {
+    const fetcher = async (url: string) => url === 'https://meli.la/abc'
+      ? new Response(null, { status: 302, headers: { location: 'https://www.mercadolivre.com.br/social/abc' } })
+      : new Response('<script>window.__STATE__ = {"item_id":7654321,"title":"Produto compartilhado"}</script>', {
+          status: 200, headers: { 'content-type': 'text/html' },
+        });
+
+    const result = await resolveMercadoLivreAffiliateShortLink('https://meli.la/abc', fetcher);
+    expect(result.productUrl).toBe('https://www.mercadolivre.com.br/p/MLB7654321');
+    expect(result.affiliateUrl).toBe('https://meli.la/abc');
+  });
+
   it('rejeita página intermediária genérica sem ID ou URL de anúncio', async () => {
     const fetcher = async (url: string) => url === 'https://meli.la/abc'
       ? new Response(null, { status: 302, headers: { location: 'https://www.mercadolivre.com.br/social/compartilhar' } })
