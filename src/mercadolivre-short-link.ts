@@ -49,8 +49,16 @@ function extractProductUrlFromLandingPage(html: string, landingUrl: URL): string
 
   if (preferred.some((candidate) => /\bMLB-?\d{6,}\b/i.test(candidate))) return null;
 
-  const id = source.match(/\bMLB-?(\d{6,})\b/i)?.[1];
-  return id ? new URL('/p/MLB' + id, 'https://www.mercadolivre.com.br').toString() : null;
+  const mlbId = source.match(/\bMLB-?(\d{6,})\b/i)?.[1];
+  if (mlbId) return new URL('/p/MLB' + mlbId, 'https://www.mercadolivre.com.br').toString();
+
+  // Algumas páginas de compartilhamento serializam o identificador como número
+  // puro em item_id/itemId, sem o prefixo MLB. Só confiar nesses campos nomeados
+  // para não confundir preços, contagens ou outros números da página com um anúncio.
+  const numericItemId = source.match(/["'](?:item_id|itemId)["']\s*:\s*["']?(\d{6,})["']?/i)?.[1];
+  return numericItemId
+    ? new URL('/p/MLB' + numericItemId, 'https://www.mercadolivre.com.br').toString()
+    : null;
 }
 
 /**
