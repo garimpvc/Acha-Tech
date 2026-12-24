@@ -14,7 +14,8 @@
     "test:shopee": "vitest run tests/core.test.ts tests/shopee-discount.test.ts tests/shopee-feed-pricing.test.ts tests/shopee-feed-cache.test.ts tests/shopee-feed-scan.test.ts tests/shopee-feed-reader.test.ts",
     "typecheck": "tsc --noEmit",
     "typecheck:shopee": "tsc --noEmit -p tsconfig.shopee.json",
-    "preview": "node scripts/preview.mjs"
+    "preview": "node scripts/preview.mjs",
+    "preview:shopee": "tsx scripts/preview-shopee-product.ts"
   },
   "dependencies": {
     "sharp": "^0.34.5"
