@@ -5,7 +5,6 @@ import { resolveShopeeDisplayPrices } from '../src/shopee-feed-pricing.ts';
 import { buildCaption, pickHook } from '../src/copy.ts';
 
 const shortLink = 'https://s.shopee.com.br/115Uwpx7XY';
-const expectedName = 'Brinquedo Squishy de Queijo Antiestresse, Bloco Macio para Apertar, Brinquedo Sensorial, Presente Criativo Infantil';
 
 for (const key of ['SHOPEE_APP_ID', 'SHOPEE_SECRET']) {
   if (!process.env[key]?.trim()) throw new Error(`Segredo ausente: ${key}. Nenhuma publicação foi feita.`);
@@ -28,8 +27,23 @@ let offers = page.itemId
   : [];
 
 if (!offers.length) {
-  console.log('ID não obtido pelo redirecionamento; tentando localizar pela descrição do produto na API de afiliados.');
-  offers = await client.productOffers({ keyword: 'squishy queijo', page: 1, limit: 50 });
+  console.log('ID não obtido pelo redirecionamento; tentando buscas curtas compatíveis com o padrão já usado pelo catálogo.');
+  const searches = ['squishy queijo', 'squishy', 'brinquedo squishy queijo'];
+  const seen = new Set<string>();
+  for (const keyword of searches) {
+    for (const sortType of [2, 5]) {
+      try {
+        const found = await client.productOffers({ keyword, sortType, page: 1, limit: 50 });
+        for (const item of found) {
+          const key = String(item.itemId ?? '') + ':' + String(item.shopId ?? '');
+          if (!seen.has(key)) { seen.add(key); offers.push(item); }
+        }
+        console.log('Busca concluída: termo ' + keyword + ' / ordenação ' + sortType + ' / ' + found.length + ' oferta(s).');
+      } catch (error) {
+        console.log('Busca indisponível: termo ' + keyword + ' / ordenação ' + sortType + ' / ' + (error as Error).message);
+      }
+    }
+  }
 }
 
 const norm = (s: string) => s.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
