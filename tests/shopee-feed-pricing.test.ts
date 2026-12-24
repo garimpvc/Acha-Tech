@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { verifyShopeeFeedPrices } from '../src/shopee-feed-pricing.ts';
+import { resolveShopeeDisplayPrices, verifyShopeeFeedPrices } from '../src/shopee-feed-pricing.ts';
 describe('Validação isolada de preços do feed FULL Shopee', () => {
   it('libera preço anterior quando feed e consulta ao vivo coincidem', () => {
     expect(verifyShopeeFeedPrices({ price: '39.99', sale_price: '22.99', discount_percentage: 43, model_ids: '', model_names: '' }, { priceMin: '22.99', priceMax: '22.99', priceDiscountRate: 43 })).toEqual({ currentPrice: 22.99, originalPrice: 39.99, discount: 43, verified: true, reason: 'verified' });
@@ -31,5 +31,28 @@ describe('Validação isolada de preços do feed FULL Shopee', () => {
   it('rejeita campos ausentes ou inválidos', () => {
     const result = verifyShopeeFeedPrices({ price: null, sale_price: '22.99', discount_percentage: 43 }, { priceMin: '22.99', priceMax: '22.99', priceDiscountRate: 43 });
     expect(result.originalPrice).toBeNull(); expect(result.reason).toBe('invalid-price');
+  });
+});
+
+describe('Exibição independente do desconto e do preço anterior', () => {
+  it('mantém o percentual da API ao vivo quando o Feed não tem correspondência', () => {
+    expect(resolveShopeeDisplayPrices(35, null)).toEqual({ originalPrice: null, discount: 35 });
+  });
+  it('mantém o percentual ao vivo e oculta o preço anterior quando o Feed diverge', () => {
+    const feed = verifyShopeeFeedPrices(
+      { price: '39.99', sale_price: '22.99', discount_percentage: 43 },
+      { priceMin: '22.99', priceMax: '22.99', priceDiscountRate: 35 },
+    );
+    expect(resolveShopeeDisplayPrices(35, feed)).toEqual({ originalPrice: null, discount: 35 });
+  });
+  it('só libera o preço anterior com confirmação completa do Feed', () => {
+    const feed = verifyShopeeFeedPrices(
+      { price: '39.99', sale_price: '22.99', discount_percentage: 43 },
+      { priceMin: '22.99', priceMax: '22.99', priceDiscountRate: 43 },
+    );
+    expect(resolveShopeeDisplayPrices(43, feed)).toEqual({ originalPrice: 39.99, discount: 43 });
+  });
+  it('não inventa desconto se a própria API ao vivo não informa percentual', () => {
+    expect(resolveShopeeDisplayPrices(0, null)).toEqual({ originalPrice: null, discount: 0 });
   });
 });

@@ -11,6 +11,7 @@ import { buildCaption, escapeHtml, pickHook } from './copy.ts';
 import { downloadImage, renderCard } from './card.ts';
 import { enrichShopee } from './shopeelink.ts';
 import { readShopeeFeedBatch, verifyCachedShopeeItemPrice } from './shopee-feed-reader.ts';
+import { resolveShopeeDisplayPrices } from './shopee-feed-pricing.ts';
 import { makeShopeeCatalogKey } from './shopee-feed-scan.ts';
 import { APP_TAG, fetchReport } from './reports.ts';
 import { handleUpdates, ownerOf, reportText } from './bot.ts';
@@ -287,15 +288,13 @@ async function postShopee(
 
   // Preço anterior só é liberado quando feed e API ao vivo confirmam o mesmo item e vendedor.
   p.originalPrice = null;
-  p.discount = 0;
   if (shopee && p.shopId) {
     try {
       const verified = await verifyCachedShopeeItemPrice(shopee, state.shopeeFeed?.cache ?? null, p.itemId, p.shopId);
-      if (verified) {
-        p.price = verified.currentPrice;
-        p.originalPrice = verified.verified ? verified.originalPrice : null;
-        p.discount = verified.discount;
-      }
+      if (verified) p.price = verified.currentPrice;
+      const displayPrices = resolveShopeeDisplayPrices(p.discount, verified);
+      p.originalPrice = displayPrices.originalPrice;
+      p.discount = displayPrices.discount;
     } catch (e) {
       log(state, 'aviso', `Não foi possível confirmar o preço da oferta ${p.itemId}/${p.shopId}; preço anterior oculto: ${(e as Error).message}`, now);
     }
