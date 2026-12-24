@@ -37,7 +37,15 @@ export interface ShopeePricingAudit {
   feed: { price: unknown; sale_price: unknown; discount_percentage: unknown; model_ids?: unknown; model_names?: unknown } | null;
   live: { priceMin: unknown; priceMax: unknown; priceDiscountRate: unknown } | null;
   verification: VerifiedShopeePrices | null;
-  status: 'verified' | 'feed-not-found' | 'live-offer-not-found';
+  status:
+    | 'verified'
+    | 'no-discount'
+    | 'live-price-mismatch'
+    | 'discount-mismatch'
+    | 'multiple-models'
+    | 'invalid-price'
+    | 'feed-not-found'
+    | 'live-offer-not-found';
 }
 
 export async function auditCachedShopeeItemPrice(
@@ -64,11 +72,12 @@ export async function auditCachedShopeeItemPrice(
     priceMax: live.priceMax,
     priceDiscountRate: live.priceDiscountRate,
   };
+  const verification = verifyShopeeFeedPrices(feedItem, livePrices);
   return {
     feed,
     live: livePrices,
-    verification: verifyShopeeFeedPrices(feedItem, livePrices),
-    status: 'verified',
+    verification,
+    status: verification.reason,
   };
 }
 
