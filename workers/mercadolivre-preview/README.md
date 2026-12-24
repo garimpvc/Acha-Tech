@@ -2,11 +2,18 @@
 
 Este Worker é um ambiente de **teste privado de prévias**. Não tem comandos de aprovação, cancelamento ou publicação e não acessa os canais. A autorização OAuth serve somente para consultar dados pela API oficial do Mercado Livre.
 
-## 1. Criar o armazenamento KV
+## 1. Armazenamento KV isolado
 
-O namespace `garimpei-ml-oauth` já foi criado e está vinculado ao Worker pelo binding `ML_OAUTH_KV`. O ID configurado em `workers/mercadolivre-preview/wrangler.toml` é `bd9cd612ad0f4e6ea1f481a1bffaec6f`.
+O binding `ML_OAUTH_KV` usa namespaces separados para evitar que os testes do Preview compartilhem tokens OAuth com a configuração de produção:
 
-**Não crie outro namespace nem substitua esse ID** durante a configuração atual. Se futuramente for necessário recriar o KV, atualize o ID no arquivo e no binding do Worker de forma coordenada.
+| Ambiente | Namespace | ID |
+| --- | --- | --- |
+| Preview deste Worker | `garimpei-ml-preview-oauth` | `17579d301f1f4f86bb15ab69c507e7a6` |
+| Produção / configuração principal | `garimpei-ml-oauth` | `bd9cd612ad0f4e6ea1f481a1bffaec6f` |
+
+O arquivo `wrangler.toml` vincula o namespace exclusivo de Preview em `[previews.kv_namespaces]` e mantém o namespace principal em `[[kv_namespaces]]`. **Não reutilize o ID de produção na vinculação de Preview.**
+
+O Worker grava o Access Token e Refresh Token nesse KV **cifrados com AES-GCM**. A chave de cifragem é derivada do Client Secret por HKDF-SHA-256 e nunca é armazenada no KV. O parâmetro `state` do OAuth também fica no KV por até 10 minutos e é apagado após o uso.
 
 O Worker grava o Access Token e Refresh Token nesse KV **cifrados com AES-GCM**. A chave de cifragem é derivada do Client Secret por HKDF-SHA-256 e nunca é armazenada no KV. O parâmetro `state` do OAuth também fica no KV por até 10 minutos e é apagado após o uso.
 
