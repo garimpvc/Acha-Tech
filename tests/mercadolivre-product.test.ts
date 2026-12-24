@@ -305,6 +305,26 @@ describe('extração pública do Mercado Livre', () => {
     });
   });
 
+  it('extrai o primeiro produto de cards embutidos em página social', () => {
+    const html = `
+      <script type="application/json">
+        {"items":[
+          {"item_id":"MLB7654321","title":"Organizador Infantil com 6 Gavetas",
+           "price":{"amount":89.9},"original_price":119.9,
+           "thumbnail":"https://http2.mlstatic.com/organizador.webp",
+           "permalink":"https://www.mercadolivre.com.br/organizador/p/MLB7654321"}
+        ]}
+      </script>
+    `;
+    expect(parseMercadoLivreProductHtml(html)).toMatchObject({
+      name: 'Organizador Infantil com 6 Gavetas',
+      price: 89.9,
+      originalPrice: 119.9,
+      niche: 'infantil',
+      image: 'https://http2.mlstatic.com/organizador.webp',
+    });
+  });
+
   it('bloqueia HTML sem nome identificável, inclusive a página genérica em espanhol', () => {
     expect(() => parseMercadoLivreProductHtml('<html><title>Mercado Livre</title></html>'))
       .toThrow('identificar o nome do produto');
