@@ -28,7 +28,7 @@ let offers = page.itemId
 
 if (!offers.length) {
   console.log('ID não obtido pelo redirecionamento; tentando buscas curtas compatíveis com o padrão já usado pelo catálogo.');
-  const searches = ['squishy queijo', 'squishy', 'brinquedo squishy queijo'];
+  const searches = ['squishy queijo', 'squishy', 'brinquedo squishy queijo', 'bloco macio para apertar', 'brinquedo sensorial', 'presente criativo infantil', 'squishy queijo antiestresse'];
   const seen = new Set<string>();
   for (const keyword of searches) {
     for (const sortType of [2, 5]) {
