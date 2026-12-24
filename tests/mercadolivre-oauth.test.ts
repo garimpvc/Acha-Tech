@@ -32,7 +32,7 @@ function webhook(text: string) {
 }
 
 describe('OAuth do Mercado Livre — Worker privado', () => {
-  afterEach(() => vi.unstubAllGlobals());
+  afterEach(() => { vi.unstubAllGlobals(); vi.restoreAllMocks(); });
 
   it('gera URL de autorização com state e PKCE S256, solicitando apenas leitura e acesso offline', async () => {
     const kv = new MemoryKV();
