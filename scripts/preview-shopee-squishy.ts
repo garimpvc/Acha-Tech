@@ -47,13 +47,10 @@ if (!offers.length) {
 }
 
 const norm = (s: string) => s.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
-const tokens = ['squishy', 'queijo'];
-const candidates = offers.filter(o => {
-  const name = norm(o.productName ?? '');
-  return tokens.every(token => name.includes(token));
-});
+const expectedTitle = norm('Brinquedo Squishy de Queijo Antiestresse, Bloco Macio para Apertar, Brinquedo Sensorial, Presente Criativo Infantil');
+const candidates = offers.filter(o => norm(o.productName ?? '') === expectedTitle);
 
-console.log(`Ofertas retornadas pela API: ${offers.length}; candidatas que correspondem aos termos distintivos: ${candidates.length}`);
+console.log(`Ofertas retornadas pela API: ${offers.length}; candidatas que coincidem exatamente com o título publicado: ${candidates.length}`);
 for (const c of candidates.slice(0, 10)) {
   console.log('CANDIDATA', JSON.stringify({
     name: c.productName ?? null,
