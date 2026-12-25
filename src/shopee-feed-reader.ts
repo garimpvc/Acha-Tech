@@ -42,6 +42,7 @@ export interface ShopeePricingAudit {
     | 'no-discount'
     | 'live-price-mismatch'
     | 'discount-mismatch'
+    | 'discount-math-mismatch'
     | 'multiple-models'
     | 'invalid-price'
     | 'feed-not-found'
