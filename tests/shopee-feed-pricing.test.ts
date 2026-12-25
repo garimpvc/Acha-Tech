@@ -26,6 +26,14 @@ describe('Validação isolada de preços e descontos do Feed FULL Shopee', () =>
     expect(result).toMatchObject({ originalPrice: 100, discount: 20, verified: true });
   });
 
+  it('interpreta taxa inteira de 1 como 1%, não como 100%', () => {
+    const result = verifyShopeeFeedPrices(
+      { price: '100', sale_price: '99', discount_percentage: 1 },
+      { priceMin: '99', priceMax: '99', priceDiscountRate: 1 },
+    );
+    expect(result).toMatchObject({ originalPrice: null, discount: 0, verified: true, reason: 'no-discount' });
+  });
+
   it('não libera preço anterior para produto com vários modelos', () => {
     const result = verifyShopeeFeedPrices(
       { price: '50', sale_price: '30', discount_percentage: 40, model_ids: '11,12', model_names: 'P,M' },
