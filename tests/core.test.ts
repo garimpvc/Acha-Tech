@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { createHash } from 'node:crypto';
 import { signShopee, ShopeeClient } from '../src/shopee.ts';
-import { normalizeOffer, passesFilters, scoreProduct, matchesNiche, classifyInfantProduct, reclassifyCachedCatalog } from '../src/catalog.ts';
+import { normalizeOffer, passesFilters, scoreProduct, matchesNiche, classifyInfantProduct, reclassifyCachedCatalog, catalogSearchPlan } from '../src/catalog.ts';
 import { inWindow, localDay } from '../src/time.ts';
 import { open, seal } from '../src/crypto.ts';
 import { buildCaption, pickHook } from '../src/copy.ts';
@@ -138,6 +138,26 @@ describe('Shopee', () => {
     const link = await client.shortLink('https://shopee.com.br/p/1', ['acha-tech', 'tg', 'casa inteligente', 'p1', 'x', 'extra']);
     expect(link).toBe('https://s.shopee.com.br/abc');
     expect(body).toContain('[\\"achatech\\",\\"tg\\",\\"casainteligente\\",\\"p1\\",\\"x\\"]');
+  });
+});
+
+describe('Descoberta ampliada da Shopee', () => {
+  it('alterna as ordenações para descobrir relevância, vendas, preços e comissão', () => {
+    const a = catalogSearchPlan(new Date('2026-12-23T00:00:00Z'), 0);
+    const b = catalogSearchPlan(new Date('2026-12-23T04:00:00Z'), 0);
+    const c = catalogSearchPlan(new Date('2026-12-23T08:00:00Z'), 0);
+    expect(a.map(x => x.sortType)).toEqual([1, 2]);
+    expect(b.map(x => x.sortType)).toEqual([3, 4]);
+    expect(c.map(x => x.sortType)).toEqual([5, 1]);
+    expect(new Set([...a, ...b, ...c].map(x => x.sortType))).toEqual(new Set([1, 2, 3, 4, 5]));
+  });
+
+  it('alterna páginas sem aumentar a quantidade de consultas por palavra-chave', () => {
+    const plan = catalogSearchPlan(new Date('2026-12-23T00:00:00Z'), 0);
+    expect(plan).toHaveLength(2);
+    expect(plan.every(x => x.page === 1 || x.page === 2)).toBe(true);
+    expect(catalogSearchPlan(new Date('2026-12-23T00:00:00Z'), 0))
+      .not.toEqual(catalogSearchPlan(new Date('2026-12-23T00:00:00Z'), 1));
   });
 });
 
