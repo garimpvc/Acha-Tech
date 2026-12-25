@@ -290,8 +290,9 @@ async function postShopee(
     return null;
   }
 
-  // Preço anterior só é liberado quando feed e API ao vivo confirmam o mesmo item e vendedor.
+  // Preço anterior e desconto começam bloqueados; só a auditoria completa pode liberá-los.
   p.originalPrice = null;
+  p.discount = 0;
   if (shopee && p.shopId) {
     try {
       // Cache vencido (inclusive após falha de atualização) nunca valida preço anterior.
