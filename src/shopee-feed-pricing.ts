@@ -9,7 +9,7 @@ export function shopeeAuditLogLevel(verified: boolean | undefined): 'info' | 'av
 }
 const amount=(v:unknown):number|null=>{if(v===null||v===undefined||(typeof v==='string'&&v.trim()===''))return null;const n=typeof v==='number'?v:Number(String(v).trim().replace(',','.'));return Number.isFinite(n)&&n>=0?Math.round(n*100)/100:null;};
 const percentage=(v:unknown):number|null=>{if(v===null||v===undefined||(typeof v==='string'&&v.trim()===''))return null;let n=typeof v==='number'?v:Number(String(v).trim().replace(',','.'));if(!Number.isFinite(n))return null;if(n>0&&n<1)n*=100;return n>=0&&n<=100?n:null;};
-const modelCount=(v:unknown):number=>{if(v===null||v===undefined||v==='')return 0;if(Array.isArray(v))return v.filter(x=>x!==null&&x!==undefined&&String(x).trim()!=='').length;const s=String(v).trim();if(!s)return 0;if(s.startsWith('[')){try{const a:unknown=JSON.parse(s);if(Array.isArray(a))return a.filter(x=>x!==null&&x!==undefined&&String(x).trim()!=='').length;}catch{/* parse delimiters below */}}return s.replace(/^\[|\]$/g,'').replace(/["']/g,'').split(/[,;|]/).map(x=>x.trim()).filter(Boolean).length;};
+const modelCount=(v:unknown):number=>{if(v===null||v===undefined||v==='')return 0;if(Array.isArray(v))return v.filter(x=>x!==null&&x!==undefined&&String(x).trim()!=='').length;const s=String(v).trim();if(!s)return 0;if(s.startsWith('[')){try{const a:unknown=JSON.parse(s);if(Array.isArray(a))return a.filter(x=>x!==null&&x!==undefined&&String(x).trim()!=='').length;}catch{/* parse delimiters below */}}return s.replace(/^\\[|\\]$/g,'').replace(/["']/g,'').split(/[,;|]/).map(x=>x.trim()).filter(Boolean).length;};
 const sameMoney=(a:number,b:number)=>Math.abs(a-b)<=0.01;
 /** A Shopee pode arredondar o percentual; aceitamos até 1 ponto percentual de diferença. */
 const sameRate=(a:number,b:number)=>Math.abs(a-b)<=1;
@@ -22,7 +22,7 @@ export function isShopeeFeedCacheFresh(savedAt: string | null | undefined, now: 
 }
 
 /**
- * Sem linha correspondente no Feed, preserva o percentual informado pela API ao vivo.
+ * Sem linha correspondente no Feed, não exibe desconto nem preço anterior.
  * Quando há Feed, só exibe desconto se Feed, API e cálculo entre preço original e atual
  * forem coerentes. Uma divergência explícita não pode voltar a exibir o percentual da API.
  */
