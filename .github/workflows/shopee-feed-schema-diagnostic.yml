@@ -1,0 +1,33 @@
+name: Shopee feed schema diagnostic (read-only)
+
+on:
+  push:
+    branches:
+      - test/shopee-api-price-preview
+    paths:
+      - "scripts/shopee-feed-schema-diagnostic.ts"
+      - ".github/workflows/shopee-feed-schema-diagnostic.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  inspect-schema:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Setup Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - name: Install dependencies
+        run: npm ci
+      - name: Inspect Shopee GraphQL schema (read-only)
+        env:
+          SHOPEE_APP_ID: ${{ secrets.SHOPEE_APP_ID }}
+          SHOPEE_SECRET: ${{ secrets.SHOPEE_SECRET }}
+        run: npx tsx scripts/shopee-feed-schema-diagnostic.ts

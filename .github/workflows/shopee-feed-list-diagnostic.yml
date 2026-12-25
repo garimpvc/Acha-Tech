@@ -1,0 +1,26 @@
+name: Shopee feed list diagnostic (read-only)
+
+on:
+  push:
+    branches:
+      - test/shopee-api-price-preview
+    paths:
+      - 'scripts/shopee-feed-list-diagnostic.ts'
+      - '.github/workflows/shopee-feed-list-diagnostic.yml'
+  workflow_dispatch:
+
+jobs:
+  list-feeds:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - name: List feed metadata only
+        run: npx tsx scripts/shopee-feed-list-diagnostic.ts
+        env:
+          SHOPEE_APP_ID: ${{ secrets.SHOPEE_APP_ID }}
+          SHOPEE_SECRET: ${{ secrets.SHOPEE_SECRET }}
