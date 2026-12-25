@@ -1,5 +1,5 @@
 export interface ShopeeFeedScanState { feedId: string; nextOffset: number; complete: boolean; catalogKey?: string; }
-export interface ShopeeFeedScanPlan { feedId: string; offsets: number[]; nextOffset: number; complete: boolean; reset: boolean; catalogKey: string; pageSize: number; }
+export interface ShopeeFeedScanPlan { feedId: string; offsets: number[]; nextOffset: number; complete: boolean; reset: boolean; catalogKey: string; pageSize: number; totalRows: number | null; }
 export function planShopeeFeedScan(previous: ShopeeFeedScanState | null, feedId: string, totalRows: number | null, options: { pageSize?: number; maxRowsPerRun?: number; catalogKey?: string } = {}): ShopeeFeedScanPlan {
   const pageSize=options.pageSize??500, maxRowsPerRun=options.maxRowsPerRun??5000;
   if(!feedId.trim()) throw new Error('feedId obrigatório');
@@ -12,7 +12,7 @@ export function planShopeeFeedScan(previous: ShopeeFeedScanState | null, feedId:
   if(!Number.isInteger(start)||start<0||(totalRows!==null&&start>totalRows)) throw new Error('nextOffset inválido para este feed');
   const end=totalRows===null?start+maxRowsPerRun:Math.min(totalRows,start+maxRowsPerRun);
   const offsets:number[]=[]; for(let offset=start;offset<end;offset+=pageSize) offsets.push(offset);
-  return {feedId,offsets,nextOffset:end,complete:totalRows!==null&&end>=totalRows,reset,catalogKey,pageSize};
+  return {feedId,offsets,nextOffset:end,complete:totalRows!==null&&end>=totalRows,reset,catalogKey,pageSize,totalRows};
 }
 export interface ShopeeFeedRow { columns:string; }
 export interface ShopeeFeedItem { itemId:string; price:unknown; sale_price:unknown; discount_percentage:unknown; model_ids?:unknown; model_names?:unknown; shopId?:string|null; shop_name?:unknown; product_link?:unknown; }

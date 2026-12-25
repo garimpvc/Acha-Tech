@@ -11,6 +11,7 @@ describe('planShopeeFeedScan', () => {
       reset: true,
       catalogKey: '',
       pageSize: 500,
+      totalRows: 12_000,
     });
   });
 

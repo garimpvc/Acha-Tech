@@ -206,6 +206,20 @@ describe('Catálogo e índice', () => {
     expect(normalizeOffer({ productName: 'sem id' }, 'casa', 'now')).toBeNull();
   });
 
+  it('trata preço e comissão compostos só por espaços como dados ausentes', () => {
+    const p = normalizeOffer({
+      itemId: 10,
+      productName: 'Produto',
+      productLink: 'https://s/p',
+      priceMin: '   ',
+      commissionRate: '  ',
+      priceDiscountRate: '  ',
+    }, 'casa', 'now')!;
+    expect(p.price).toBeNull();
+    expect(p.commissionRate).toBe(0);
+    expect(p.discount).toBe(0);
+  });
+
   it('não estima preço anterior usando percentual arredondado da oferta', () => {
     const p = normalizeOffer({ itemId: 9, productName: 'Produto', productLink: 'https://s/p', priceMin: '29.90', priceDiscountRate: 70 }, 'casa', 'now')!;
     expect(p.originalPrice).toBeNull();

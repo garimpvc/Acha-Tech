@@ -10,8 +10,8 @@ import { shouldPost, pickCandidates, registerPost } from './scheduler.ts';
 import { buildCaption, escapeHtml, pickHook } from './copy.ts';
 import { downloadImage, renderCard } from './card.ts';
 import { enrichShopee } from './shopeelink.ts';
-import { readShopeeFeedBatch, verifyCachedShopeeItemPrice } from './shopee-feed-reader.ts';
-import { resolveShopeeDisplayPrices } from './shopee-feed-pricing.ts';
+import { readShopeeFeedBatch, auditCachedShopeeItemPrice } from './shopee-feed-reader.ts';
+import { isShopeeFeedCacheFresh, resolveShopeeDisplayPrices, resolveShopeeFeedSavedAt, shopeeAuditLogLevel } from './shopee-feed-pricing.ts';
 import { makeShopeeCatalogKey } from './shopee-feed-scan.ts';
 import { APP_TAG, fetchReport } from './reports.ts';
 import { handleUpdates, ownerOf, reportText } from './bot.ts';
@@ -121,7 +121,11 @@ export async function runOnce(deps: RunDeps): Promise<State> {
       try {
         const allowedItemIds = new Set(state.catalog.products.map((product) => product.itemId));
         const batch = await readShopeeFeedBatch(shopee, env.shopeeFeedId, null, feedState.checkpoint, feedState.cache, now.toISOString(), allowedItemIds, 5000, catalogKey);
-        state.shopeeFeed = { cache: batch.cache, checkpoint: batch.checkpoint, savedAt: now.toISOString() };
+        state.shopeeFeed = {
+          cache: batch.cache,
+          checkpoint: batch.checkpoint,
+          savedAt: resolveShopeeFeedSavedAt(batch.checkpoint.complete, now.toISOString()),
+        };
         log(state, 'info', `Feed Shopee: ${batch.receivedRows} linhas lidas; ${batch.acceptedRows} ofertas associadas por produto e loja; offset ${batch.checkpoint.nextOffset}${batch.checkpoint.complete ? ' (feed concluído)' : ''}.`, now);
       } catch (e) {
         log(state, 'aviso', `Feed oficial Shopee indisponível; preço anterior ficará oculto: ${(e as Error).message}`, now);
@@ -290,13 +294,32 @@ async function postShopee(
   p.originalPrice = null;
   if (shopee && p.shopId) {
     try {
-      const verified = await verifyCachedShopeeItemPrice(shopee, state.shopeeFeed?.cache ?? null, p.itemId, p.shopId);
+      // Cache vencido (inclusive após falha de atualização) nunca valida preço anterior.
+      const feedCache = isShopeeFeedCacheFresh(
+        state.shopeeFeed?.savedAt,
+        now,
+        config.catalogo.atualizarACadaHoras,
+      ) ? state.shopeeFeed?.cache ?? null : null;
+      const audit = await auditCachedShopeeItemPrice(shopee, feedCache, p.itemId, p.shopId);
+      const verified = audit.verification;
+      // Sem linha no Feed, preserva o percentual da API. Se há linha, mas ela diverge
+      // ou não encontra a oferta ao vivo, não anuncia um desconto sem validação.
+      const displayPrices = audit.status === 'feed-not-found'
+        ? resolveShopeeDisplayPrices(p.discount, null)
+        : verified
+          ? resolveShopeeDisplayPrices(p.discount, verified)
+          : { originalPrice: null, discount: 0 };
       if (verified) p.price = verified.currentPrice;
-      const displayPrices = resolveShopeeDisplayPrices(p.discount, verified);
       p.originalPrice = displayPrices.originalPrice;
       p.discount = displayPrices.discount;
+      log(
+        state,
+        shopeeAuditLogLevel(verified?.verified),
+        `Auditoria de preço Shopee ${p.itemId}/${p.shopId}: status=${audit.status}; API=${JSON.stringify(audit.live)}; Feed=${JSON.stringify(audit.feed)}; validação=${verified?.reason ?? 'not-verified'}; preço anterior exibido=${p.originalPrice ?? 'não'}; desconto exibido=${p.discount}%.`,
+        now,
+      );
     } catch (e) {
-      log(state, 'aviso', `Não foi possível confirmar o preço da oferta ${p.itemId}/${p.shopId}; preço anterior oculto: ${(e as Error).message}`, now);
+      log(state, 'aviso', `Auditoria de preço Shopee falhou para ${p.itemId}/${p.shopId}; preço anterior oculto: ${(e as Error).message}`, now);
     }
   }
 

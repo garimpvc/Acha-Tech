@@ -33,21 +33,61 @@ export async function readShopeeFeedBatch(
   return commitShopeeFeedBatch(previousCache, plan, pages, nowIso, allowedItemIds);
 }
 
+export interface ShopeePricingAudit {
+  feed: { price: unknown; sale_price: unknown; discount_percentage: unknown; model_ids?: unknown; model_names?: unknown } | null;
+  live: { priceMin: unknown; priceMax: unknown; priceDiscountRate: unknown } | null;
+  verification: VerifiedShopeePrices | null;
+  status:
+    | 'verified'
+    | 'no-discount'
+    | 'live-price-mismatch'
+    | 'discount-mismatch'
+    | 'discount-math-mismatch'
+    | 'multiple-models'
+    | 'invalid-price'
+    | 'feed-not-found'
+    | 'live-offer-not-found';
+}
+
+export async function auditCachedShopeeItemPrice(
+  client: ShopeeClient,
+  cache: ShopeeFeedCache | null,
+  itemId: string,
+  shopId: string,
+): Promise<ShopeePricingAudit> {
+  if (!shopId.trim()) return { feed: null, live: null, verification: null, status: 'feed-not-found' };
+  const feedItem = (await import('./shopee-feed-cache.ts')).getShopeeFeedItem(cache, itemId, shopId);
+  if (!feedItem) return { feed: null, live: null, verification: null, status: 'feed-not-found' };
+  const offers = await client.productOffers({ itemId, page: 1, limit: 50 });
+  const live = offers.find((offer) => String(offer.itemId) === itemId && String(offer.shopId ?? '') === shopId);
+  const feed = {
+    price: feedItem.price,
+    sale_price: feedItem.sale_price,
+    discount_percentage: feedItem.discount_percentage,
+    model_ids: feedItem.model_ids,
+    model_names: feedItem.model_names,
+  };
+  if (!live) return { feed, live: null, verification: null, status: 'live-offer-not-found' };
+  const livePrices = {
+    priceMin: live.priceMin,
+    priceMax: live.priceMax,
+    priceDiscountRate: live.priceDiscountRate,
+  };
+  const verification = verifyShopeeFeedPrices(feedItem, livePrices);
+  return {
+    feed,
+    live: livePrices,
+    verification,
+    status: verification.reason,
+  };
+}
+
 export async function verifyCachedShopeeItemPrice(
   client: ShopeeClient,
   cache: ShopeeFeedCache | null,
   itemId: string,
   shopId: string,
 ): Promise<VerifiedShopeePrices | null> {
-  if (!shopId.trim()) return null;
-  const feedItem = (await import('./shopee-feed-cache.ts')).getShopeeFeedItem(cache, itemId, shopId);
-  if (!feedItem) return null;
-  const offers = await client.productOffers({ itemId, page: 1, limit: 50 });
-  const live = offers.find((offer) => String(offer.itemId) === itemId && String(offer.shopId ?? '') === shopId);
-  if (!live) return null;
-  return verifyShopeeFeedPrices(feedItem, {
-    priceMin: live.priceMin,
-    priceMax: live.priceMax,
-    priceDiscountRate: live.priceDiscountRate,
-  });
+  const audit = await auditCachedShopeeItemPrice(client, cache, itemId, shopId);
+  return audit.verification;
 }
