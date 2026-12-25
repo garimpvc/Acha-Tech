@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { isShopeeFeedCacheFresh, resolveShopeeDisplayPrices, verifyShopeeFeedPrices } from '../src/shopee-feed-pricing.ts';
+import { isShopeeFeedCacheFresh, resolveShopeeDisplayPrices, resolveShopeeFeedSavedAt, verifyShopeeFeedPrices } from '../src/shopee-feed-pricing.ts';
 
 describe('Validação isolada de preços e descontos do Feed FULL Shopee', () => {
   it('preserva um desconto real mesmo com arredondamento da Shopee', () => {
@@ -134,5 +134,23 @@ describe('Validade do cache do Feed Shopee', () => {
   it('rejeita janela de atualização inválida', () => {
     expect(isShopeeFeedCacheFresh('2026-12-24T17:30:00.000Z', now, 0)).toBe(false);
     expect(isShopeeFeedCacheFresh('2026-12-24T17:30:00.000Z', now, -1)).toBe(false);
+  });
+});
+
+
+describe('Data de validade do cache durante a varredura do Feed', () => {
+  const now = '2026-12-25T12:00:00.000Z';
+
+  it('não renova a validade enquanto uma varredura parcial continua', () => {
+    expect(resolveShopeeFeedSavedAt('2026-12-24T10:00:00.000Z', false, false, now))
+      .toBe('2026-12-24T10:00:00.000Z');
+  });
+
+  it('invalida a validade anterior ao iniciar um novo ciclo parcial', () => {
+    expect(resolveShopeeFeedSavedAt('2026-12-24T10:00:00.000Z', false, true, now)).toBeNull();
+  });
+
+  it('só inicia uma nova janela de validade quando a varredura termina', () => {
+    expect(resolveShopeeFeedSavedAt(null, true, true, now)).toBe(now);
   });
 });
