@@ -7,6 +7,7 @@ workers_dev = true
 
 [previews.vars]
 MERCADOLIVRE_REDIRECT_URI = "https://feature-ml-oauth-integration-garimpei-ml-preview.marinagp2012.workers.dev/oauth/callback"
+MERCADOLIVRE_PKCE_ENABLED = "true"
 [[previews.kv_namespaces]]
 binding = "ML_OAUTH_KV"
 id = "17579d301f1f4f86bb15ab69c507e7a6"
