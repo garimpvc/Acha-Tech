@@ -480,8 +480,17 @@ export default {
     }
 
     if (url.pathname === '/diagnostics/webhook' && request.method === 'GET') {
-      if (!env.SETUP_SECRET || request.headers.get('authorization') !== `Bearer ${env.SETUP_SECRET}`) {
-        return new Response('Unauthorized', { status: 401 });
+      const setupSecret = env.SETUP_SECRET;
+      const authorization = request.headers.get('authorization');
+      if (!setupSecret) {
+        return Response.json({ ok: false, code: 'SETUP_SECRET_NOT_BOUND', error: 'SETUP_SECRET não está disponível neste ambiente Preview.' }, {
+          status: 503, headers: { 'cache-control': 'no-store' },
+        });
+      }
+      if (authorization !== `Bearer ${setupSecret}`) {
+        return Response.json({ ok: false, code: authorization ? 'SETUP_SECRET_MISMATCH' : 'AUTHORIZATION_HEADER_MISSING', error: 'A autenticação não corresponde ao segredo deste Preview.' }, {
+          status: 401, headers: { 'cache-control': 'no-store' },
+        });
       }
       if (!env.TELEGRAM_BOT_TOKEN) {
         return Response.json({ ok: false, error: 'Missing Telegram bot token' }, { status: 503 });
@@ -533,8 +542,17 @@ export default {
     }
 
     if (url.pathname === '/setup' && request.method === 'POST') {
-      if (!env.SETUP_SECRET || request.headers.get('authorization') !== `Bearer ${env.SETUP_SECRET}`) {
-        return new Response('Unauthorized', { status: 401 });
+      const setupSecret = env.SETUP_SECRET;
+      const authorization = request.headers.get('authorization');
+      if (!setupSecret) {
+        return Response.json({ ok: false, code: 'SETUP_SECRET_NOT_BOUND', error: 'SETUP_SECRET não está disponível neste ambiente Preview.' }, {
+          status: 503, headers: { 'cache-control': 'no-store' },
+        });
+      }
+      if (authorization !== `Bearer ${setupSecret}`) {
+        return Response.json({ ok: false, code: authorization ? 'SETUP_SECRET_MISMATCH' : 'AUTHORIZATION_HEADER_MISSING', error: 'A autenticação não corresponde ao segredo deste Preview.' }, {
+          status: 401, headers: { 'cache-control': 'no-store' },
+        });
       }
       if (!env.TELEGRAM_BOT_TOKEN || !env.WEBHOOK_SECRET) {
         return new Response('Missing Telegram configuration', { status: 503 });
