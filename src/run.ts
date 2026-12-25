@@ -121,11 +121,10 @@ export async function runOnce(deps: RunDeps): Promise<State> {
       try {
         const allowedItemIds = new Set(state.catalog.products.map((product) => product.itemId));
         const batch = await readShopeeFeedBatch(shopee, env.shopeeFeedId, null, feedState.checkpoint, feedState.cache, now.toISOString(), allowedItemIds, 5000, catalogKey);
-        const scanReset = !feedState.checkpoint || feedState.checkpoint.complete || feedState.checkpoint.feedId !== env.shopeeFeedId || catalogChanged;
         state.shopeeFeed = {
           cache: batch.cache,
           checkpoint: batch.checkpoint,
-          savedAt: resolveShopeeFeedSavedAt(feedState.savedAt, batch.checkpoint.complete, scanReset, now.toISOString()),
+          savedAt: resolveShopeeFeedSavedAt(batch.checkpoint.complete, now.toISOString()),
         };
         log(state, 'info', `Feed Shopee: ${batch.receivedRows} linhas lidas; ${batch.acceptedRows} ofertas associadas por produto e loja; offset ${batch.checkpoint.nextOffset}${batch.checkpoint.complete ? ' (feed concluído)' : ''}.`, now);
       } catch (e) {
