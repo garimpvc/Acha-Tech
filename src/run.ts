@@ -298,7 +298,13 @@ async function postShopee(
       ) ? state.shopeeFeed?.cache ?? null : null;
       const audit = await auditCachedShopeeItemPrice(shopee, feedCache, p.itemId, p.shopId);
       const verified = audit.verification;
-      const displayPrices = resolveShopeeDisplayPrices(p.discount, verified);
+      // Sem linha no Feed, preserva o percentual da API. Se há linha, mas ela diverge
+      // ou não encontra a oferta ao vivo, não anuncia um desconto sem validação.
+      const displayPrices = audit.status === 'feed-not-found'
+        ? resolveShopeeDisplayPrices(p.discount, null)
+        : verified
+          ? resolveShopeeDisplayPrices(p.discount, verified)
+          : { originalPrice: null, discount: 0 };
       if (verified) p.price = verified.currentPrice;
       p.originalPrice = displayPrices.originalPrice;
       p.discount = displayPrices.discount;
