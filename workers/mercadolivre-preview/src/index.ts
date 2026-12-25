@@ -407,9 +407,74 @@ async function handleMessage(env: Env, update: TelegramUpdate) {
   }
 }
 
+const SETUP_PAGE_HTML = `<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="referrer" content="no-referrer">
+<title>Configurar bot — Garimpei pra Você</title>
+<style>
+:root{color-scheme:light}*{box-sizing:border-box}body{margin:0;padding:24px 16px;font:16px system-ui,-apple-system,sans-serif;background:#f5f6f8;color:#17202a}
+main{max-width:480px;margin:7vh auto;background:#fff;padding:24px;border-radius:18px;box-shadow:0 8px 30px #17202a12}
+h1{font-size:22px;margin:0 0 10px}p{line-height:1.5;color:#475569}
+label{display:block;font-weight:600;margin:22px 0 8px}input{width:100%;padding:14px;border:1px solid #cbd5e1;border-radius:10px;font:16px system-ui}
+button{width:100%;padding:14px;border:0;border-radius:10px;font:600 16px system-ui;margin-top:12px;background:#155eef;color:white}
+button.secondary{background:#e8eef8;color:#183153}button:disabled{opacity:.55}
+#result{white-space:pre-wrap;overflow-wrap:anywhere;margin-top:18px;padding:12px;border-radius:10px;background:#f1f5f9;min-height:44px}
+small{color:#64748b;display:block;margin-top:16px;line-height:1.45}
+</style>
+</head>
+<body><main>
+<h1>Configuração do bot Mercado Livre</h1>
+<p>Esta página permite verificar e apontar o webhook do Telegram para esta versão de prévia. Nenhuma oferta será publicada.</p>
+<label for="secret">SETUP_SECRET do Worker</label>
+<input id="secret" type="password" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="Cole aqui o segredo configurado no Cloudflare">
+<button class="secondary" id="check" type="button">Verificar webhook atual</button>
+<button id="configure" type="button">Configurar webhook nesta versão</button>
+<div id="result" role="status" aria-live="polite">O segredo é enviado somente a este Worker, pelo cabeçalho HTTPS. Ele não é salvo nesta página nem colocado no endereço.</div>
+<small>Ao configurar, o bot passará a receber mensagens nesta versão de teste. Para voltar à produção, será necessário configurar novamente o webhook de produção.</small>
+</main>
+<script>
+const secret=document.getElementById('secret');
+const result=document.getElementById('result');
+const check=document.getElementById('check');
+const configure=document.getElementById('configure');
+async function call(path,method){
+ const value=secret.value.trim();
+ if(!value){result.textContent='Informe o SETUP_SECRET para continuar.';return}
+ check.disabled=true;configure.disabled=true;result.textContent='Aguarde…';
+ try{
+  const response=await fetch(path,{method,headers:{Authorization:'Bearer '+value,Accept:'application/json'},cache:'no-store'});
+  const data=await response.json().catch(()=>({}));
+  if(!response.ok||!data.ok)throw new Error(data.error||('Falha HTTP '+response.status));
+  if(path==='/setup')result.textContent='Webhook configurado com sucesso para:\\n'+data.webhook+'\\n\\nAgora o bot está apontado para esta versão de prévia.';
+  else result.textContent='Webhook atual:\\n'+(data.webhook||'(nenhum)')+'\\nAtualizações pendentes: '+data.pending_update_count+'\\nÚltimo erro: '+(data.last_error_message||'nenhum');
+ }catch(error){result.textContent='Não foi possível concluir: '+(error.message||'erro desconhecido')}
+ finally{check.disabled=false;configure.disabled=false;secret.value=''}
+}
+check.addEventListener('click',()=>call('/diagnostics/webhook','GET'));
+configure.addEventListener('click',()=>{if(confirm('Isso vai direcionar as mensagens do bot para esta versão de teste. Continuar?'))call('/setup','POST')});
+</script>
+</body></html>`;
+
 export default {
   async fetch(request: Request, env: Env): Promise<Response> {
     const url = new URL(request.url);
+    if (url.pathname === '/setup' && request.method === 'GET') {
+      return new Response(SETUP_PAGE_HTML, {
+        status: 200,
+        headers: {
+          'content-type': 'text/html; charset=utf-8',
+          'cache-control': 'no-store, max-age=0',
+          'content-security-policy': "default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; connect-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'",
+          'x-content-type-options': 'nosniff',
+          'referrer-policy': 'no-referrer',
+          'x-frame-options': 'DENY',
+        },
+      });
+    }
+
     if (url.pathname === '/health' && request.method === 'GET') {
       return new Response('Cloudflare preview worker online', { status: 200 });
     }
