@@ -159,8 +159,13 @@ async function requestOAuthToken(body: Record<string, string>): Promise<{
 
 function oauthConfiguration(env: Env): { clientId: string; clientSecret: string; redirectUri: string } {
   const { MERCADOLIVRE_CLIENT_ID, MERCADOLIVRE_CLIENT_SECRET, MERCADOLIVRE_REDIRECT_URI } = env;
-  if (!MERCADOLIVRE_CLIENT_ID || !MERCADOLIVRE_CLIENT_SECRET || !MERCADOLIVRE_REDIRECT_URI) {
-    throw new Error('Falta configurar MERCADOLIVRE_CLIENT_ID, MERCADOLIVRE_CLIENT_SECRET e MERCADOLIVRE_REDIRECT_URI no Worker.');
+  const missing = [
+    !MERCADOLIVRE_CLIENT_ID ? 'MERCADOLIVRE_CLIENT_ID' : '',
+    !MERCADOLIVRE_CLIENT_SECRET ? 'MERCADOLIVRE_CLIENT_SECRET' : '',
+    !MERCADOLIVRE_REDIRECT_URI ? 'MERCADOLIVRE_REDIRECT_URI' : '',
+  ].filter(Boolean);
+  if (missing.length) {
+    throw new Error('Variável(is) OAuth ausente(s) neste Preview: ' + missing.join(', ') + '.');
   }
   const redirect = new URL(MERCADOLIVRE_REDIRECT_URI);
   if (redirect.protocol !== 'https:' || redirect.pathname !== '/oauth/callback') {
@@ -451,7 +456,7 @@ async function call(path,method){
   const data=await response.json().catch(()=>({}));
   if(!response.ok||!data.ok)throw new Error(data.error||('Falha HTTP '+response.status));
   if(path==='/setup')result.textContent='Webhook configurado com sucesso para:\\n'+data.webhook+'\\n\\nAgora o bot está apontado para esta versão de prévia.';
-   else if(path==='/diagnostics/config')result.textContent='Diagnóstico do Preview (nenhum segredo é exibido):\\nWEBHOOK_SECRET presente: '+data.webhook_secret.present+'\\nComprimento: '+data.webhook_secret.length+'\\nFormato válido: '+data.webhook_secret.format_valid+'\\nCaracteres fora do padrão: '+data.webhook_secret.invalid_character_count+'\\nCódigos dos caracteres inválidos: '+(data.webhook_secret.invalid_character_codepoints.length?data.webhook_secret.invalid_character_codepoints.join(', '):'nenhum')+'\\nEspaço no início/fim: '+data.webhook_secret.has_leading_or_trailing_whitespace+'\\nFormato válido após remover espaços externos: '+data.webhook_secret.trimmed_format_valid+'\\nToken do Telegram presente: '+data.telegram_bot_token_present;
+   else if(path==='/diagnostics/config')result.textContent='Diagnóstico do Preview (nenhum segredo é exibido):\\nWEBHOOK_SECRET presente: '+data.webhook_secret.present+'\\nComprimento: '+data.webhook_secret.length+'\\nFormato válido: '+data.webhook_secret.format_valid+'\\nCaracteres fora do padrão: '+data.webhook_secret.invalid_character_count+'\\nCódigos dos caracteres inválidos: '+(data.webhook_secret.invalid_character_codepoints.length?data.webhook_secret.invalid_character_codepoints.join(', '):'nenhum')+'\\nEspaço no início/fim: '+data.webhook_secret.has_leading_or_trailing_whitespace+'\\nFormato válido após remover espaços externos: '+data.webhook_secret.trimmed_format_valid+'\\nToken do Telegram presente: '+data.telegram_bot_token_present+'\\n\\nOAuth: \\nClient ID presente: '+data.oauth.client_id_present+'\\nClient Secret presente: '+data.oauth.client_secret_present+'\\nRedirect URI presente: '+data.oauth.redirect_uri_present+'\\nRedirect URI válida: '+data.oauth.redirect_uri_valid+'\\nPKCE habilitado: '+data.oauth.pkce_enabled+'\\nKV disponível: '+data.oauth.kv_binding_present;
   else result.textContent='Webhook atual:\\n'+(data.webhook||'(nenhum)')+'\\nAtualizações pendentes: '+data.pending_update_count+'\\nÚltimo erro: '+(data.last_error_message||'nenhum');
  }catch(error){result.textContent='Não foi possível concluir: '+(error.message||'erro desconhecido')}
  finally{check.disabled=false;diagnose.disabled=false;configure.disabled=false;secret.value=''}
@@ -497,6 +502,16 @@ export default {
         });
       }
       const webhookSecret = env.WEBHOOK_SECRET ?? '';
+      const redirectUri = env.MERCADOLIVRE_REDIRECT_URI ?? '';
+      let redirectUriValid = false;
+      if (redirectUri) {
+        try {
+          const parsedRedirect = new URL(redirectUri);
+          redirectUriValid = parsedRedirect.protocol === 'https:' && parsedRedirect.pathname === '/oauth/callback';
+        } catch {
+          redirectUriValid = false;
+        }
+      }
       const formatValid = /^[A-Za-z0-9_-]{1,256}$/.test(webhookSecret);
       const invalidCodepoints = Array.from(webhookSecret)
         .filter((char) => !/[A-Za-z0-9_-]/.test(char))
@@ -514,6 +529,14 @@ export default {
           trimmed_format_valid: /^[A-Za-z0-9_-]{1,256}$/.test(webhookSecret.trim()),
         },
         telegram_bot_token_present: Boolean(env.TELEGRAM_BOT_TOKEN),
+        oauth: {
+          client_id_present: Boolean(env.MERCADOLIVRE_CLIENT_ID),
+          client_secret_present: Boolean(env.MERCADOLIVRE_CLIENT_SECRET),
+          redirect_uri_present: Boolean(redirectUri),
+          redirect_uri_valid: redirectUriValid,
+          pkce_enabled: env.MERCADOLIVRE_PKCE_ENABLED === 'true',
+          kv_binding_present: Boolean(env.ML_OAUTH_KV),
+        },
       }, { headers: { 'cache-control': 'no-store' } });
     }
 
