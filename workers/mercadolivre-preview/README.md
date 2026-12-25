@@ -42,6 +42,8 @@ A URL de retorno depende do ambiente:
 
 A variável `MERCADOLIVRE_REDIRECT_URI` deve corresponder exatamente à URL cadastrada no DevCenter para o ambiente que será autorizado. A URL do Preview é declarada em `[previews.vars]` no `wrangler.toml`; a URL canônica de Production permanece separada. Use HTTPS e não acrescente barra final, parâmetros ou espaços.
 
+O aplicativo Mercado Livre desta integração está configurado com PKCE S256. Por isso, o Preview define `MERCADOLIVRE_PKCE_ENABLED = "true"` em `[previews.vars]`. Não remova essa configuração sem alterar também a configuração do aplicativo e os testes OAuth.
+
 Os secrets de Preview não são herdados retroativamente de Previews Base já existentes. Para aplicar os dois secrets OAuth ao Preview da branch, crie localmente um arquivo temporário `.env` (não o envie ao GitHub e não compartilhe seu conteúdo) contendo somente:
 
 ```dotenv
