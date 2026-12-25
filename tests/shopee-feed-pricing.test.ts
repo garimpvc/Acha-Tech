@@ -141,16 +141,15 @@ describe('Validade do cache do Feed Shopee', () => {
 describe('Data de validade do cache durante a varredura do Feed', () => {
   const now = '2026-12-25T12:00:00.000Z';
 
-  it('não renova a validade enquanto uma varredura parcial continua', () => {
-    expect(resolveShopeeFeedSavedAt('2026-12-24T10:00:00.000Z', false, false, now))
-      .toBe('2026-12-24T10:00:00.000Z');
+  it('invalida a validade anterior durante uma varredura parcial retomada', () => {
+    expect(resolveShopeeFeedSavedAt(false, now)).toBeNull();
   });
 
-  it('invalida a validade anterior ao iniciar um novo ciclo parcial', () => {
-    expect(resolveShopeeFeedSavedAt('2026-12-24T10:00:00.000Z', false, true, now)).toBeNull();
+  it('mantém o cache inválido enquanto a leitura parcial continua', () => {
+    expect(resolveShopeeFeedSavedAt(false, now)).toBeNull();
   });
 
   it('só inicia uma nova janela de validade quando a varredura termina', () => {
-    expect(resolveShopeeFeedSavedAt(null, true, true, now)).toBe(now);
+    expect(resolveShopeeFeedSavedAt(true, now)).toBe(now);
   });
 });
