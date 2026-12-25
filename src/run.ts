@@ -11,7 +11,7 @@ import { buildCaption, escapeHtml, pickHook } from './copy.ts';
 import { downloadImage, renderCard } from './card.ts';
 import { enrichShopee } from './shopeelink.ts';
 import { readShopeeFeedBatch, auditCachedShopeeItemPrice } from './shopee-feed-reader.ts';
-import { isShopeeFeedCacheFresh, resolveShopeeDisplayPrices, shopeeAuditLogLevel } from './shopee-feed-pricing.ts';
+import { isShopeeFeedCacheFresh, resolveShopeeDisplayPrices, resolveShopeeFeedSavedAt, shopeeAuditLogLevel } from './shopee-feed-pricing.ts';
 import { makeShopeeCatalogKey } from './shopee-feed-scan.ts';
 import { APP_TAG, fetchReport } from './reports.ts';
 import { handleUpdates, ownerOf, reportText } from './bot.ts';
@@ -121,7 +121,12 @@ export async function runOnce(deps: RunDeps): Promise<State> {
       try {
         const allowedItemIds = new Set(state.catalog.products.map((product) => product.itemId));
         const batch = await readShopeeFeedBatch(shopee, env.shopeeFeedId, null, feedState.checkpoint, feedState.cache, now.toISOString(), allowedItemIds, 5000, catalogKey);
-        state.shopeeFeed = { cache: batch.cache, checkpoint: batch.checkpoint, savedAt: now.toISOString() };
+        const scanReset = !feedState.checkpoint || feedState.checkpoint.complete || feedState.checkpoint.feedId !== env.shopeeFeedId || catalogChanged;
+        state.shopeeFeed = {
+          cache: batch.cache,
+          checkpoint: batch.checkpoint,
+          savedAt: resolveShopeeFeedSavedAt(feedState.savedAt, batch.checkpoint.complete, scanReset, now.toISOString()),
+        };
         log(state, 'info', `Feed Shopee: ${batch.receivedRows} linhas lidas; ${batch.acceptedRows} ofertas associadas por produto e loja; offset ${batch.checkpoint.nextOffset}${batch.checkpoint.complete ? ' (feed concluído)' : ''}.`, now);
       } catch (e) {
         log(state, 'aviso', `Feed oficial Shopee indisponível; preço anterior ficará oculto: ${(e as Error).message}`, now);
