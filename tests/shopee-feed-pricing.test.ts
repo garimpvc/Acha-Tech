@@ -50,6 +50,20 @@ describe('Validação isolada de preços e descontos do Feed FULL Shopee', () =>
     expect(result.originalPrice).toBeNull(); expect(result.reason).toBe('live-price-mismatch');
   });
 
+  it('bloqueia preço anterior quando o preço mínimo ao vivo diverge do Feed', () => {
+    const result = verifyShopeeFeedPrices(
+      { price: '70', sale_price: '32.70', discount_percentage: 53 },
+      { priceMin: '29.90', priceMax: '32.70', priceDiscountRate: 53 },
+    );
+    expect(result).toMatchObject({
+      currentPrice: 29.90,
+      originalPrice: null,
+      discount: 0,
+      verified: false,
+      reason: 'live-price-mismatch',
+    });
+  });
+
   it('não libera desconto quando percentual Feed e API divergem', () => {
     const result = verifyShopeeFeedPrices(
       { price: '39.99', sale_price: '22.99', discount_percentage: 42 },
