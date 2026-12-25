@@ -169,10 +169,10 @@ describe('auditCachedShopeeItemPrice', () => {
     });
   });
 
-  it('preserva o desconto da API e oculta preço anterior sem validação', () => {
+  it('bloqueia o desconto da API e oculta preço anterior sem validação', () => {
     expect(resolveShopeeDisplayPrices(37, null)).toEqual({
       originalPrice: null,
-      discount: 37,
+      discount: 0,
     });
     expect(resolveShopeeDisplayPrices(37, {
       currentPrice: 29.99,
