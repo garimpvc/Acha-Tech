@@ -498,6 +498,9 @@ export default {
       }
       const webhookSecret = env.WEBHOOK_SECRET ?? '';
       const formatValid = /^[A-Za-z0-9_-]{1,256}$/.test(webhookSecret);
+      const invalidCodepoints = Array.from(webhookSecret)
+        .filter((char) => !/[A-Za-z0-9_-]/.test(char))
+        .map((char) => 'U+' + char.codePointAt(0)!.toString(16).toUpperCase().padStart(4, '0'));
       return Response.json({
         ok: true,
         environment: 'preview',
@@ -505,6 +508,10 @@ export default {
           present: webhookSecret.length > 0,
           length: webhookSecret.length,
           format_valid: formatValid,
+          invalid_character_count: invalidCodepoints.length,
+          invalid_character_codepoints: [...new Set(invalidCodepoints)],
+          has_leading_or_trailing_whitespace: webhookSecret !== webhookSecret.trim(),
+          trimmed_format_valid: /^[A-Za-z0-9_-]{1,256}$/.test(webhookSecret.trim()),
         },
         telegram_bot_token_present: Boolean(env.TELEGRAM_BOT_TOKEN),
       }, { headers: { 'cache-control': 'no-store' } });
