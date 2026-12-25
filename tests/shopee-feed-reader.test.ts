@@ -177,12 +177,12 @@ describe('auditCachedShopeeItemPrice', () => {
     expect(resolveShopeeDisplayPrices(37, {
       currentPrice: 29.99,
       originalPrice: null,
-      discount: 37,
+      discount: 0,
       verified: false,
       reason: 'discount-mismatch',
     })).toEqual({
       originalPrice: null,
-      discount: 37,
+      discount: 0,
     });
   });
 
