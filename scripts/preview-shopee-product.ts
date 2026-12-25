@@ -43,6 +43,7 @@ const shopId = String(offer.shopId ?? '');
 if (!shopId) throw new Error('A oferta não contém shopId; não é seguro validar por aproximação.');
 
 const rows: { columns: string }[] = [];
+let feedScanComplete = false;
 for (let offset = 0; offset < 5000; offset += 500) {
   const query = `query { sample: getItemFeedData(datafeedId: ${JSON.stringify(process.env.SHOPEE_FEED_ID)}, offset: ${offset}, limit: 500) { rows { columns updateType } } }`;
   const data = await client.gql<{ sample?: { rows?: { columns: string; updateType?: string }[] } }>(query);
@@ -51,7 +52,10 @@ for (let offset = 0; offset < 5000; offset += 500) {
   rows.push(...batch);
   const parsed = batch.map(row => parseShopeeFeedRow({ columns: row.columns })).filter((x): x is ShopeeFeedItem => Boolean(x));
   if (parsed.some(x => x.itemId === itemId && x.shopId === shopId)) break;
-  if (batch.length < 500) break;
+  if (batch.length < 500) {
+    feedScanComplete = true;
+    break;
+  }
 }
 const feedItem = rows.map(row => parseShopeeFeedRow({ columns: row.columns }))
   .find((x): x is ShopeeFeedItem => Boolean(x && x.itemId === itemId && x.shopId === shopId));
@@ -66,6 +70,9 @@ const result = {
     currentPriceMax: offer.priceMax ?? null,
     discountPercent: offer.priceDiscountRate ?? null,
   },
+  feedRowsScanned: rows.length,
+  feedScanComplete,
+  feedSearchLimitReached: !feedItem && !feedScanComplete,
   feed: feedItem ? {
     price: feedItem.price ?? null,
     salePrice: feedItem.sale_price ?? null,
@@ -79,8 +86,10 @@ const result = {
   }) : null,
 };
 console.log(JSON.stringify(result, null, 2));
-if (!feedItem) {
-  console.log('RESULTADO: item/vendedor não localizado no Feed consultado; preço anterior não pode ser validado.');
+if (!feedItem && feedScanComplete) {
+  console.log('RESULTADO: varredura concluída; item/vendedor não localizado no Feed. Preço anterior não pode ser validado.');
+} else if (!feedItem) {
+  console.log('RESULTADO: item/vendedor não localizado nos primeiros 5.000 registros; a busca foi limitada e não permite concluir que o Feed não contém a oferta. Preço anterior não pode ser validado.');
 } else {
   console.log('RESULTADO: auditoria calculada com Feed consultado agora e API ao vivo para o mesmo itemId + shopId.');
 }
