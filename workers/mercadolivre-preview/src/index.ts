@@ -167,11 +167,14 @@ function oauthConfiguration(env: Env): { clientId: string; clientSecret: string;
   if (missing.length) {
     throw new Error('Variável(is) OAuth ausente(s) neste Preview: ' + missing.join(', ') + '.');
   }
-  const redirect = new URL(MERCADOLIVRE_REDIRECT_URI);
+  const clientId = MERCADOLIVRE_CLIENT_ID!;
+  const clientSecret = MERCADOLIVRE_CLIENT_SECRET!;
+  const configuredRedirectUri = MERCADOLIVRE_REDIRECT_URI!;
+  const redirect = new URL(configuredRedirectUri);
   if (redirect.protocol !== 'https:' || redirect.pathname !== '/oauth/callback') {
     throw new Error('MERCADOLIVRE_REDIRECT_URI deve ser HTTPS e terminar exatamente em /oauth/callback.');
   }
-  return { clientId: MERCADOLIVRE_CLIENT_ID, clientSecret: MERCADOLIVRE_CLIENT_SECRET, redirectUri: redirect.toString() };
+  return { clientId, clientSecret, redirectUri: redirect.toString() };
 }
 
 async function getValidMercadoLivreAccessToken(env: Env): Promise<string | undefined> {
