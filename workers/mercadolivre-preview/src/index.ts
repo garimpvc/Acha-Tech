@@ -692,4 +692,3 @@ export default {
   },
 };
 
-// Redeploy de Preview para aplicar os bindings/secrets atualizados em Previews Base.
