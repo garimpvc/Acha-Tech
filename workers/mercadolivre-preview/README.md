@@ -35,13 +35,27 @@ Nunca coloque tokens, Client Secret ou segredos do Telegram no código, no GitHu
 
 Na configuração de permissões/scopes do aplicativo no DevCenter, habilite `offline_access` (necessário para receber e renovar Refresh Tokens) e a permissão de leitura `read`. Se PKCE estiver habilitado no aplicativo, configure `MERCADOLIVRE_PKCE_ENABLED=true`; o Worker gera `code_challenge` S256 e envia `code_verifier` na troca do código. Se PKCE estiver desabilitado, não defina essa variável como `true`.
 
-A URL de retorno deste Worker já está definida. No aplicativo do Mercado Livre e na variável `MERCADOLIVRE_REDIRECT_URI`, use exatamente:
+A URL de retorno depende do ambiente:
 
-```
-https://garimpei-ml-preview.marinagp2012.workers.dev/oauth/callback
+- **Production:** `https://garimpei-ml-preview.marinagp2012.workers.dev/oauth/callback`
+- **Preview da branch `feature/ml-oauth-integration`:** `https://feature-ml-oauth-integration-garimpei-ml-preview.marinagp2012.workers.dev/oauth/callback`
+
+A variável `MERCADOLIVRE_REDIRECT_URI` deve corresponder exatamente à URL cadastrada no DevCenter para o ambiente que será autorizado. A URL do Preview é declarada em `[previews.vars]` no `wrangler.toml`; a URL canônica de Production permanece separada. Use HTTPS e não acrescente barra final, parâmetros ou espaços.
+
+Os secrets de Preview não são herdados retroativamente de Previews Base já existentes. Para aplicar os dois secrets OAuth ao Preview da branch, crie localmente um arquivo temporário `.env` (não o envie ao GitHub e não compartilhe seu conteúdo) contendo somente:
+
+```dotenv
+MERCADOLIVRE_CLIENT_ID=SEU_CLIENT_ID
+MERCADOLIVRE_CLIENT_SECRET=SEU_CLIENT_SECRET
 ```
 
-Os dois valores precisam ser idênticos. Use HTTPS e não acrescente barra final, parâmetros ou espaços.
+Depois, na raiz do repositório, execute:
+
+```bash
+npx wrangler preview secret bulk ./ml-preview-secrets.env --name feature/ml-oauth-integration --config workers/mercadolivre-preview/wrangler.toml
+```
+
+Esse comando aplica os secrets ao Preview nomeado e cria uma nova implantação de Preview; não executa deploy de Production. Apague o arquivo local ao terminar. Não inclua `TELEGRAM_BOT_TOKEN`, `SETUP_SECRET` ou `WEBHOOK_SECRET` nesse arquivo.
 
 ## 4. Deploy e webhook do Telegram
 
