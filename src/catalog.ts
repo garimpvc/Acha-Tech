@@ -43,8 +43,8 @@ export function matchesNiche(name: string, niche: Niche): boolean {
 }
 
 const num = (v: unknown): number | null => {
-  if (v === null || v === undefined || v === '') return null;
-  const n = typeof v === 'number' ? v : Number(String(v).replace(',', '.'));
+  if (v === null || v === undefined || (typeof v === 'string' && v.trim() === '')) return null;
+  const n = typeof v === 'number' ? v : Number(String(v).trim().replace(',', '.'));
   return Number.isFinite(n) ? n : null;
 };
 
