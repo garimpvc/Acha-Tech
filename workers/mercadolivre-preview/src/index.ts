@@ -571,7 +571,23 @@ export default {
           allowed_updates: ['message'],
           drop_pending_updates: false,
         });
-        return Response.json({ ok: true, webhook: webhookUrl });
+        // Confirma imediatamente o estado real no Telegram; não presume sucesso apenas pelo setWebhook.
+        const [verification, identity] = await Promise.all([
+          telegram(env, 'getWebhookInfo', {}),
+          telegram(env, 'getMe', {}),
+        ]);
+        const actualWebhook = (verification as { result?: { url?: string } }).result?.url ?? '';
+        const bot = (identity as { result?: { id?: number; username?: string } }).result;
+        if (actualWebhook !== webhookUrl) {
+          throw new Error('Telegram aceitou a solicitação, mas a verificação imediata retornou outro webhook.');
+        }
+        return Response.json({
+          ok: true,
+          webhook: actualWebhook,
+          bot_username: bot?.username ?? null,
+          bot_id: bot?.id ?? null,
+          verified: true,
+        });
       } catch (error) {
         const reason = error instanceof Error ? error.message : 'erro desconhecido ao configurar o webhook';
         return Response.json({ ok: false, error: reason }, { status: 502 });
