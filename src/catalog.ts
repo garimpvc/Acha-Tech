@@ -156,15 +156,21 @@ export async function refreshCatalog(
   sleep: (ms: number) => Promise<void> = (ms) => new Promise((r) => setTimeout(r, ms)),
 ): Promise<RefreshResult> {
   const nowIso = now.toISOString();
+  const startedAt = Date.now();
+  const maxDurationMs = 75_000;
   const byId = new Map<string, Product>();
   const errors: string[] = [];
   let queries = 0;
   let found = 0;
   const allowed = new Set(['organizacao', 'cozinha', 'decoracao', 'infantil']);
   const niches = config.nichos.filter((n: Niche) => n.ativo && allowed.has(n.id));
-  for (const niche of niches) {
+  catalog: for (const niche of niches) {
     for (const keyword of niche.palavrasChave) {
       for (const sortType of [2, 5]) {
+        if (Date.now() - startedAt >= maxDurationMs) {
+          errors.push('Atualização parcial: limite de 75 segundos atingido; continuará na próxima rodada.');
+          break catalog;
+        }
         queries++;
         try {
           const offers = await client.productOffers({ keyword, sortType, limit: config.catalogo.produtosPorBusca });
