@@ -22,7 +22,7 @@ export function isShopeeFeedCacheFresh(savedAt: string | null | undefined, now: 
 }
 
 /**
- * Sem linha correspondente no Feed, preserva o percentual informado pela API ao vivo.
+ * Sem linha correspondente no Feed, não exibe desconto nem preço anterior.
  * Quando há Feed, só exibe desconto se Feed, API e cálculo entre preço original e atual
  * forem coerentes. Uma divergência explícita não pode voltar a exibir o percentual da API.
  */
