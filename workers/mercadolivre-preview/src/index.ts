@@ -611,3 +611,5 @@ export default {
     return new Response('Not found', { status: 404 });
   },
 };
+
+// Redeploy de Preview para aplicar os bindings/secrets atualizados em Previews Base.
