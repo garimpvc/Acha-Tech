@@ -82,6 +82,22 @@ describe('Validação isolada de preços e descontos do Feed FULL Shopee', () =>
     expect(result).toMatchObject({ originalPrice: null, discount: 0, verified: true, reason: 'no-discount' });
   });
 
+  it('rejeita preço atual zero mesmo quando Feed, API e percentual concordam', () => {
+    const result = verifyShopeeFeedPrices(
+      { price: '100', sale_price: '0', discount_percentage: 100 },
+      { priceMin: '0', priceMax: '0', priceDiscountRate: 100 },
+    );
+    expect(result).toMatchObject({ currentPrice: 0, originalPrice: null, discount: 0, verified: false, reason: 'invalid-price' });
+  });
+
+  it('trata campos monetários vazios ou compostos por espaços como inválidos', () => {
+    const result = verifyShopeeFeedPrices(
+      { price: '100', sale_price: '   ', discount_percentage: 100 },
+      { priceMin: '   ', priceMax: '   ', priceDiscountRate: 100 },
+    );
+    expect(result).toMatchObject({ originalPrice: null, discount: 0, verified: false, reason: 'invalid-price' });
+  });
+
   it('rejeita campos ausentes ou inválidos sem exibir desconto', () => {
     const result = verifyShopeeFeedPrices(
       { price: null, sale_price: '22.99', discount_percentage: 43 },
