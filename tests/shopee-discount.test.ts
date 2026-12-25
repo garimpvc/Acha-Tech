@@ -1,18 +1,21 @@
 import { describe, expect, it } from 'vitest';
 import { buildCaption } from '../src/copy.ts';
+import { resolveShopeeDisplayPrices } from '../src/shopee-feed-pricing.ts';
 
 describe('Desconto oficial da Shopee', () => {
-  it('exibe percentual da API mesmo sem preço anterior e não inventa preço de referência', () => {
+  it('não exibe percentual da API quando não existe linha correspondente no Feed', () => {
+    const prices = resolveShopeeDisplayPrices(30, null);
     const caption = buildCaption({
       hook: 'Achado',
       name: 'Brinquedo educativo',
       price: 69.9,
-      discount: 30,
+      originalPrice: prices.originalPrice ?? undefined,
+      discount: prices.discount,
       link: 'https://s.shopee.com.br/teste',
     });
 
     expect(caption).toContain('R$ 69,90');
-    expect(caption).toContain('30% de desconto');
+    expect(caption).not.toContain('30% de desconto');
     expect(caption).not.toContain('Era:');
     expect(caption).not.toContain('De R$');
   });
