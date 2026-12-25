@@ -479,6 +479,33 @@ export default {
       return new Response('Cloudflare preview worker online', { status: 200 });
     }
 
+    if (url.pathname === '/diagnostics/config' && request.method === 'GET') {
+      const setupSecret = env.SETUP_SECRET;
+      const authorization = request.headers.get('authorization');
+      if (!setupSecret) {
+        return Response.json({ ok: false, code: 'SETUP_SECRET_NOT_BOUND', error: 'SETUP_SECRET não está disponível neste ambiente Preview.' }, {
+          status: 503, headers: { 'cache-control': 'no-store' },
+        });
+      }
+      if (authorization !== `Bearer ${setupSecret}`) {
+        return Response.json({ ok: false, code: authorization ? 'SETUP_SECRET_MISMATCH' : 'AUTHORIZATION_HEADER_MISSING', error: 'A autenticação não corresponde ao segredo deste Preview.' }, {
+          status: 401, headers: { 'cache-control': 'no-store' },
+        });
+      }
+      const webhookSecret = env.WEBHOOK_SECRET ?? '';
+      const formatValid = /^[A-Za-z0-9_-]{1,256}$/.test(webhookSecret);
+      return Response.json({
+        ok: true,
+        environment: 'preview',
+        webhook_secret: {
+          present: webhookSecret.length > 0,
+          length: webhookSecret.length,
+          format_valid: formatValid,
+        },
+        telegram_bot_token_present: Boolean(env.TELEGRAM_BOT_TOKEN),
+      }, { headers: { 'cache-control': 'no-store' } });
+    }
+
     if (url.pathname === '/diagnostics/webhook' && request.method === 'GET') {
       const setupSecret = env.SETUP_SECRET;
       const authorization = request.headers.get('authorization');
