@@ -51,18 +51,7 @@ export function verifyShopeeFeedPrices(feed:ShopeeFeedPriceInput,live:ShopeeLive
  return {currentPrice:lm,originalPrice:prev,discount:ld,verified:true,reason:'verified'};
 }
 
-/**
- * A data de validade do cache só avança quando uma varredura completa termina.
- * Ao iniciar uma nova varredura (feed/catálogo novo ou ciclo anterior concluído),
- * invalida a validade anterior até que todas as páginas sejam lidas.
- */
-export function resolveShopeeFeedSavedAt(
- previousSavedAt: string | null | undefined,
- scanComplete: boolean,
- scanReset: boolean,
- nowIso: string,
-): string | null {
- if (scanComplete) return nowIso;
- if (scanReset) return null;
- return previousSavedAt ?? null;
+/** A validade só existe após uma varredura completa do Feed. */
+export function resolveShopeeFeedSavedAt(scanComplete: boolean, nowIso: string): string | null {
+ return scanComplete ? nowIso : null;
 }
