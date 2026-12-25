@@ -92,8 +92,8 @@ describe('Validação isolada de preços e descontos do Feed FULL Shopee', () =>
 
   it('trata campos monetários vazios ou compostos por espaços como inválidos', () => {
     const result = verifyShopeeFeedPrices(
-      { price: '100', sale_price: '   ', discount_percentage: 100 },
-      { priceMin: '   ', priceMax: '   ', priceDiscountRate: 100 },
+      { price: '100', sale_price: '   ', discount_percentage: '   ' },
+      { priceMin: '   ', priceMax: '   ', priceDiscountRate: '  ' },
     );
     expect(result).toMatchObject({ originalPrice: null, discount: 0, verified: false, reason: 'invalid-price' });
   });
