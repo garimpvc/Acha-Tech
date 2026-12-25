@@ -26,8 +26,9 @@ export function isShopeeFeedCacheFresh(savedAt: string | null | undefined, now: 
  * Quando há Feed, só exibe desconto se Feed, API e cálculo entre preço original e atual
  * forem coerentes. Uma divergência explícita não pode voltar a exibir o percentual da API.
  */
-export function resolveShopeeDisplayPrices(liveDiscount: number, feed: VerifiedShopeePrices | null): ShopeeDisplayPrices {
- if (!feed) return { originalPrice: null, discount: liveDiscount };
+export function resolveShopeeDisplayPrices(_liveDiscount: number, feed: VerifiedShopeePrices | null): ShopeeDisplayPrices {
+ // Sem correspondência no Feed, o percentual da API ao vivo não é evidência suficiente.
+ if (!feed) return { originalPrice: null, discount: 0 };
  return {
   originalPrice: feed.verified ? feed.originalPrice : null,
   discount: feed.verified ? feed.discount : 0,
