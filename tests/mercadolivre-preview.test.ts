@@ -102,27 +102,16 @@ describe('prévia automática pelo link do Mercado Livre', () => {
     expect(preview.affiliateUrl).toBe('https://meli.la/2VdgeQr');
   });
 
-  it('usa link público alternativo somente após HTTP 403 e preserva o link de afiliado', async () => {
-    const publicUrl = 'https://www.mercadolivre.com.br/patinete/p/MLB123456';
+  it('não solicita um segundo link quando o encurtador retorna HTTP 403', async () => {
+    const visited: string[] = [];
     const fetcher = async (url: string) => {
-      if (url === 'https://meli.la/2VdgeQr') return new Response(null, { status: 403 });
-      if (url === publicUrl) {
-        return new Response(productHtml('https://http2.mlstatic.com/foto.webp'), {
-          status: 200, headers: { 'content-type': 'text/html; charset=utf-8' },
-        });
-      }
-      throw new Error('URL inesperada: ' + url);
+      visited.push(url);
+      return new Response(null, { status: 403 });
     };
 
-    const preview = await prepareMercadoLivreLinkPreview(
-      'https://meli.la/2VdgeQr', fetcher, publicUrl,
-    );
-
-    expect(preview.productUrl).toBe(publicUrl);
-    expect(preview.affiliateUrl).toBe('https://meli.la/2VdgeQr');
-    expect(preview.buttonUrl).toBe('https://meli.la/2VdgeQr');
-    expect(preview.caption).toContain('https://meli.la/2VdgeQr');
-    expect(preview.name).toBe('Patinete Infantil 3 Rodas');
+    await expect(prepareMercadoLivreLinkPreview('https://meli.la/2VdgeQr', fetcher))
+      .rejects.toThrow('usando somente esse link');
+    expect(visited).toEqual(['https://meli.la/2VdgeQr']);
   });
 
   it('combina a API oficial com o HTML e monta oferta com preço, desconto e foto', async () => {
@@ -185,30 +174,7 @@ describe('prévia automática pelo link do Mercado Livre', () => {
     expect(preview.diagnostics).toContain('API oficial do Mercado Livre respondeu HTTP 403.');
   });
 
-  it('usa link público alternativo quando o encurtador retorna página genérica sem anúncio', async () => {
-    const publicUrl = 'https://www.mercadolivre.com.br/patinete/p/MLB123456';
-    const fetcher = async (url: string) => {
-      if (url === 'https://meli.la/2VdgeQr') {
-        return new Response(null, { status: 302, headers: { location: 'https://www.mercadolivre.com.br/social/compartilhar' } });
-      }
-      if (url === 'https://www.mercadolivre.com.br/social/compartilhar') {
-        return new Response('<title>Mercado Libre</title>', { status: 200, headers: { 'content-type': 'text/html' } });
-      }
-      if (url === publicUrl) {
-        return new Response(productHtml('https://http2.mlstatic.com/patinete.webp'), {
-          status: 200, headers: { 'content-type': 'text/html' },
-        });
-      }
-      if (url === 'https://api.mercadolibre.com/items/MLB123456') return new Response(null, { status: 403 });
-      throw new Error('URL inesperada: ' + url);
-    };
-    const preview = await prepareMercadoLivreLinkPreview('https://meli.la/2VdgeQr', fetcher, publicUrl);
-    expect(preview.name).toBe('Patinete Infantil 3 Rodas');
-    expect(preview.image).toBe('https://http2.mlstatic.com/patinete.webp');
-    expect(preview.affiliateUrl).toBe('https://meli.la/2VdgeQr');
-  });
-
-  it('informa que precisa do link público quando o encurtador só entrega uma página genérica', async () => {
+  it('não solicita um segundo link quando o encurtador entrega uma página genérica', async () => {
     const fetcher = async (url: string) => {
       if (url === 'https://meli.la/2VdgeQr') {
         return new Response(null, { status: 302, headers: { location: 'https://www.mercadolivre.com.br/social/compartilhar' } });
@@ -216,13 +182,6 @@ describe('prévia automática pelo link do Mercado Livre', () => {
       return new Response('<title>Mercado Libre</title>', { status: 200, headers: { 'content-type': 'text/html' } });
     };
     await expect(prepareMercadoLivreLinkPreview('https://meli.la/2VdgeQr', fetcher))
-      .rejects.toThrow('link público do produto');
-  });
-
-  it('não aceita link alternativo fora do domínio oficial', async () => {
-    const fetcher = async () => new Response(null, { status: 403 });
-    await expect(prepareMercadoLivreLinkPreview(
-      'https://meli.la/2VdgeQr', fetcher, 'https://site-falso.example/produto',
-    )).rejects.toThrow('domínio oficial mercadolivre.com.br');
+      .rejects.toThrow('usando somente esse link');
   });
 });
