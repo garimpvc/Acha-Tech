@@ -6,6 +6,7 @@ on:
       - main
     paths:
       - "src/shopee-feed-pricing.ts"
+      - "src/run.ts"
       - "tests/shopee-discount.test.ts"
       - "tests/shopee-feed-pricing.test.ts"
       - "package.json"

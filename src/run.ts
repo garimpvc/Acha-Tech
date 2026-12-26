@@ -249,7 +249,8 @@ async function revalidate(
     fresh.index = scoreProduct(fresh, config.pesosDoIndice);
     return fresh;
   } catch {
-    return p;
+    // Sem revalidação ao vivo, não publicar preço nem desconto possivelmente desatualizados.
+    return null;
   }
 }
 
