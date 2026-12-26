@@ -4,13 +4,14 @@ Este Worker é um ambiente de **teste privado de prévias**. Não tem comandos d
 
 ## 1. Armazenamento KV isolado
 
-O binding `ML_OAUTH_KV` deste Worker dedicado usa exclusivamente o namespace `garimpei-ml-preview-oauth`:
+O binding `ML_OAUTH_KV` usa namespaces KV separados para o Worker principal e para os Previews de branch:
 
-| Ambiente | Namespace | ID |
+| Ambiente | Identificação | ID |
 | --- | --- | --- |
-| Worker dedicado `garimpei-ml-preview` e seus Previews de branch | `garimpei-ml-preview-oauth` | `17579d301f1f4f86bb15ab69c507e7a6` |
+| Worker principal `garimpei-ml-preview` (Production), em `[[kv_namespaces]]` | KV isolado do Worker dedicado | `17579d301f1f4f86bb15ab69c507e7a6` |
+| Preview da branch `feature/ml-oauth-integration`, em `[previews.kv_namespaces]` | KV exclusivo de Preview | `25d71a72943e476d8b5140ebcd155ae2` |
 
-Tanto o binding principal `[[kv_namespaces]]` quanto o binding de Previews `[previews.kv_namespaces]` apontam para esse namespace isolado. O namespace principal `garimpei-ml-oauth` (`bd9cd612ad0f4e6ea1f481a1bffaec6f`) não é referenciado pela configuração deste Worker.
+Os IDs são diferentes: o binding principal e o binding de Previews **não** apontam para o mesmo namespace. O namespace principal `garimpei-ml-oauth` (`bd9cd612ad0f4e6ea1f481a1bffaec6f`) não é referenciado pela configuração deste Worker.
 
 O Worker grava o Access Token e Refresh Token nesse KV **cifrados com AES-GCM**. A chave de cifragem é derivada do Client Secret por HKDF-SHA-256 e nunca é armazenada no KV. O parâmetro `state` do OAuth fica em um Durable Object com SQLite por até 10 minutos. A validação do proprietário, do PKCE e a exclusão do `state` ocorrem em uma única transação síncrona, impedindo que callbacks concorrentes reutilizem o mesmo estado. O binding `ML_OAUTH_STATE` é provisionado separadamente para cada Preview.
 
