@@ -18,6 +18,27 @@ describe('resolvedor de link curto do Mercado Livre', () => {
     expect(result.productUrl).toBe('https://www.mercadolivre.com.br/patinete-infantil/p/MLB123456');
   });
 
+  it('aceita link completo de afiliado e usa o MLB sem acessar o encurtador', async () => {
+    const affiliateUrl = 'https://produto.mercadolivre.com.br/MLB-4250134760-relogio-infantil-_JM?matt_tool=12345678&matt_word=garimpei';
+    let called = false;
+    const result = await resolveMercadoLivreAffiliateShortLink(affiliateUrl, async () => {
+      called = true;
+      throw new Error('Não deveria consultar o redirecionador');
+    });
+    expect(result.affiliateUrl).toBe(affiliateUrl);
+    expect(result.productUrl).toBe(affiliateUrl);
+    expect(called).toBe(false);
+  });
+
+  it('aceita link completo com MLB no parâmetro wid e preserva os parâmetros de afiliado', async () => {
+    const affiliateUrl = 'https://www.mercadolivre.com.br/up/MLBU123456?matt_tool=12345678&pdp_filters=item_id%3AMLB7859721674&wid=MLB7859721674';
+    const result = await resolveMercadoLivreAffiliateShortLink(affiliateUrl, async () => {
+      throw new Error('Não deveria consultar o redirecionador');
+    });
+    expect(result.affiliateUrl).toBe(affiliateUrl);
+    expect(result.productUrl).toBe(affiliateUrl);
+  });
+
   it('rejeita links que não sejam do domínio meli.la sem fazer requisição', async () => {
     let called = false;
     const fetcher = async () => {
