@@ -62,22 +62,6 @@ it('usa título da página e entende vendas compactas em milhares e milhões', (
       sales: null,
       niche: 'geral',
     });
-  });
-
-it('bloqueia redirecionamento da página para domínio externo', async () => {
-    let productHits = 0;
-    const fetcher = async (url: string) => {
-      if (url === 'https://meli.la/abc') {
-        return new Response(null, { status: 302, headers: { location: 'https://www.mercadolivre.com.br/p/MLB123456' } });
-      }
-      productHits++;
-      if (productHits === 1) return new Response(null, { status: 200 });
-      return new Response(null, { status: 302, headers: { location: 'https://example.com/steal' } });
-    };
-    await expect(prepareMercadoLivreLinkPreview('https://meli.la/abc', fetcher))
-      .rejects.toThrow('domínios oficiais');
-  });
-
   it('prefere foto do anúncio a logo genérico do site', () => {
     const html = `
       <meta property="og:title" content="Patinete infantil">

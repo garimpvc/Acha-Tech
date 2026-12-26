@@ -105,7 +105,8 @@ export async function prepareMercadoLivreLinkPreview(
   const apiResult = await fetchMercadoLivreProductApi(resolved.productUrl, fetcher, mercadoLivreAccessToken);
   const data = apiResult.data;
   const diagnostics: string[] = apiResult.diagnostic ? [apiResult.diagnostic] : [];
-  if (!data?.name?.trim()) throw new Error('A API oficial do Mercado Livre não forneceu o título do anúncio. Nenhuma prévia foi gerada.');
+  if (!data) throw new Error(apiResult.diagnostic ?? 'A API oficial não retornou dados do anúncio. Nenhuma prévia foi gerada.');
+  if (!data.name?.trim()) throw new Error('A API oficial do Mercado Livre não forneceu o título do anúncio. Nenhuma prévia foi gerada.');
   if (data.price === null || !Number.isFinite(data.price) || data.price <= 0) throw new Error('A API oficial do Mercado Livre não forneceu um preço atual válido. Nenhuma prévia foi gerada.');
   const originalPrice = data.originalPrice !== null && Number.isFinite(data.originalPrice) && data.originalPrice > data.price ? data.originalPrice : null;
   const discount = originalPrice !== null ? Math.round((1 - data.price / originalPrice) * 100) : 0;
