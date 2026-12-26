@@ -30,7 +30,7 @@
   "catalogo": {
     "atualizarACadaHoras": 4,
     "produtosPorBusca": 40,
-    "maximoPorNicho": 60
+    "maximoPorNicho": 120
   },
   "relatorios": {
     "atualizarACadaHoras": 6,
@@ -225,6 +225,36 @@
         "cortina blackout",
         "espelho de parede",
         "quadro decorativo moderno"
+      ]
+    },
+    {
+      "id": "achadinhos",
+      "nome": "Achadinhos",
+      "ativo": true,
+      "palavrasChave": [
+        "achadinhos",
+        "utilidade domestica",
+        "acessorio celular",
+        "gadgets",
+        "produto criativo",
+        "acessorio para pet",
+        "acessorio carro",
+        "mini impressora"
+      ]
+    },
+    {
+      "id": "internacionais",
+      "nome": "Internacionais",
+      "ativo": true,
+      "palavrasChave": [
+        "produto importado",
+        "produtos importados",
+        "loja internacional",
+        "internacional",
+        "importados",
+        "importada",
+        "global store",
+        "envio internacional"
       ]
     }
   ]
