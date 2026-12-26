@@ -236,5 +236,4 @@ it('usa título da página e entende vendas compactas em milhares e milhões', (
     expect(() => parseMercadoLivreProductHtml('<html><title>Mercado Libre</title><meta property="og:image" content="https://http2.mlstatic.com/logo.webp"></html>'))
       .toThrow('identificar o nome do produto');
   });
-  });
 });
