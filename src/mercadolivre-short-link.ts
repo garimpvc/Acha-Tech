@@ -92,7 +92,7 @@ export async function resolveMercadoLivreAffiliateShortLink(
   // O link completo de afiliado já contém o ID MLB no caminho ou nos parâmetros
   // (por exemplo wid/pdp_filters) e a identificação de afiliado. Não é preciso
   // abrir meli.la nem seguir redirecionamentos; preservamos a URL integral.
-  const hasProductId = /\\bMLB-?\\d{6,}\\b/i.test(current.pathname + current.search);
+  const hasProductId = /\bMLB-?\d{6,}\b/i.test(current.pathname + current.search);
   const hasAffiliateTracking = current.searchParams.has('matt_tool') ||
     current.searchParams.has('matt_word');
   if (current.hostname.toLowerCase() !== 'meli.la' && hasProductId && hasAffiliateTracking) {
