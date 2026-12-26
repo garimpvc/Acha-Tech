@@ -297,17 +297,14 @@ function isSupportedAffiliateUrl(value: string): boolean {
   } catch { return false; }
 }
 
-function parseInput(raw: string): { affiliateUrl: string; fallbackProductUrl?: string } {
+function parseInput(raw: string): { affiliateUrl: string } {
   const text = raw.trim().replace(/^\/mlprevia(?:@\w+)?\s*/i, '').trim();
   const parts = text.split('|').map((part) => part.trim());
   const affiliateUrl = parts[0] ?? '';
-  const fallbackProductUrl = parts[1] || undefined;
-  if (parts.length > 2 || !isSupportedAffiliateUrl(affiliateUrl) ||
-      /\s/.test(affiliateUrl) || (fallbackProductUrl &&
-      (!/^https:\/\/([a-z0-9-]+\.)*mercadolivre\.com\.br\//i.test(fallbackProductUrl) || /\s/.test(fallbackProductUrl)))) {
-    throw new Error('Envie um único link de afiliada do Mercado Livre (curto meli.la ou completo com ID MLB e identificação de afiliado).');
+  if (parts.length !== 1 || !isSupportedAffiliateUrl(affiliateUrl) || /\s/.test(affiliateUrl)) {
+    throw new Error('Envie somente um link de afiliada do Mercado Livre (curto meli.la ou completo com ID MLB e identificação de afiliado). O bot consulta o anúncio automaticamente; não envie um segundo link nem dados manuais.');
   }
-  return { affiliateUrl, fallbackProductUrl };
+  return { affiliateUrl };
 }
 
 async function handleMessage(env: Env, update: TelegramUpdate) {
@@ -368,7 +365,7 @@ async function handleMessage(env: Env, update: TelegramUpdate) {
   await send(env, ownerId, '🔎 Consultando o anúncio público do Mercado Livre…');
   try {
     const accessToken = await getValidMercadoLivreAccessToken(env);
-    const preview = await prepareMercadoLivreLinkPreview(input.affiliateUrl, fetch, input.fallbackProductUrl, accessToken);
+    const preview = await prepareMercadoLivreLinkPreview(input.affiliateUrl, fetch, accessToken);
     if (!preview.image) {
       await send(env, ownerId, [
         '⚠️ <b>Não consegui montar uma oferta pronta para postar.</b>',
