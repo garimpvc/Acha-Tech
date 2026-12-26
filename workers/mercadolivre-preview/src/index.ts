@@ -6,6 +6,11 @@ interface Env {
   WEBHOOK_SECRET: string;
   SETUP_SECRET: string;
   MERCADOLIVRE_ACCESS_TOKEN?: string;
+  MERCADOLIVRE_CLIENT_ID?: string;
+  MERCADOLIVRE_CLIENT_SECRET?: string;
+  MERCADOLIVRE_REDIRECT_URI?: string;
+  MERCADOLIVRE_PKCE_ENABLED?: string;
+  ML_OAUTH_KV?: KVNamespaceLike;
 }
 
 interface TelegramUpdate {
@@ -18,7 +23,7 @@ interface TelegramUpdate {
 
 const escapeHtml = (value: unknown) => String(value ?? '').replace(/[&<>"]/g, (char) => ({
   '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;',
-}[char]));
+}[char] ?? char));
 
 const money = (value: number | null) => value === null
   ? 'não localizado'
@@ -48,17 +53,258 @@ async function send(env: Env, chatId: number, text: string) {
   });
 }
 
-function parseInput(raw: string): { affiliateUrl: string; fallbackProductUrl?: string } {
+interface KVNamespaceLike {
+  get(key: string): Promise<string | null>;
+  put(key: string, value: string, options?: { expirationTtl?: number }): Promise<void>;
+  delete(key: string): Promise<void>;
+}
+
+function oauthKV(env: Env): KVNamespaceLike {
+  if (!env.ML_OAUTH_KV) throw new Error('Falta criar e vincular o namespace KV ML_OAUTH_KV ao Worker.');
+  return env.ML_OAUTH_KV;
+}
+
+interface MercadoLivreOAuthToken {
+  access_token: string;
+  refresh_token: string;
+  expires_at: number;
+  user_id?: number;
+  scope?: string;
+  token_type?: string;
+}
+
+function base64ToBytes(value: string): Uint8Array {
+  const binary = atob(value);
+  return Uint8Array.from(binary, char => char.charCodeAt(0));
+}
+
+function bytesToArrayBuffer(value: Uint8Array): ArrayBuffer {
+  const copy = new Uint8Array(value.byteLength);
+  copy.set(value);
+  return copy.buffer;
+}
+
+function base64Url(value: Uint8Array): string {
+  return bytesToBase64(value).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/g, '');
+}
+
+function bytesToBase64(value: Uint8Array): string {
+  let binary = '';
+  for (const byte of value) binary += String.fromCharCode(byte);
+  return btoa(binary);
+}
+
+async function tokenCryptoKey(env: Env): Promise<CryptoKey> {
+  if (!env.MERCADOLIVRE_CLIENT_SECRET) throw new Error('Falta configurar MERCADOLIVRE_CLIENT_SECRET.');
+  const material = await crypto.subtle.importKey(
+    'raw', new TextEncoder().encode(env.MERCADOLIVRE_CLIENT_SECRET), 'HKDF', false, ['deriveKey'],
+  );
+  return crypto.subtle.deriveKey({
+    name: 'HKDF',
+    hash: 'SHA-256',
+    salt: new TextEncoder().encode('garimpei-ml-oauth-storage-v1'),
+    info: new TextEncoder().encode('aes-gcm-token-encryption'),
+  }, material, { name: 'AES-GCM', length: 256 }, false, ['encrypt', 'decrypt']);
+}
+
+async function saveOAuthToken(env: Env, token: MercadoLivreOAuthToken): Promise<void> {
+  const iv = crypto.getRandomValues(new Uint8Array(12));
+  const key = await tokenCryptoKey(env);
+  const plain = new TextEncoder().encode(JSON.stringify(token));
+  const encrypted = await crypto.subtle.encrypt({ name: 'AES-GCM', iv }, key, plain);
+  await oauthKV(env).put('mercadolivre:oauth:token', JSON.stringify({
+    version: 1, iv: bytesToBase64(iv), data: bytesToBase64(new Uint8Array(encrypted)),
+  }));
+}
+
+async function readOAuthToken(env: Env): Promise<MercadoLivreOAuthToken | null> {
+  const stored = await oauthKV(env).get('mercadolivre:oauth:token');
+  if (!stored) return null;
+  try {
+    const envelope = JSON.parse(stored) as { version?: number; iv?: string; data?: string };
+    if (envelope.version !== 1 || !envelope.iv || !envelope.data) throw new Error('Formato inválido');
+    const key = await tokenCryptoKey(env);
+    const plain = await crypto.subtle.decrypt(
+      { name: 'AES-GCM', iv: bytesToArrayBuffer(base64ToBytes(envelope.iv)) }, key,
+      bytesToArrayBuffer(base64ToBytes(envelope.data)),
+    );
+    const token = JSON.parse(new TextDecoder().decode(plain)) as MercadoLivreOAuthToken;
+    if (!token.access_token || !token.refresh_token || !Number.isFinite(token.expires_at)) throw new Error('Token incompleto');
+    return token;
+  } catch {
+    throw new Error('Não consegui ler o token OAuth salvo. Confira o Client Secret; se ele foi alterado, será necessário autorizar novamente.');
+  }
+}
+
+async function requestOAuthToken(body: Record<string, string>): Promise<{
+  access_token?: string; refresh_token?: string; expires_in?: number;
+  user_id?: number; scope?: string; token_type?: string; error?: string; message?: string;
+}> {
+  const response = await fetch('https://api.mercadolibre.com/oauth/token', {
+    method: 'POST',
+    headers: { 'content-type': 'application/x-www-form-urlencoded', accept: 'application/json' },
+    body: new URLSearchParams(body),
+    signal: AbortSignal.timeout(15000),
+  });
+  const data = await response.json() as {
+    access_token?: string; refresh_token?: string; expires_in?: number;
+    user_id?: number; scope?: string; token_type?: string; error?: string; message?: string;
+  };
+  if (!response.ok || !data.access_token || !data.refresh_token || !data.expires_in) {
+    const detail = data.message || data.error || 'resposta incompleta da API';
+    throw new Error(`Mercado Livre OAuth respondeu HTTP ${response.status}: ${detail}`);
+  }
+  return data;
+}
+
+function oauthConfiguration(env: Env): { clientId: string; clientSecret: string; redirectUri: string } {
+  const { MERCADOLIVRE_CLIENT_ID, MERCADOLIVRE_CLIENT_SECRET, MERCADOLIVRE_REDIRECT_URI } = env;
+  const missing = [
+    !MERCADOLIVRE_CLIENT_ID ? 'MERCADOLIVRE_CLIENT_ID' : '',
+    !MERCADOLIVRE_CLIENT_SECRET ? 'MERCADOLIVRE_CLIENT_SECRET' : '',
+    !MERCADOLIVRE_REDIRECT_URI ? 'MERCADOLIVRE_REDIRECT_URI' : '',
+  ].filter(Boolean);
+  if (missing.length) {
+    throw new Error('Variável(is) OAuth ausente(s) neste Preview: ' + missing.join(', ') + '.');
+  }
+  const clientId = MERCADOLIVRE_CLIENT_ID!;
+  const clientSecret = MERCADOLIVRE_CLIENT_SECRET!;
+  const configuredRedirectUri = MERCADOLIVRE_REDIRECT_URI!;
+  const redirect = new URL(configuredRedirectUri);
+  if (redirect.protocol !== 'https:' || redirect.pathname !== '/oauth/callback') {
+    throw new Error('MERCADOLIVRE_REDIRECT_URI deve ser HTTPS e terminar exatamente em /oauth/callback.');
+  }
+  return { clientId, clientSecret, redirectUri: redirect.toString() };
+}
+
+async function getValidMercadoLivreAccessToken(env: Env): Promise<string | undefined> {
+  const token = await readOAuthToken(env);
+  if (!token) return env.MERCADOLIVRE_ACCESS_TOKEN;
+  if (token.expires_at > Date.now() + 90_000) return token.access_token;
+  const config = oauthConfiguration(env);
+  const refreshed = await requestOAuthToken({
+    grant_type: 'refresh_token',
+    client_id: config.clientId,
+    client_secret: config.clientSecret,
+    refresh_token: token.refresh_token,
+  });
+  await saveOAuthToken(env, {
+    access_token: refreshed.access_token!,
+    refresh_token: refreshed.refresh_token!,
+    expires_at: Date.now() + refreshed.expires_in! * 1000,
+    user_id: refreshed.user_id ?? token.user_id,
+    scope: refreshed.scope ?? token.scope,
+    token_type: refreshed.token_type ?? token.token_type,
+  });
+  return refreshed.access_token;
+}
+
+async function beginMercadoLivreAuthorization(env: Env, ownerId: number): Promise<string> {
+  const config = oauthConfiguration(env);
+  const state = crypto.randomUUID();
+  const usePkce = env.MERCADOLIVRE_PKCE_ENABLED === 'true';
+  let codeVerifier: string | undefined;
+  let codeChallenge: string | undefined;
+  if (usePkce) {
+    codeVerifier = base64Url(crypto.getRandomValues(new Uint8Array(32)));
+    const digest = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(codeVerifier));
+    codeChallenge = base64Url(new Uint8Array(digest));
+  }
+  await oauthKV(env).put(`mercadolivre:oauth:state:${state}`, JSON.stringify({ ownerId, codeVerifier }), { expirationTtl: 600 });
+  const params: Record<string, string> = {
+    response_type: 'code',
+    client_id: config.clientId,
+    redirect_uri: config.redirectUri,
+    state,
+    // Solicita somente leitura e renovação offline; não solicita permissão de escrita.
+    scope: 'read offline_access',
+  };
+  if (codeChallenge) {
+    params.code_challenge = codeChallenge;
+    params.code_challenge_method = 'S256';
+  }
+  const authorize = new URL('https://auth.mercadolivre.com.br/authorization');
+  authorize.search = new URLSearchParams(params).toString();
+  return authorize.toString();
+}
+
+async function completeMercadoLivreAuthorization(requestUrl: URL, env: Env): Promise<Response> {
+  const oauthError = requestUrl.searchParams.get('error');
+  if (oauthError) return new Response('A autorização do Mercado Livre foi cancelada ou recusada. Você pode voltar ao Telegram e tentar /mlautorizar novamente.', { status: 400 });
+  const code = requestUrl.searchParams.get('code');
+  const state = requestUrl.searchParams.get('state');
+  if (!code || !state || code.length > 4096 || state.length > 256) {
+    return new Response('Retorno OAuth inválido. Volte ao Telegram e inicie novamente com /mlautorizar.', { status: 400 });
+  }
+  const stateKey = `mercadolivre:oauth:state:${state}`;
+  const stateData = await oauthKV(env).get(stateKey);
+  if (!stateData) return new Response('Estado OAuth expirado ou já utilizado. Volte ao Telegram e inicie novamente com /mlautorizar.', { status: 400 });
+  let statePayload: { ownerId: string | number; codeVerifier?: string };
+  try {
+    statePayload = JSON.parse(stateData) as { ownerId: string | number; codeVerifier?: string };
+  } catch {
+    return new Response('Estado OAuth inválido. Volte ao Telegram e inicie novamente com /mlautorizar.', { status: 400 });
+  }
+  const numericOwner = Number(statePayload.ownerId);
+  const configuredOwner = Number(env.TELEGRAM_OWNER_ID);
+  if (!Number.isSafeInteger(numericOwner) || numericOwner !== configuredOwner) {
+    return new Response('Estado OAuth não corresponde ao proprietário configurado. Inicie novamente pelo Telegram.', { status: 400 });
+  }
+  const pkceEnabled = env.MERCADOLIVRE_PKCE_ENABLED === 'true';
+  if (pkceEnabled && (!statePayload.codeVerifier || !/^[A-Za-z0-9_-]{43}$/.test(statePayload.codeVerifier))) {
+    return new Response('Verificador PKCE ausente ou inválido. Volte ao Telegram e inicie novamente com /mlautorizar.', { status: 400 });
+  }
+  // Consome o state somente depois de validar proprietário e PKCE. A próxima etapa
+  // substituirá este read/delete por consumo atômico via Durable Object.
+  await oauthKV(env).delete(stateKey);
+  const config = oauthConfiguration(env);
+  const exchangeBody: Record<string, string> = {
+    grant_type: 'authorization_code',
+    client_id: config.clientId,
+    client_secret: config.clientSecret,
+    code,
+    redirect_uri: config.redirectUri,
+  };
+  if (statePayload.codeVerifier) exchangeBody.code_verifier = statePayload.codeVerifier;
+  const token = await requestOAuthToken(exchangeBody);
+  await saveOAuthToken(env, {
+    access_token: token.access_token!,
+    refresh_token: token.refresh_token!,
+    expires_at: Date.now() + token.expires_in! * 1000,
+    user_id: token.user_id,
+    scope: token.scope,
+    token_type: token.token_type,
+  });
+  if (Number.isSafeInteger(numericOwner)) {
+    await send(env, numericOwner, '✅ <b>Mercado Livre autorizado!</b> A conexão OAuth foi concluída e os tokens foram armazenados criptografados. A renovação será automática. Nenhuma oferta foi publicada.');
+  }
+  return new Response('<!doctype html><html lang="pt-BR"><meta charset="utf-8"><title>Autorização concluída</title><body><h2>Autorização concluída</h2><p>Você já pode voltar ao Telegram. A conexão do Mercado Livre foi salva com segurança.</p></body></html>', {
+    headers: { 'content-type': 'text/html; charset=utf-8' },
+  });
+}
+
+function isSupportedAffiliateUrl(value: string): boolean {
+  try {
+    const url = new URL(value);
+    const host = url.hostname.toLowerCase();
+    const officialHost = host === 'meli.la' || host === 'mercadolivre.com.br' ||
+      host.endsWith('.mercadolivre.com.br');
+    if (url.protocol !== 'https:' || !officialHost || (url.port && url.port !== '443') ||
+        url.username || url.password) return false;
+    if (host === 'meli.la') return true;
+    return /\bMLB-?\d{6,}\b/i.test(url.pathname + url.search) &&
+      (url.searchParams.has('matt_tool') || url.searchParams.has('matt_word'));
+  } catch { return false; }
+}
+
+function parseInput(raw: string): { affiliateUrl: string } {
   const text = raw.trim().replace(/^\/mlprevia(?:@\w+)?\s*/i, '').trim();
   const parts = text.split('|').map((part) => part.trim());
   const affiliateUrl = parts[0] ?? '';
-  const fallbackProductUrl = parts[1] || undefined;
-  if (parts.length > 2 || !/^https:\/\/meli\.la\//i.test(affiliateUrl) ||
-      /\s/.test(affiliateUrl) || (fallbackProductUrl &&
-      (!/^https:\/\/([a-z0-9-]+\.)*mercadolivre\.com\.br\//i.test(fallbackProductUrl) || /\s/.test(fallbackProductUrl)))) {
-    throw new Error('Envie o link curto do Mercado Livre. Se ele não identificar o anúncio ou retornar HTTP 403, acrescente | e o link público do anúncio.');
+  if (parts.length !== 1 || !isSupportedAffiliateUrl(affiliateUrl) || /\s/.test(affiliateUrl)) {
+    throw new Error('Envie somente um link de afiliada do Mercado Livre (curto meli.la ou completo com ID MLB e identificação de afiliado). O bot consulta o anúncio automaticamente; não envie um segundo link nem dados manuais.');
   }
-  return { affiliateUrl, fallbackProductUrl };
+  return { affiliateUrl };
 }
 
 async function handleMessage(env: Env, update: TelegramUpdate) {
@@ -69,21 +315,42 @@ async function handleMessage(env: Env, update: TelegramUpdate) {
 
   const text = message.text.trim();
   const command = text.split(/\s+/)[0].toLowerCase().replace(/@\w+$/, '');
+  if (command === '/mlautorizar') {
+    try {
+      const authorizationUrl = await beginMercadoLivreAuthorization(env, ownerId);
+      await send(env, ownerId, '🔐 <b>Autorizar Mercado Livre</b>\n\nAbra este link e entre na conta que deseja conectar. O link expira em 10 minutos e só pode ser usado uma vez:\n' + escapeHtml(authorizationUrl) + '\n\nDepois da autorização, você receberá a confirmação aqui. Nenhuma oferta será publicada.');
+    } catch (error) {
+      await send(env, ownerId, '⚠️ ' + escapeHtml(error instanceof Error ? error.message : 'Não consegui iniciar a autorização.'));
+    }
+    return;
+  }
+  if (command === '/mlstatus') {
+    try {
+      const token = await readOAuthToken(env);
+      await send(env, ownerId, token
+        ? '✅ Mercado Livre conectado. Token armazenado criptografado; validade atual até ' + new Date(token.expires_at).toLocaleString('pt-BR') + '. Escopos retornados: ' + (token.scope || 'não informados pela API') + '. A renovação é automática quando necessário.'
+        : 'ℹ️ Mercado Livre ainda não está conectado. Envie /mlautorizar para iniciar.');
+    } catch (error) {
+      await send(env, ownerId, '⚠️ ' + escapeHtml(error instanceof Error ? error.message : 'Não consegui consultar a conexão.'));
+    }
+    return;
+  }
+
   if (command === '/start' || command === '/ajuda' || command === '/help') {
     await send(env, ownerId, [
       '👋 <b>Bot de prévias do Garimpei pra Você</b>',
       '',
-      'Agora você pode enviar somente o link curto de afiliada do Mercado Livre — sem comando.',
-      'Se o link curto não identificar o anúncio ou retornar HTTP 403, envie o link curto, uma barra vertical (|) e o link público do anúncio.',
+      'Envie somente um link de afiliada do Mercado Livre — curto (meli.la) ou completo. Não precisa de link público separado nem de comando.',
       '',
       '🔒 Este bot apenas consulta e mostra prévias. Não aprova nem publica ofertas.',
+      '🔐 /mlautorizar — conectar sua conta Mercado Livre; /mlstatus — verificar a conexão.',
     ].join('\n'));
     return;
   }
 
   const raw = text;
-  if (command !== '/mlprevia' && !/^https:\/\/meli\.la\//i.test(text)) {
-    await send(env, ownerId, 'Envie somente um link https://meli.la/ do Mercado Livre. Não precisa escrever /mlprevia.');
+  if (command !== '/mlprevia' && !isSupportedAffiliateUrl(text)) {
+    await send(env, ownerId, 'Envie somente um link de afiliada do Mercado Livre, curto ou completo. Não precisa escrever /mlprevia.');
     return;
   }
 
@@ -97,7 +364,8 @@ async function handleMessage(env: Env, update: TelegramUpdate) {
 
   await send(env, ownerId, '🔎 Consultando o anúncio público do Mercado Livre…');
   try {
-    const preview = await prepareMercadoLivreLinkPreview(input.affiliateUrl, fetch, input.fallbackProductUrl, env.MERCADOLIVRE_ACCESS_TOKEN);
+    const accessToken = await getValidMercadoLivreAccessToken(env);
+    const preview = await prepareMercadoLivreLinkPreview(input.affiliateUrl, fetch, accessToken);
     if (!preview.image) {
       await send(env, ownerId, [
         '⚠️ <b>Não consegui montar uma oferta pronta para postar.</b>',
@@ -157,19 +425,217 @@ async function handleMessage(env: Env, update: TelegramUpdate) {
   }
 }
 
+const SETUP_PAGE_HTML = `<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="referrer" content="no-referrer">
+<title>Configurar bot — Garimpei pra Você</title>
+<style>
+:root{color-scheme:light}*{box-sizing:border-box}body{margin:0;padding:24px 16px;font:16px system-ui,-apple-system,sans-serif;background:#f5f6f8;color:#17202a}
+main{max-width:480px;margin:7vh auto;background:#fff;padding:24px;border-radius:18px;box-shadow:0 8px 30px #17202a12}
+h1{font-size:22px;margin:0 0 10px}p{line-height:1.5;color:#475569}
+label{display:block;font-weight:600;margin:22px 0 8px}input{width:100%;padding:14px;border:1px solid #cbd5e1;border-radius:10px;font:16px system-ui}
+button{width:100%;padding:14px;border:0;border-radius:10px;font:600 16px system-ui;margin-top:12px;background:#155eef;color:white}
+button.secondary{background:#e8eef8;color:#183153}button:disabled{opacity:.55}
+#result{white-space:pre-wrap;overflow-wrap:anywhere;margin-top:18px;padding:12px;border-radius:10px;background:#f1f5f9;min-height:44px}
+small{color:#64748b;display:block;margin-top:16px;line-height:1.45}
+</style>
+</head>
+<body><main>
+<h1>Configuração do bot Mercado Livre</h1>
+<p>Esta página permite verificar e apontar o webhook do Telegram para esta versão de prévia. Nenhuma oferta será publicada.</p>
+<label for="secret">SETUP_SECRET do Worker</label>
+<input id="secret" type="password" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="Cole aqui o segredo configurado no Cloudflare">
+<button class="secondary" id="check" type="button">Verificar webhook atual</button>
+<button class="secondary" id="diagnose" type="button">Diagnosticar configuração do Preview</button>
+<button id="configure" type="button">Configurar webhook nesta versão</button>
+<div id="result" role="status" aria-live="polite">O segredo é enviado somente a este Worker, pelo cabeçalho HTTPS. Ele não é salvo nesta página nem colocado no endereço.</div>
+<small>Ao configurar, o bot passará a receber mensagens nesta versão de teste. Para voltar à produção, será necessário configurar novamente o webhook de produção.</small>
+</main>
+<script>
+const secret=document.getElementById('secret');
+const result=document.getElementById('result');
+const check=document.getElementById('check');
+const diagnose=document.getElementById('diagnose');
+const configure=document.getElementById('configure');
+async function call(path,method){
+ const value=secret.value.trim();
+ if(!value){result.textContent='Informe o SETUP_SECRET para continuar.';return}
+ check.disabled=true;diagnose.disabled=true;configure.disabled=true;result.textContent='Aguarde…';
+ try{
+  const response=await fetch(path,{method,headers:{Authorization:'Bearer '+value,Accept:'application/json'},cache:'no-store'});
+  const data=await response.json().catch(()=>({}));
+  if(!response.ok||!data.ok)throw new Error(data.error||('Falha HTTP '+response.status));
+  if(path==='/setup')result.textContent='Webhook configurado com sucesso para:\\n'+data.webhook+'\\n\\nAgora o bot está apontado para esta versão de prévia.';
+   else if(path==='/diagnostics/config')result.textContent='Diagnóstico do Preview (nenhum segredo é exibido):\\nWEBHOOK_SECRET presente: '+data.webhook_secret.present+'\\nComprimento: '+data.webhook_secret.length+'\\nFormato válido: '+data.webhook_secret.format_valid+'\\nCaracteres fora do padrão: '+data.webhook_secret.invalid_character_count+'\\nCódigos dos caracteres inválidos: '+(data.webhook_secret.invalid_character_codepoints.length?data.webhook_secret.invalid_character_codepoints.join(', '):'nenhum')+'\\nEspaço no início/fim: '+data.webhook_secret.has_leading_or_trailing_whitespace+'\\nFormato válido após remover espaços externos: '+data.webhook_secret.trimmed_format_valid+'\\nToken do Telegram presente: '+data.telegram_bot_token_present+'\\n\\nOAuth: \\nClient ID presente: '+data.oauth.client_id_present+'\\nClient Secret presente: '+data.oauth.client_secret_present+'\\nRedirect URI presente: '+data.oauth.redirect_uri_present+'\\nRedirect URI válida: '+data.oauth.redirect_uri_valid+'\\nPKCE habilitado: '+data.oauth.pkce_enabled+'\\nKV disponível: '+data.oauth.kv_binding_present;
+  else result.textContent='Webhook atual:\\n'+(data.webhook||'(nenhum)')+'\\nAtualizações pendentes: '+data.pending_update_count+'\\nÚltimo erro: '+(data.last_error_message||'nenhum');
+ }catch(error){result.textContent='Não foi possível concluir: '+(error.message||'erro desconhecido')}
+ finally{check.disabled=false;diagnose.disabled=false;configure.disabled=false;secret.value=''}
+}
+check.addEventListener('click',()=>call('/diagnostics/webhook','GET'));
+ diagnose.addEventListener('click',()=>call('/diagnostics/config','GET'));
+configure.addEventListener('click',()=>{if(confirm('Isso vai direcionar as mensagens do bot para esta versão de teste. Continuar?'))call('/setup','POST')});
+</script>
+</body></html>`;
+
 export default {
   async fetch(request: Request, env: Env): Promise<Response> {
     const url = new URL(request.url);
+    if (url.pathname === '/setup' && request.method === 'GET') {
+      return new Response(SETUP_PAGE_HTML, {
+        status: 200,
+        headers: {
+          'content-type': 'text/html; charset=utf-8',
+          'cache-control': 'no-store, max-age=0',
+          'content-security-policy': "default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; connect-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'",
+          'x-content-type-options': 'nosniff',
+          'referrer-policy': 'no-referrer',
+          'x-frame-options': 'DENY',
+        },
+      });
+    }
+
     if (url.pathname === '/health' && request.method === 'GET') {
       return new Response('Cloudflare preview worker online', { status: 200 });
     }
 
+    if (url.pathname === '/diagnostics/config' && request.method === 'GET') {
+      const setupSecret = env.SETUP_SECRET;
+      const authorization = request.headers.get('authorization');
+      if (!setupSecret) {
+        return Response.json({ ok: false, code: 'SETUP_SECRET_NOT_BOUND', error: 'SETUP_SECRET não está disponível neste ambiente Preview.' }, {
+          status: 503, headers: { 'cache-control': 'no-store' },
+        });
+      }
+      if (authorization !== `Bearer ${setupSecret}`) {
+        return Response.json({ ok: false, code: authorization ? 'SETUP_SECRET_MISMATCH' : 'AUTHORIZATION_HEADER_MISSING', error: 'A autenticação não corresponde ao segredo deste Preview.' }, {
+          status: 401, headers: { 'cache-control': 'no-store' },
+        });
+      }
+      const webhookSecret = env.WEBHOOK_SECRET ?? '';
+      const redirectUri = env.MERCADOLIVRE_REDIRECT_URI ?? '';
+      let redirectUriValid = false;
+      if (redirectUri) {
+        try {
+          const parsedRedirect = new URL(redirectUri);
+          redirectUriValid = parsedRedirect.protocol === 'https:' && parsedRedirect.pathname === '/oauth/callback';
+        } catch {
+          redirectUriValid = false;
+        }
+      }
+      const formatValid = /^[A-Za-z0-9_-]{1,256}$/.test(webhookSecret);
+      const invalidCodepoints = Array.from(webhookSecret)
+        .filter((char) => !/[A-Za-z0-9_-]/.test(char))
+        .map((char) => 'U+' + char.codePointAt(0)!.toString(16).toUpperCase().padStart(4, '0'));
+      return Response.json({
+        ok: true,
+        environment: 'preview',
+        webhook_secret: {
+          present: webhookSecret.length > 0,
+          length: webhookSecret.length,
+          format_valid: formatValid,
+          invalid_character_count: invalidCodepoints.length,
+          invalid_character_codepoints: [...new Set(invalidCodepoints)],
+          has_leading_or_trailing_whitespace: webhookSecret !== webhookSecret.trim(),
+          trimmed_format_valid: /^[A-Za-z0-9_-]{1,256}$/.test(webhookSecret.trim()),
+        },
+        telegram_bot_token_present: Boolean(env.TELEGRAM_BOT_TOKEN),
+        oauth: {
+          client_id_present: Boolean(env.MERCADOLIVRE_CLIENT_ID),
+          client_secret_present: Boolean(env.MERCADOLIVRE_CLIENT_SECRET),
+          redirect_uri_present: Boolean(redirectUri),
+          redirect_uri_valid: redirectUriValid,
+          pkce_enabled: env.MERCADOLIVRE_PKCE_ENABLED === 'true',
+          kv_binding_present: Boolean(env.ML_OAUTH_KV),
+        },
+      }, { headers: { 'cache-control': 'no-store' } });
+    }
+
+    if (url.pathname === '/diagnostics/webhook' && request.method === 'GET') {
+      const setupSecret = env.SETUP_SECRET;
+      const authorization = request.headers.get('authorization');
+      if (!setupSecret) {
+        return Response.json({ ok: false, code: 'SETUP_SECRET_NOT_BOUND', error: 'SETUP_SECRET não está disponível neste ambiente Preview.' }, {
+          status: 503, headers: { 'cache-control': 'no-store' },
+        });
+      }
+      if (authorization !== `Bearer ${setupSecret}`) {
+        return Response.json({ ok: false, code: authorization ? 'SETUP_SECRET_MISMATCH' : 'AUTHORIZATION_HEADER_MISSING', error: 'A autenticação não corresponde ao segredo deste Preview.' }, {
+          status: 401, headers: { 'cache-control': 'no-store' },
+        });
+      }
+      if (!env.TELEGRAM_BOT_TOKEN) {
+        return Response.json({ ok: false, error: 'Missing Telegram bot token' }, { status: 503 });
+      }
+      try {
+        const response = await fetch(`https://api.telegram.org/bot${env.TELEGRAM_BOT_TOKEN}/getWebhookInfo`, {
+          method: 'GET',
+          signal: AbortSignal.timeout(10_000),
+        });
+        const data = await response.json() as {
+          ok?: boolean;
+          description?: string;
+          result?: {
+            url?: string;
+            has_custom_certificate?: boolean;
+            pending_update_count?: number;
+            last_error_date?: number;
+            last_error_message?: string;
+            max_connections?: number;
+            allowed_updates?: string[];
+          };
+        };
+        if (!response.ok || !data.ok || !data.result) {
+          return Response.json({ ok: false, error: data.description || 'Telegram getWebhookInfo failed' }, { status: 502 });
+        }
+        const info = data.result;
+        let webhook = '';
+        if (info.url) {
+          try {
+            const parsed = new URL(info.url);
+            webhook = parsed.origin + parsed.pathname;
+          } catch {
+            webhook = 'URL configurada, mas inválida';
+          }
+        }
+        return Response.json({
+          ok: true,
+          webhook,
+          pending_update_count: info.pending_update_count ?? 0,
+          last_error_date: info.last_error_date ?? null,
+          last_error_message: info.last_error_message ?? null,
+          max_connections: info.max_connections ?? null,
+          allowed_updates: info.allowed_updates ?? [],
+        });
+      } catch (error) {
+        console.error('[webhook-diagnostics] Telegram API request failed', error instanceof Error ? error.message : 'unknown error');
+        return Response.json({ ok: false, error: 'Não foi possível consultar o estado do webhook no Telegram.' }, { status: 502 });
+      }
+    }
+
     if (url.pathname === '/setup' && request.method === 'POST') {
-      if (!env.SETUP_SECRET || request.headers.get('authorization') !== `Bearer ${env.SETUP_SECRET}`) {
-        return new Response('Unauthorized', { status: 401 });
+      const setupSecret = env.SETUP_SECRET;
+      const authorization = request.headers.get('authorization');
+      if (!setupSecret) {
+        return Response.json({ ok: false, code: 'SETUP_SECRET_NOT_BOUND', error: 'SETUP_SECRET não está disponível neste ambiente Preview.' }, {
+          status: 503, headers: { 'cache-control': 'no-store' },
+        });
+      }
+      if (authorization !== `Bearer ${setupSecret}`) {
+        return Response.json({ ok: false, code: authorization ? 'SETUP_SECRET_MISMATCH' : 'AUTHORIZATION_HEADER_MISSING', error: 'A autenticação não corresponde ao segredo deste Preview.' }, {
+          status: 401, headers: { 'cache-control': 'no-store' },
+        });
       }
       if (!env.TELEGRAM_BOT_TOKEN || !env.WEBHOOK_SECRET) {
         return new Response('Missing Telegram configuration', { status: 503 });
+      }
+      if (!/^[A-Za-z0-9_-]{1,256}$/.test(env.WEBHOOK_SECRET)) {
+        return Response.json({
+          ok: false,
+          error: 'WEBHOOK_SECRET inválido: use de 1 a 256 caracteres, somente letras, números, "_" ou "-".',
+        }, { status: 503 });
       }
       const webhookUrl = `${url.origin}/webhook`;
       try {
@@ -179,10 +645,35 @@ export default {
           allowed_updates: ['message'],
           drop_pending_updates: false,
         });
-        return Response.json({ ok: true, webhook: webhookUrl });
+        // Confirma imediatamente o estado real no Telegram; não presume sucesso apenas pelo setWebhook.
+        const [verification, identity] = await Promise.all([
+          telegram(env, 'getWebhookInfo', {}),
+          telegram(env, 'getMe', {}),
+        ]);
+        const actualWebhook = (verification as { result?: { url?: string } }).result?.url ?? '';
+        const bot = (identity as { result?: { id?: number; username?: string } }).result;
+        if (actualWebhook !== webhookUrl) {
+          throw new Error('Telegram aceitou a solicitação, mas a verificação imediata retornou outro webhook.');
+        }
+        return Response.json({
+          ok: true,
+          webhook: actualWebhook,
+          bot_username: bot?.username ?? null,
+          bot_id: bot?.id ?? null,
+          verified: true,
+        });
       } catch (error) {
         const reason = error instanceof Error ? error.message : 'erro desconhecido ao configurar o webhook';
         return Response.json({ ok: false, error: reason }, { status: 502 });
+      }
+    }
+
+    if (url.pathname === '/oauth/callback' && request.method === 'GET') {
+      try {
+        return await completeMercadoLivreAuthorization(url, env);
+      } catch (error) {
+        const message = error instanceof Error ? error.message : 'Falha inesperada na autorização.';
+        return new Response('Não foi possível concluir a autorização: ' + message, { status: 502, headers: { 'content-type': 'text/plain; charset=utf-8' } });
       }
     }
 
@@ -199,13 +690,15 @@ export default {
       }
       try {
         await handleMessage(env, update);
-      } catch {
-        // Return success to Telegram after a handled update to avoid endless retries.
-        // User-visible failures are sent by handleMessage whenever possible.
+        return new Response('ok');
+      } catch (error) {
+        console.error('[webhook] update processing failed', error instanceof Error ? error.message : 'unknown error');
+        // Telegram deve tentar novamente quando o processamento falhar.
+        return new Response('Webhook processing failed', { status: 500 });
       }
-      return new Response('ok');
     }
 
     return new Response('Not found', { status: 404 });
   },
 };
+

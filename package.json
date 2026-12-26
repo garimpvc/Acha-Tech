@@ -12,7 +12,8 @@
     "demo": "ACHA_DEMO=1 DASHBOARD_PASSWORD=demo tsx src/run.ts",
     "test": "vitest run",
     "typecheck": "tsc --noEmit",
-    "preview": "node scripts/preview.mjs"
+    "preview": "node scripts/preview.mjs",
+    "test:ml-oauth": "vitest run tests/mercadolivre-oauth.test.ts"
   },
   "dependencies": {
     "sharp": "^0.34.5"

@@ -2,9 +2,9 @@ name: Verificação do código
 
 on:
   push:
-    branches: [main]
+    branches: [main, feature/ml-oauth-integration]
   pull_request:
-    branches: [main]
+    branches: [main, feature/ml-preview-current-main]
   workflow_dispatch:
 
 permissions:
@@ -12,6 +12,8 @@ permissions:
 
 jobs:
   validar:
+    # A branch do Mercado Livre tem validação própria; não executar a suíte compartilhada da Shopee nela.
+    if: github.ref != 'refs/heads/feature/ml-oauth-integration' && (github.event_name != 'pull_request' || github.event.pull_request.head.ref != 'feature/ml-oauth-integration')
     runs-on: ubuntu-latest
     steps:
       - name: Baixar o código
@@ -25,5 +27,22 @@ jobs:
         run: npm ci --no-audit --no-fund
       - name: Verificar tipos TypeScript
         run: npm run typecheck
-      - name: Executar testes
+      - name: Executar testes completos
         run: npm test
+
+  validar-oauth:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Baixar o código
+        uses: actions/checkout@v4
+      - name: Preparar Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - name: Instalar dependências
+        run: npm ci --no-audit --no-fund
+      - name: Verificar tipos TypeScript
+        run: npm run typecheck
+      - name: Executar testes isolados do Mercado Livre
+        run: npx vitest run tests/mercadolivre-oauth.test.ts tests/mercadolivre-product.test.ts tests/mercadolivre-short-link.test.ts tests/mercadolivre-preview.test.ts

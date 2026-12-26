@@ -1,39 +1,106 @@
 # Prévia isolada do Mercado Livre — Cloudflare Workers
 
-Este Worker substitui o polling temporário do GitHub Actions por um webhook do Telegram. É um ambiente de **teste de prévias**: não tem comandos de aprovação, cancelamento ou publicação e não acessa os canais.
+Este Worker é um ambiente de **teste privado de prévias**. Não tem comandos de aprovação, cancelamento ou publicação e não acessa os canais. A autorização OAuth serve somente para consultar dados pela API oficial do Mercado Livre.
 
-## Segredos necessários
+## 1. Armazenamento KV isolado
 
-Configure em **Workers & Pages → garimpei-ml-preview → Settings → Variables and Secrets**:
+O binding `ML_OAUTH_KV` deste Worker dedicado usa exclusivamente o namespace `garimpei-ml-preview-oauth`:
 
-- `TELEGRAM_BOT_TOKEN`: token do bot `@GarimpvcOfertas_bot` (Secret).
-- `TELEGRAM_OWNER_ID`: ID numérico do dono do bot (Secret ou variável).
-- `WEBHOOK_SECRET`: string aleatória de 32–64 caracteres, usando letras, números, hífen ou sublinhado (Secret).
-- `SETUP_SECRET`: outra string aleatória forte, diferente de `WEBHOOK_SECRET` (Secret).
+| Ambiente | Namespace | ID |
+| --- | --- | --- |
+| Worker dedicado `garimpei-ml-preview` e seus Previews de branch | `garimpei-ml-preview-oauth` | `17579d301f1f4f86bb15ab69c507e7a6` |
 
-Nunca coloque esses valores no código, no GitHub ou em mensagens do Telegram.
+Tanto o binding principal `[[kv_namespaces]]` quanto o binding de Previews `[previews.kv_namespaces]` apontam para esse namespace isolado. O namespace principal `garimpei-ml-oauth` (`bd9cd612ad0f4e6ea1f481a1bffaec6f`) não é referenciado pela configuração deste Worker.
 
-## Publicação inicial
+O Worker grava o Access Token e Refresh Token nesse KV **cifrados com AES-GCM**. A chave de cifragem é derivada do Client Secret por HKDF-SHA-256 e nunca é armazenada no KV. O parâmetro `state` do OAuth também fica no KV por até 10 minutos e é apagado após o uso.
 
-No terminal, na pasta do repositório:
+## 2. Configurar variáveis e Secrets
+
+Em **Workers & Pages → garimpei-ml-preview → Settings → Variables and Secrets**, configure:
+
+| Nome | Tipo | Valor |
+| --- | --- | --- |
+| `TELEGRAM_BOT_TOKEN` | Secret | Token do `@GarimpvcOfertas_bot` |
+| `TELEGRAM_OWNER_ID` | Secret ou variável | ID numérico do dono do bot |
+| `WEBHOOK_SECRET` | Secret | Segredo aleatório de 32–64 caracteres |
+| `SETUP_SECRET` | Secret | Outro segredo forte, diferente do anterior |
+| `MERCADOLIVRE_CLIENT_ID` | Secret | Client ID do aplicativo no DevCenter |
+| `MERCADOLIVRE_CLIENT_SECRET` | Secret | Client Secret do aplicativo no DevCenter |
+| `MERCADOLIVRE_REDIRECT_URI` | Variable | URL HTTPS exata do Worker terminando em `/oauth/callback` |
+| `MERCADOLIVRE_PKCE_ENABLED` | Variable (opcional) | `true` somente se PKCE estiver habilitado no DevCenter; caso contrário, deixe ausente ou use `false` |
+
+Nunca coloque tokens, Client Secret ou segredos do Telegram no código, no GitHub ou em mensagens. Não altere o Client Secret depois da autorização sem planejar uma nova autorização: ele também deriva a chave usada para decifrar os tokens salvos.
+
+## 3. Registrar a URL de retorno no DevCenter
+
+Na configuração de permissões/scopes do aplicativo no DevCenter, habilite `offline_access` (necessário para receber e renovar Refresh Tokens) e a permissão de leitura `read`. Se PKCE estiver habilitado no aplicativo, configure `MERCADOLIVRE_PKCE_ENABLED=true`; o Worker gera `code_challenge` S256 e envia `code_verifier` na troca do código. Se PKCE estiver desabilitado, não defina essa variável como `true`.
+
+A URL de retorno depende do ambiente:
+
+- **Production:** `https://garimpei-ml-preview.marinagp2012.workers.dev/oauth/callback`
+- **Preview da branch `feature/ml-oauth-integration`:** `https://feature-ml-oauth-integration-garimpei-ml-preview.marinagp2012.workers.dev/oauth/callback`
+
+A variável `MERCADOLIVRE_REDIRECT_URI` deve corresponder exatamente à URL cadastrada no DevCenter para o ambiente que será autorizado. A URL do Preview é declarada em `[previews.vars]` no `wrangler.toml`; a URL canônica de Production permanece separada. Use HTTPS e não acrescente barra final, parâmetros ou espaços.
+
+O aplicativo Mercado Livre desta integração está configurado com PKCE S256. Por isso, o Preview define `MERCADOLIVRE_PKCE_ENABLED = "true"` em `[previews.vars]`. Não remova essa configuração sem alterar também a configuração do aplicativo e os testes OAuth.
+
+Os secrets de Preview não são herdados retroativamente de Previews Base já existentes. Para aplicar os dois secrets OAuth ao Preview da branch, crie localmente um arquivo temporário `.env` (não o envie ao GitHub e não compartilhe seu conteúdo) contendo somente:
+
+```dotenv
+MERCADOLIVRE_CLIENT_ID=SEU_CLIENT_ID
+MERCADOLIVRE_CLIENT_SECRET=SEU_CLIENT_SECRET
+```
+
+Depois, na raiz do repositório, execute:
+
+```bash
+npx wrangler preview secret bulk ./ml-preview-secrets.env --name feature/ml-oauth-integration --config workers/mercadolivre-preview/wrangler.toml
+```
+
+Esse comando aplica os secrets ao Preview nomeado e cria uma nova implantação de Preview; não executa deploy de Production. Apague o arquivo local ao terminar. Não inclua `TELEGRAM_BOT_TOKEN`, `SETUP_SECRET` ou `WEBHOOK_SECRET` nesse arquivo.
+
+## 4. Deploy e webhook do Telegram
+
+O deploy deste arquivo atualiza somente o Worker dedicado `garimpei-ml-preview`, que usa o KV isolado acima. Não use a configuração principal de outro Worker e não execute deploy da Shopee.
+
+Depois de revisar a configuração e autorizar explicitamente o deploy, o comando é:
 
 ```bash
 npx wrangler login
 npx wrangler deploy --config workers/mercadolivre-preview/wrangler.toml
 ```
 
-O endereço `workers.dev` exibido pelo deploy é a URL pública do Worker. Depois de configurar os quatro segredos, configure o webhook uma única vez, substituindo a URL e o segredo:
+O endereço `workers.dev` exibido pelo deploy é a URL pública do Worker. Confira:
+
+```
+https://garimpei-ml-preview.marinagp2012.workers.dev/health
+```
+
+Depois de configurar os segredos do Telegram, configure o webhook uma única vez:
 
 ```bash
-curl -X POST "https://SEU-WORKER.workers.dev/setup" \
+curl -X POST "https://garimpei-ml-preview.marinagp2012.workers.dev/setup" \
   -H "Authorization: Bearer SEU_SETUP_SECRET"
 ```
 
-A resposta deve conter `{"ok":true,...}`. Confira também `https://SEU-WORKER.workers.dev/health`.
+A resposta deve conter `{"ok":true,...}`.
 
-## Uso
+## 5. Autorizar a conta Mercado Livre
 
-No mesmo Telegram `@GarimpvcOfertas_bot`, envie somente o link curto:
+No privado do bot `@GarimpvcOfertas_bot`:
+
+1. Envie `/mlautorizar`.
+2. Abra o link enviado pelo bot e entre na conta do Mercado Livre que deseja conectar.
+3. Autorize o aplicativo.
+4. O Mercado Livre retornará ao Worker e o bot confirmará a conexão.
+
+O link de autorização expira em 10 minutos e o `state` é de uso único. O callback troca o código por Access Token e Refresh Token. Os dois são cifrados antes de serem gravados no KV. O Worker renova o Access Token automaticamente quando estiver perto de expirar.
+
+Use `/mlstatus` no privado para verificar a conexão e a validade registrada do token.
+
+## 6. Consultar uma prévia
+
+Envie somente o link curto:
 
 ```
 https://meli.la/SEU-LINK
@@ -47,10 +114,11 @@ https://meli.la/SEU-LINK | https://www.mercadolivre.com.br/SEU-PRODUTO
 
 O link de afiliada original permanece na legenda. O link público alternativo é usado apenas para consultar os dados do anúncio.
 
-## Importante
+## Segurança e limites
 
+- O Worker só responde ao proprietário configurado e somente em conversa privada.
+- A autorização OAuth não publica ofertas, não acessa canais e não aprova produtos.
+- O Client Secret e os tokens não são devolvidos ao navegador nem enviados pelo Telegram.
+- Se o Client Secret for alterado, os tokens armazenados não poderão mais ser decifrados; será necessário autorizar novamente.
 - O Worker usa webhook; não execute ao mesmo tempo o workflow antigo de polling para este mesmo token. Polling e webhook são modos mutuamente exclusivos no Telegram.
-- Este teste não grava prévias pendentes, não publica e não aprova ofertas.
-- A leitura da página pública ainda pode falhar se o Mercado Livre ou o encurtador bloquear a requisição automatizada.
-- O plano gratuito tem limites e não representa garantia contratual de disponibilidade 24/7.
 - Para voltar temporariamente ao polling, remova o webhook com o método `deleteWebhook` da Bot API antes de executar o workflow antigo.

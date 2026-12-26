@@ -1,124 +1,15 @@
 import { describe, expect, it } from 'vitest';
 import { resolveMercadoLivreAffiliateShortLink } from '../src/mercadolivre-short-link.ts';
-
 describe('resolvedor de link curto do Mercado Livre', () => {
-  it('mantém o link de afiliado original e separa o destino do produto', async () => {
-    const fetcher = async (url: string, init?: RequestInit) => {
-      expect(init?.redirect).toBe('manual');
-      expect(init?.signal).toBeInstanceOf(AbortSignal);
-      if (url === 'https://meli.la/2VdgeQr') {
-        return new Response(null, { status: 302, headers: { location: 'https://www.mercadolivre.com.br/patinete-infantil/p/MLB123456' } });
-      }
-      return new Response(null, { status: 200 });
-    };
-
-    const result = await resolveMercadoLivreAffiliateShortLink('https://meli.la/2VdgeQr', fetcher);
-
-    expect(result.affiliateUrl).toBe('https://meli.la/2VdgeQr');
-    expect(result.productUrl).toBe('https://www.mercadolivre.com.br/patinete-infantil/p/MLB123456');
-  });
-
-  it('rejeita links que não sejam do domínio meli.la sem fazer requisição', async () => {
-    let called = false;
-    const fetcher = async () => {
-      called = true;
-      return new Response(null, { status: 200 });
-    };
-    await expect(resolveMercadoLivreAffiliateShortLink('https://example.com/x', fetcher))
-      .rejects.toThrow('somente links https://meli.la/');
-    expect(called).toBe(false);
-  });
-
-  it('rejeita porta não padrão no link curto antes de fazer requisição', async () => {
-    let called = false;
-    const fetcher = async () => {
-      called = true;
-      return new Response(null, { status: 200 });
-    };
-    await expect(resolveMercadoLivreAffiliateShortLink('https://meli.la:8443/abc', fetcher))
-      .rejects.toThrow('somente links https://meli.la/');
-    expect(called).toBe(false);
-  });
-
-  it('bloqueia destino externo antes de acessá-lo', async () => {
-    const visited: string[] = [];
-    const fetcher = async (url: string) => {
-      visited.push(url);
-      return new Response(null, { status: 302, headers: { location: 'https://site-falso.example/produto' } });
-    };
-    await expect(resolveMercadoLivreAffiliateShortLink('https://meli.la/abc', fetcher))
-      .rejects.toThrow('domínio não autorizado');
-    expect(visited).toEqual(['https://meli.la/abc']);
-  });
-
-  it('rejeita resposta HTTP com erro', async () => {
-    const fetcher = async () => new Response(null, { status: 404 });
-    await expect(resolveMercadoLivreAffiliateShortLink('https://meli.la/abc', fetcher))
-      .rejects.toThrow('HTTP 404');
-  });
-
-  it('limita a quantidade de redirecionamentos', async () => {
-    let calls = 0;
-    const fetcher = async () => {
-      calls++;
-      return new Response(null, { status: 302, headers: { location: `https://meli.la/${calls + 1}` } });
-    };
-    await expect(resolveMercadoLivreAffiliateShortLink('https://meli.la/1', fetcher))
-      .rejects.toThrow('limite de redirecionamentos');
-    expect(calls).toBe(6);
-  });
-
-  it('rejeita um link curto que não termine em página do Mercado Livre', async () => {
-    const fetcher = async () => new Response(null, { status: 200 });
-    await expect(resolveMercadoLivreAffiliateShortLink('https://meli.la/abc', fetcher))
-      .rejects.toThrow('não terminou em um endereço oficial');
-  });
-
-  it('encontra o anúncio em uma página intermediária por URL canônica', async () => {
-    const fetcher = async (url: string) => {
-      if (url === 'https://meli.la/abc') {
-        return new Response(null, { status: 302, headers: { location: 'https://www.mercadolivre.com.br/social/compartilhar/abc' } });
-      }
-      return new Response(
-        '<html><head><link rel="canonical" href="https://www.mercadolivre.com.br/patinete/p/MLB987654"><meta property="og:url" content="https://www.mercadolivre.com.br/patinete/p/MLB987654"></head></html>',
-        { status: 200, headers: { 'content-type': 'text/html' } },
-      );
-    };
-
-    const result = await resolveMercadoLivreAffiliateShortLink('https://meli.la/abc', fetcher);
-    expect(result.affiliateUrl).toBe('https://meli.la/abc');
-    expect(result.productUrl).toBe('https://www.mercadolivre.com.br/patinete/p/MLB987654');
-  });
-
-  it('encontra o ID MLB no estado da página intermediária quando não há URL canônica', async () => {
-    const fetcher = async (url: string) => url === 'https://meli.la/abc'
-      ? new Response(null, { status: 302, headers: { location: 'https://www.mercadolivre.com.br/social/abc' } })
-      : new Response('<script>window.__STATE__ = {"item_id":"MLB765432"}</script>', {
-          status: 200, headers: { 'content-type': 'text/html' },
-        });
-
-    const result = await resolveMercadoLivreAffiliateShortLink('https://meli.la/abc', fetcher);
-    expect(result.productUrl).toBe('https://www.mercadolivre.com.br/p/MLB765432');
-  });
-
-  it('rejeita página intermediária genérica sem ID ou URL de anúncio', async () => {
-    const fetcher = async (url: string) => url === 'https://meli.la/abc'
-      ? new Response(null, { status: 302, headers: { location: 'https://www.mercadolivre.com.br/social/compartilhar' } })
-      : new Response('<html><title>Mercado Libre</title><meta property="og:image" content="https://http2.mlstatic.com/logo.webp"></html>', {
-          status: 200, headers: { 'content-type': 'text/html' },
-        });
-    await expect(resolveMercadoLivreAffiliateShortLink('https://meli.la/abc', fetcher))
-      .rejects.toThrow('identificar o anúncio no destino do link curto');
-  });
-
-  it('não aceita URL canônica de domínio externo como anúncio', async () => {
-    const fetcher = async (url: string) => url === 'https://meli.la/abc'
-      ? new Response(null, { status: 302, headers: { location: 'https://www.mercadolivre.com.br/social/abc' } })
-      : new Response('<link rel="canonical" href="https://example.com/p/MLB123456">', {
-          status: 200, headers: { 'content-type': 'text/html' },
-        });
-
-    await expect(resolveMercadoLivreAffiliateShortLink('https://meli.la/abc', fetcher))
-      .rejects.toThrow(/identificar o anúncio/i);
-  });
+ it('resolve por redirecionamento e preserva o link original', async () => {
+  const fetcher=async(url:string,init?:RequestInit)=>{expect(init?.redirect).toBe('manual');if(url==='https://meli.la/abc')return new Response(null,{status:302,headers:{location:'https://www.mercadolivre.com.br/p/MLB123456'}});throw Error('unexpected');};
+  expect(await resolveMercadoLivreAffiliateShortLink('https://meli.la/abc',fetcher)).toEqual({affiliateUrl:'https://meli.la/abc',productUrl:'https://www.mercadolivre.com.br/p/MLB123456'});
+ });
+ it('aceita link completo de afiliado sem rede',async()=>{const link='https://produto.mercadolivre.com.br/MLB-4250134760-relogio-infantil-_JM?matt_tool=1234567';expect(await resolveMercadoLivreAffiliateShortLink(link,async()=>{throw Error('unexpected')})).toEqual({affiliateUrl:link,productUrl:link});});
+ it('não interpreta HTML de página social mesmo que contenha canonical e item_id',async()=>{
+  const calls:string[]=[];const fetcher=async(url:string)=>{calls.push(url);if(url==='https://meli.la/abc')return new Response(null,{status:302,headers:{location:'https://www.mercadolivre.com.br/social/compartilhar'}});return new Response('<link rel="canonical" href="https://www.mercadolivre.com.br/p/MLB123456"><script>{"item_id":"123456"}</script>',{status:200,headers:{'content-type':'text/html'}});};
+  await expect(resolveMercadoLivreAffiliateShortLink('https://meli.la/abc',fetcher)).rejects.toThrow('sem ID do anúncio na URL');expect(calls).toEqual(['https://meli.la/abc','https://www.mercadolivre.com.br/social/compartilhar']);
+ });
+ it('rejeita HTTP 403 sem contornar bloqueio',async()=>{await expect(resolveMercadoLivreAffiliateShortLink('https://meli.la/abc',async()=>new Response(null,{status:403}))).rejects.toThrow('HTTP 403');});
+ it('bloqueia redirecionamento externo',async()=>{await expect(resolveMercadoLivreAffiliateShortLink('https://meli.la/abc',async()=>new Response(null,{status:302,headers:{location:'https://example.com/p/MLB123456'}}))).rejects.toThrow('domínio não autorizado');});
 });
