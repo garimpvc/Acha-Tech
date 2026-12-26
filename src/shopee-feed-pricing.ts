@@ -59,3 +59,5 @@ export function verifyShopeeFeedPrices(feed:ShopeeFeedPriceInput,live:ShopeeLive
 export function resolveShopeeFeedSavedAt(scanComplete: boolean, nowIso: string): string | null {
  return scanComplete ? nowIso : null;
 }
+
+// Mantém a validação isolada de preço/desconto coberta pelo CI da Shopee.
