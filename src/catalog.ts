@@ -160,7 +160,7 @@ export async function refreshCatalog(
   const errors: string[] = [];
   let queries = 0;
   let found = 0;
-  const allowed = new Set(['organizacao', 'cozinha', 'decoracao', 'infantil']);
+  const allowed = new Set(config.nichos.map((n) => n.id));
   const niches = config.nichos.filter((n: Niche) => n.ativo && allowed.has(n.id));
   for (const niche of niches) {
     for (const keyword of niche.palavrasChave) {
