@@ -81,12 +81,25 @@ export async function resolveMercadoLivreAffiliateShortLink(
 
   if (
     current.protocol !== 'https:' ||
-    current.hostname.toLowerCase() !== 'meli.la' ||
+    !isAllowedHost(current.hostname) ||
     !hasSafePort(current) ||
     current.username ||
     current.password
   ) {
-    throw new Error('Por segurança, este resolvedor aceita somente links https://meli.la/.');
+    throw new Error('Por segurança, use um link HTTPS oficial do Mercado Livre.');
+  }
+
+  // O link completo de afiliado já contém o ID MLB no caminho ou nos parâmetros
+  // (por exemplo wid/pdp_filters) e a identificação de afiliado. Não é preciso
+  // abrir meli.la nem seguir redirecionamentos; preservamos a URL integral.
+  const hasProductId = /\\bMLB-?\\d{6,}\\b/i.test(current.pathname + current.search);
+  const hasAffiliateTracking = current.searchParams.has('matt_tool') ||
+    current.searchParams.has('matt_word');
+  if (current.hostname.toLowerCase() !== 'meli.la' && hasProductId && hasAffiliateTracking) {
+    return { affiliateUrl, productUrl: current.toString() };
+  }
+  if (current.hostname.toLowerCase() !== 'meli.la') {
+    throw new Error('O link completo precisa conter o ID do anúncio e os parâmetros de afiliado do Mercado Livre.');
   }
 
   for (let hop = 0; hop <= 5; hop++) {
