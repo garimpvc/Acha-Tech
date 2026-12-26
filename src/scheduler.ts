@@ -8,7 +8,7 @@ export type Decision = { post: true; slots: number } | { post: false; reason: st
 const channelState = (state: State, target: TargetChannel) => state.channelSchedules[target];
 const targetNiches = (target: TargetChannel) => target === 'infantil'
   ? new Set(['infantil'])
-  : new Set(['organizacao', 'cozinha', 'decoracao']);
+  : new Set(['organizacao', 'cozinha', 'decoracao', 'achadinhos', 'internacionais']);
 
 export function shouldPost(state: State, config: Config, now: Date, target: TargetChannel = 'geral'): Decision {
   const d = config.disparo;
@@ -127,7 +127,7 @@ export function pickCandidates(state: State, config: Config, now: Date, slots: n
           (productFamily(s.name) && productFamily(s.name) === productFamily(p.name))),
       ).sort((a, b) => b.index - a.index);
       if (ranked.length) {
-        const rotation = Math.floor(now.getTime() / 900_000) % Math.min(ranked.length, 8);
+        const rotation = Math.floor(now.getTime() / 900_000) % Math.min(ranked.length, 20);
         picked = ranked.slice(0, Math.min(ranked.length, 8))[rotation];
       }
       if (picked) break;
