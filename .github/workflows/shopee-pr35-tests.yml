@@ -1,5 +1,6 @@
 name: Testes isolados da correção de desconto Shopee
 
+# Workflow de CI restrito a testes; não publica ofertas nem executa o bot.
 on:
   pull_request:
     branches:
