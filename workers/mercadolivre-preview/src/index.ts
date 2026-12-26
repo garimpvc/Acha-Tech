@@ -283,15 +283,29 @@ async function completeMercadoLivreAuthorization(requestUrl: URL, env: Env): Pro
   });
 }
 
+function isSupportedAffiliateUrl(value: string): boolean {
+  try {
+    const url = new URL(value);
+    const host = url.hostname.toLowerCase();
+    const officialHost = host === 'meli.la' || host === 'mercadolivre.com.br' ||
+      host.endsWith('.mercadolivre.com.br');
+    if (url.protocol !== 'https:' || !officialHost || (url.port && url.port !== '443') ||
+        url.username || url.password) return false;
+    if (host === 'meli.la') return true;
+    return /\\bMLB-?\\d{6,}\\b/i.test(url.pathname + url.search) &&
+      (url.searchParams.has('matt_tool') || url.searchParams.has('matt_word'));
+  } catch { return false; }
+}
+
 function parseInput(raw: string): { affiliateUrl: string; fallbackProductUrl?: string } {
-  const text = raw.trim().replace(/^\/mlprevia(?:@\w+)?\s*/i, '').trim();
+  const text = raw.trim().replace(/^\\/mlprevia(?:@\\w+)?\\s*/i, '').trim();
   const parts = text.split('|').map((part) => part.trim());
   const affiliateUrl = parts[0] ?? '';
   const fallbackProductUrl = parts[1] || undefined;
-  if (parts.length > 2 || !/^https:\/\/meli\.la\//i.test(affiliateUrl) ||
-      /\s/.test(affiliateUrl) || (fallbackProductUrl &&
-      (!/^https:\/\/([a-z0-9-]+\.)*mercadolivre\.com\.br\//i.test(fallbackProductUrl) || /\s/.test(fallbackProductUrl)))) {
-    throw new Error('Envie o link curto do Mercado Livre. Se ele não identificar o anúncio ou retornar HTTP 403, acrescente | e o link público do anúncio.');
+  if (parts.length > 2 || !isSupportedAffiliateUrl(affiliateUrl) ||
+      /\\s/.test(affiliateUrl) || (fallbackProductUrl &&
+      (!/^https:\\/\\/([a-z0-9-]+\\.)*mercadolivre\\.com\\.br\\//i.test(fallbackProductUrl) || /\\s/.test(fallbackProductUrl)))) {
+    throw new Error('Envie um único link de afiliada do Mercado Livre (curto meli.la ou completo com ID MLB e identificação de afiliado).');
   }
   return { affiliateUrl, fallbackProductUrl };
 }
@@ -329,8 +343,7 @@ async function handleMessage(env: Env, update: TelegramUpdate) {
     await send(env, ownerId, [
       '👋 <b>Bot de prévias do Garimpei pra Você</b>',
       '',
-      'Agora você pode enviar somente o link curto de afiliada do Mercado Livre — sem comando.',
-      'Se o link curto não identificar o anúncio ou retornar HTTP 403, envie o link curto, uma barra vertical (|) e o link público do anúncio.',
+      'Envie somente um link de afiliada do Mercado Livre — curto (meli.la) ou completo. Não precisa de link público separado nem de comando.',
       '',
       '🔒 Este bot apenas consulta e mostra prévias. Não aprova nem publica ofertas.',
       '🔐 /mlautorizar — conectar sua conta Mercado Livre; /mlstatus — verificar a conexão.',
@@ -339,8 +352,8 @@ async function handleMessage(env: Env, update: TelegramUpdate) {
   }
 
   const raw = text;
-  if (command !== '/mlprevia' && !/^https:\/\/meli\.la\//i.test(text)) {
-    await send(env, ownerId, 'Envie somente um link https://meli.la/ do Mercado Livre. Não precisa escrever /mlprevia.');
+  if (command !== '/mlprevia' && !isSupportedAffiliateUrl(text)) {
+    await send(env, ownerId, 'Envie somente um link de afiliada do Mercado Livre, curto ou completo. Não precisa escrever /mlprevia.');
     return;
   }
 
