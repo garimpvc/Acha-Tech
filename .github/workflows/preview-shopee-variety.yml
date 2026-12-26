@@ -2,6 +2,12 @@ name: Prévia de variedade Shopee (somente leitura)
 
 on:
   workflow_dispatch:
+    inputs:
+      target_branch:
+        description: "Branch que contém o código da prévia"
+        required: true
+        default: "feature/shopee-variety-discovery"
+        type: string
 
 permissions:
   contents: read
@@ -11,8 +17,10 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
-      - name: Baixar código da branch escolhida
+      - name: Baixar código da branch informada
         uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.target_branch }}
       - name: Configurar Node.js
         uses: actions/setup-node@v4
         with:
