@@ -1,0 +1,34 @@
+name: Prévia de variedade Shopee (somente leitura)
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  discover:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Baixar código da branch escolhida
+        uses: actions/checkout@v4
+      - name: Configurar Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - name: Instalar dependências
+        run: npm ci --no-audit --no-fund
+      - name: Buscar produtos por nicho sem publicar
+        env:
+          SHOPEE_APP_ID: ${{ secrets.SHOPEE_APP_ID }}
+          SHOPEE_SECRET: ${{ secrets.SHOPEE_SECRET }}
+        run: npx tsx scripts/preview-shopee-variety.ts
+      - name: Disponibilizar relatório da descoberta
+        uses: actions/upload-artifact@v4
+        with:
+          name: previa-variedade-shopee
+          path: artifacts/preview-shopee-variety.md
+          if-no-files-found: error
+          retention-days: 3
