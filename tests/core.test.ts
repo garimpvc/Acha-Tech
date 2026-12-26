@@ -670,3 +670,49 @@ describe('Retenção do histórico de publicações', () => {
     expect(s.posts).toHaveLength(700);
   });
 });
+
+import { verifyShopeeFeedPrices, resolveShopeeDisplayPrices } from '../src/shopee-feed-pricing.ts';
+
+describe('Validação de preço e desconto Shopee', () => {
+  const live = (priceMin: unknown, priceMax: unknown, priceDiscountRate: unknown) => ({ priceMin, priceMax, priceDiscountRate });
+  const feed = (price: unknown, sale_price: unknown, discount_percentage: unknown, extra: Record<string, unknown> = {}) => ({
+    price, sale_price, discount_percentage, ...extra,
+  });
+
+  it('confirma preço anterior e percentual quando Feed e API ao vivo coincidem', () => {
+    const result = verifyShopeeFeedPrices(feed(100, 80, 20), live(80, 80, 20));
+    expect(result).toMatchObject({ currentPrice: 80, originalPrice: 100, discount: 20, verified: true, reason: 'verified' });
+  });
+
+  it('oculta preço anterior e percentual quando o preço ao vivo diverge do Feed', () => {
+    const result = verifyShopeeFeedPrices(feed(100, 80, 20), live(75, 75, 25));
+    expect(result).toMatchObject({ originalPrice: null, discount: 0, verified: false, reason: 'live-price-mismatch' });
+  });
+
+  it('não mostra desconto quando não existe redução efetiva', () => {
+    const result = verifyShopeeFeedPrices(feed(80, 80, 0), live(80, 80, 0));
+    expect(result).toMatchObject({ originalPrice: null, discount: 0, verified: true, reason: 'no-discount' });
+  });
+
+  it('bloqueia percentual que não corresponde à matemática do preço anterior', () => {
+    const result = verifyShopeeFeedPrices(feed(100, 80, 35), live(80, 80, 35));
+    expect(result).toMatchObject({ originalPrice: null, discount: 0, verified: false, reason: 'discount-math-mismatch' });
+  });
+
+  it('não valida preço anterior quando há múltiplas variações no Feed', () => {
+    const result = verifyShopeeFeedPrices(feed(100, 80, 20, { model_ids: '[1,2]' }), live(80, 80, 20));
+    expect(result).toMatchObject({ originalPrice: null, discount: 0, verified: false, reason: 'multiple-models' });
+  });
+
+  it('sem linha correspondente no Feed permite apenas percentual oficial da API >= 5%', () => {
+    expect(resolveShopeeDisplayPrices(15, null)).toEqual({ originalPrice: null, discount: 15 });
+    expect(resolveShopeeDisplayPrices(4.9, null)).toEqual({ originalPrice: null, discount: 0 });
+    expect(resolveShopeeDisplayPrices(0, null)).toEqual({ originalPrice: null, discount: 0 });
+  });
+
+  it('com Feed não verificado, não reaproveita percentual nem preço anterior', () => {
+    expect(resolveShopeeDisplayPrices(70, {
+      currentPrice: 80, originalPrice: null, discount: 0, verified: false, reason: 'live-price-mismatch',
+    })).toEqual({ originalPrice: null, discount: 0 });
+  });
+});
