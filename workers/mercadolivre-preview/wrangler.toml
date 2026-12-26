@@ -24,3 +24,15 @@ persist = true
 [[kv_namespaces]]
 binding = "ML_OAUTH_KV"
 id = "17579d301f1f4f86bb15ab69c507e7a6"
+
+[[durable_objects.bindings]]
+name = "ML_OAUTH_STATE"
+class_name = "MercadoLivreOAuthStateStore"
+
+[[previews.durable_objects.bindings]]
+name = "ML_OAUTH_STATE"
+class_name = "MercadoLivreOAuthStateStore"
+
+[[migrations]]
+tag = "oauth-state-v1"
+new_sqlite_classes = ["MercadoLivreOAuthStateStore"]

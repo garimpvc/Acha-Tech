@@ -11,6 +11,7 @@ interface Env {
   MERCADOLIVRE_REDIRECT_URI?: string;
   MERCADOLIVRE_PKCE_ENABLED?: string;
   ML_OAUTH_KV?: KVNamespaceLike;
+  ML_OAUTH_STATE: OAuthStateNamespace;
 }
 
 interface TelegramUpdate {
@@ -52,6 +53,12 @@ async function send(env: Env, chatId: number, text: string) {
     disable_web_page_preview: true,
   });
 }
+
+interface OAuthStateStub { fetch(input: RequestInfo | URL, init?: RequestInit): Promise<Response>; }
+interface OAuthStateNamespace { idFromName(name: string): unknown; get(id: unknown): OAuthStateStub; }
+interface OAuthStateSql { exec(query: string, ...bindings: unknown[]): { toArray(): Array<Record<string, unknown>> }; }
+interface OAuthStateStorage { sql: OAuthStateSql; transactionSync<T>(callback: () => T): T; }
+interface OAuthStateContext { storage: OAuthStateStorage; }
 
 interface KVNamespaceLike {
   get(key: string): Promise<string | null>;
@@ -210,7 +217,7 @@ async function beginMercadoLivreAuthorization(env: Env, ownerId: number): Promis
     const digest = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(codeVerifier));
     codeChallenge = base64Url(new Uint8Array(digest));
   }
-  await oauthKV(env).put(`mercadolivre:oauth:state:${state}`, JSON.stringify({ ownerId, codeVerifier }), { expirationTtl: 600 });
+  await putOAuthState(env, state, { ownerId, codeVerifier });
   const params: Record<string, string> = {
     response_type: 'code',
     client_id: config.clientId,
@@ -236,27 +243,12 @@ async function completeMercadoLivreAuthorization(requestUrl: URL, env: Env): Pro
   if (!code || !state || code.length > 4096 || state.length > 256) {
     return new Response('Retorno OAuth inválido. Volte ao Telegram e inicie novamente com /mlautorizar.', { status: 400 });
   }
-  const stateKey = `mercadolivre:oauth:state:${state}`;
-  const stateData = await oauthKV(env).get(stateKey);
-  if (!stateData) return new Response('Estado OAuth expirado ou já utilizado. Volte ao Telegram e inicie novamente com /mlautorizar.', { status: 400 });
-  let statePayload: { ownerId: string | number; codeVerifier?: string };
-  try {
-    statePayload = JSON.parse(stateData) as { ownerId: string | number; codeVerifier?: string };
-  } catch {
-    return new Response('Estado OAuth inválido. Volte ao Telegram e inicie novamente com /mlautorizar.', { status: 400 });
-  }
+  const consumed = await consumeOAuthState(env, state, Number(env.TELEGRAM_OWNER_ID), env.MERCADOLIVRE_PKCE_ENABLED === 'true');
+  if (consumed.status === 'missing') return new Response('Estado OAuth expirado ou já utilizado. Volte ao Telegram e inicie novamente com /mlautorizar.', { status: 400 });
+  if (consumed.status === 'owner') return new Response('Estado OAuth não corresponde ao proprietário configurado. Inicie novamente pelo Telegram.', { status: 400 });
+  if (consumed.status === 'pkce') return new Response('Verificador PKCE ausente ou inválido. Volte ao Telegram e inicie novamente com /mlautorizar.', { status: 400 });
+  const statePayload = consumed.payload;
   const numericOwner = Number(statePayload.ownerId);
-  const configuredOwner = Number(env.TELEGRAM_OWNER_ID);
-  if (!Number.isSafeInteger(numericOwner) || numericOwner !== configuredOwner) {
-    return new Response('Estado OAuth não corresponde ao proprietário configurado. Inicie novamente pelo Telegram.', { status: 400 });
-  }
-  const pkceEnabled = env.MERCADOLIVRE_PKCE_ENABLED === 'true';
-  if (pkceEnabled && (!statePayload.codeVerifier || !/^[A-Za-z0-9_-]{43}$/.test(statePayload.codeVerifier))) {
-    return new Response('Verificador PKCE ausente ou inválido. Volte ao Telegram e inicie novamente com /mlautorizar.', { status: 400 });
-  }
-  // Consome o state somente depois de validar proprietário e PKCE. A próxima etapa
-  // substituirá este read/delete por consumo atômico via Durable Object.
-  await oauthKV(env).delete(stateKey);
   const config = oauthConfiguration(env);
   const exchangeBody: Record<string, string> = {
     grant_type: 'authorization_code',
@@ -479,6 +471,83 @@ check.addEventListener('click',()=>call('/diagnostics/webhook','GET'));
 configure.addEventListener('click',()=>{if(confirm('Isso vai direcionar as mensagens do bot para esta versão de teste. Continuar?'))call('/setup','POST')});
 </script>
 </body></html>`;
+
+type OAuthStatePayload = { ownerId: string | number; codeVerifier?: string };
+type OAuthStateConsumeResult =
+  | { status: 'ok'; payload: OAuthStatePayload }
+  | { status: 'missing' | 'owner' | 'pkce' };
+
+async function oauthStateRequest(env: Env, path: '/put' | '/consume', body: Record<string, unknown>): Promise<any> {
+  const stub = env.ML_OAUTH_STATE.get(env.ML_OAUTH_STATE.idFromName('mercadolivre-oauth-state-v1'));
+  const response = await stub.fetch(`https://oauth-state.internal${path}`, {
+    method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body),
+  });
+  if (!response.ok) throw new Error('Não foi possível acessar o armazenamento seguro do state OAuth.');
+  return response.json();
+}
+async function putOAuthState(env: Env, state: string, payload: OAuthStatePayload): Promise<void> {
+  await oauthStateRequest(env, '/put', { state, payload, expiresAt: Date.now() + 600_000 });
+}
+async function consumeOAuthState(env: Env, state: string, ownerId: number, requirePkce: boolean): Promise<OAuthStateConsumeResult> {
+  return await oauthStateRequest(env, '/consume', { state, ownerId, requirePkce }) as OAuthStateConsumeResult;
+}
+
+/** SQLite-backed single-use OAuth state store. Validation and deletion share one synchronous transaction. */
+export class MercadoLivreOAuthStateStore {
+  private readonly sql: OAuthStateSql;
+  constructor(ctx: OAuthStateContext) {
+    this.storage = ctx.storage;
+    this.sql = ctx.storage.sql;
+    this.sql.exec('CREATE TABLE IF NOT EXISTS oauth_states (state TEXT PRIMARY KEY, payload TEXT NOT NULL, expires_at INTEGER NOT NULL)');
+  }
+  async fetch(request: Request): Promise<Response> {
+    if (request.method !== 'POST') return new Response('Method not allowed', { status: 405 });
+    const path = new URL(request.url).pathname;
+    let body: Record<string, unknown>;
+    try { body = await request.json() as Record<string, unknown>; }
+    catch { return Response.json({ error: 'invalid_json' }, { status: 400 }); }
+
+    if (path === '/put') {
+      const state = body.state, payload = body.payload, expiresAt = body.expiresAt;
+      if (typeof state !== 'string' || !/^[A-Za-z0-9-]{1,128}$/.test(state) ||
+          !payload || typeof payload !== 'object' || typeof expiresAt !== 'number' || !Number.isSafeInteger(expiresAt)) {
+        return Response.json({ error: 'invalid_input' }, { status: 400 });
+      }
+      this.ctxTransaction(() => {
+        this.sql.exec('DELETE FROM oauth_states WHERE expires_at <= ?', Date.now());
+        this.sql.exec('INSERT OR REPLACE INTO oauth_states (state, payload, expires_at) VALUES (?, ?, ?)', state, JSON.stringify(payload), expiresAt);
+      });
+      return Response.json({ ok: true });
+    }
+
+    if (path === '/consume') {
+      const state = body.state, ownerId = Number(body.ownerId), requirePkce = body.requirePkce === true;
+      if (typeof state !== 'string' || !/^[A-Za-z0-9-]{1,128}$/.test(state) || !Number.isSafeInteger(ownerId)) {
+        return Response.json({ status: 'missing' });
+      }
+      const result = this.ctxTransaction((): OAuthStateConsumeResult => {
+        const row = this.sql.exec('SELECT payload, expires_at FROM oauth_states WHERE state = ?', state).toArray()[0];
+        if (!row) return { status: 'missing' };
+        const expiresAt = Number(row.expires_at);
+        if (!Number.isFinite(expiresAt) || expiresAt <= Date.now()) {
+          this.sql.exec('DELETE FROM oauth_states WHERE state = ?', state);
+          return { status: 'missing' };
+        }
+        let payload: OAuthStatePayload;
+        try { payload = JSON.parse(String(row.payload)) as OAuthStatePayload; }
+        catch { return { status: 'missing' }; }
+        if (Number(payload.ownerId) !== ownerId) return { status: 'owner' };
+        if (requirePkce && (!payload.codeVerifier || !/^[A-Za-z0-9_-]{43}$/.test(payload.codeVerifier))) return { status: 'pkce' };
+        this.sql.exec('DELETE FROM oauth_states WHERE state = ?', state);
+        return { status: 'ok', payload };
+      });
+      return Response.json(result);
+    }
+    return new Response('Not found', { status: 404 });
+  }
+  private ctxTransaction<T>(callback: () => T): T { return this.storage.transactionSync(callback); }
+  private readonly storage: OAuthStateStorage;
+}
 
 export default {
   async fetch(request: Request, env: Env): Promise<Response> {

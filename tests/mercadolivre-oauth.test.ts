@@ -8,8 +8,35 @@ class MemoryKV {
   async delete(key: string) { this.values.delete(key); }
 }
 
+class MemoryOAuthStateStore {
+  values = new Map<string, { payload: any; expiresAt: number }>();
+  idFromName(_name: string) { return 'singleton'; }
+  get(_id: unknown) {
+    return { fetch: async (input: RequestInfo | URL, init?: RequestInit) => {
+      const path = new URL(String(input)).pathname;
+      const body = JSON.parse(String(init?.body ?? '{}'));
+      if (path === '/put') {
+        this.values.set(body.state, { payload: body.payload, expiresAt: body.expiresAt });
+        return Response.json({ ok: true });
+      }
+      if (path === '/consume') {
+        const entry = this.values.get(body.state);
+        if (!entry || entry.expiresAt <= Date.now()) {
+          this.values.delete(body.state);
+          return Response.json({ status: 'missing' });
+        }
+        if (Number(entry.payload.ownerId) !== Number(body.ownerId)) return Response.json({ status: 'owner' });
+        if (body.requirePkce && !/^[A-Za-z0-9_-]{43}$/.test(entry.payload.codeVerifier ?? '')) return Response.json({ status: 'pkce' });
+        this.values.delete(body.state);
+        return Response.json({ status: 'ok', payload: entry.payload });
+      }
+      return new Response('Not found', { status: 404 });
+    }};
+  }
+}
+
 const ownerId = 123456;
-const env = (kv = new MemoryKV()) => ({
+const env = (kv = new MemoryKV(), stateStore = new MemoryOAuthStateStore()) => ({
   TELEGRAM_BOT_TOKEN: 'test-telegram-token',
   TELEGRAM_OWNER_ID: String(ownerId),
   WEBHOOK_SECRET: 'test-webhook-secret',
@@ -19,6 +46,7 @@ const env = (kv = new MemoryKV()) => ({
   MERCADOLIVRE_REDIRECT_URI: 'https://example.workers.dev/oauth/callback',
   MERCADOLIVRE_PKCE_ENABLED: 'true',
   ML_OAUTH_KV: kv,
+  ML_OAUTH_STATE: stateStore,
 });
 
 function webhook(text: string) {
@@ -36,6 +64,7 @@ describe('OAuth do Mercado Livre — Worker privado', () => {
 
   it('gera URL de autorização com state e PKCE S256, solicitando apenas leitura e acesso offline', async () => {
     const kv = new MemoryKV();
+    const stateStore = new MemoryOAuthStateStore();
     const telegramCalls: Array<{ method: string; body: any }> = [];
     vi.stubGlobal('fetch', vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
       const url = String(input);
@@ -44,7 +73,7 @@ describe('OAuth do Mercado Livre — Worker privado', () => {
       return Response.json({ ok: true });
     }));
 
-    const response = await worker.fetch(webhook('/mlautorizar'), env(kv) as any);
+    const response = await worker.fetch(webhook('/mlautorizar'), env(kv, stateStore) as any);
     expect(response.status).toBe(200);
     const sent = telegramCalls.find(call => call.method === 'sendMessage');
     expect(sent).toBeTruthy();
@@ -60,15 +89,14 @@ describe('OAuth do Mercado Livre — Worker privado', () => {
     expect(params.get('code_challenge_method')).toBe('S256');
     expect(params.get('code_challenge')).toMatch(/^[A-Za-z0-9_-]{43}$/);
     expect(params.get('state')).toBeTruthy();
-    expect(kv.values.has('mercadolivre:oauth:state:' + params.get('state'))).toBe(true);
+    expect(stateStore.values.has(params.get('state')!)).toBe(true);
   });
 
   it('troca o code, salva token criptografado e rejeita reutilização do state', async () => {
     const kv = new MemoryKV();
+    const stateStore = new MemoryOAuthStateStore();
     const state = 'state-test-123';
-    await kv.put('mercadolivre:oauth:state:' + state, JSON.stringify({
-      ownerId, codeVerifier: 'A'.repeat(43),
-    }));
+    stateStore.values.set(state, { payload: { ownerId, codeVerifier: 'A'.repeat(43) }, expiresAt: Date.now() + 600_000 });
 
     const calls: Array<{ url: string; body: string }> = [];
     vi.stubGlobal('fetch', vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
@@ -87,7 +115,7 @@ describe('OAuth do Mercado Livre — Worker privado', () => {
 
     const callback = () => worker.fetch(
       new Request('https://example.workers.dev/oauth/callback?code=code-test&state=' + state),
-      env(kv) as any,
+      env(kv, stateStore) as any,
     );
     const first = await callback();
     expect(first.status).toBe(200);
@@ -100,7 +128,7 @@ describe('OAuth do Mercado Livre — Worker privado', () => {
     expect(stored).toBeTruthy();
     expect(stored).not.toContain('access-test');
     expect(stored).not.toContain('refresh-test');
-    expect(kv.values.has('mercadolivre:oauth:state:' + state)).toBe(false);
+    expect(stateStore.values.has(state)).toBe(false);
 
     const replay = await callback();
     expect(replay.status).toBe(400);
@@ -108,42 +136,67 @@ describe('OAuth do Mercado Livre — Worker privado', () => {
     expect(calls.filter(call => call.url === 'https://api.mercadolibre.com/oauth/token')).toHaveLength(1);
   });
 
+  it('consome o state atomicamente quando dois callbacks chegam ao mesmo tempo', async () => {
+    const kv = new MemoryKV();
+    const stateStore = new MemoryOAuthStateStore();
+    const state = 'state-concurrent-123';
+    stateStore.values.set(state, { payload: { ownerId, codeVerifier: 'B'.repeat(43) }, expiresAt: Date.now() + 600_000 });
+    let tokenExchanges = 0;
+    vi.stubGlobal('fetch', vi.fn(async (input: RequestInfo | URL) => {
+      const url = String(input);
+      if (url === 'https://api.mercadolibre.com/oauth/token') {
+        tokenExchanges += 1;
+        return Response.json({ access_token: 'access-concurrent', refresh_token: 'refresh-concurrent', expires_in: 21600, user_id: ownerId, scope: 'read offline_access' });
+      }
+      if (url.includes('api.telegram.org')) return Response.json({ ok: true });
+      throw new Error('URL inesperada: ' + url);
+    }));
+    const callback = () => worker.fetch(
+      new Request('https://example.workers.dev/oauth/callback?code=code-test&state=' + state),
+      env(kv, stateStore) as any,
+    );
+    const responses = await Promise.all([callback(), callback()]);
+    expect(responses.map(response => response.status).sort()).toEqual([200, 400]);
+    expect(tokenExchanges).toBe(1);
+    expect(stateStore.values.has(state)).toBe(false);
+  });
+
   it('exige code_verifier quando PKCE está habilitado', async () => {
     const kv = new MemoryKV();
+    const stateStore = new MemoryOAuthStateStore();
     const state = 'state-without-verifier';
-    await kv.put('mercadolivre:oauth:state:' + state, JSON.stringify({ ownerId }));
+    stateStore.values.set(state, { payload: { ownerId }, expiresAt: Date.now() + 600_000 });
     const fetchMock = vi.fn();
     vi.stubGlobal('fetch', fetchMock);
 
     const response = await worker.fetch(
       new Request('https://example.workers.dev/oauth/callback?code=code-test&state=' + state),
-      env(kv) as any,
+      env(kv, stateStore) as any,
     );
 
     expect(response.status).toBe(400);
     expect(await response.text()).toContain('Verificador PKCE ausente ou inválido');
     expect(fetchMock).not.toHaveBeenCalled();
-    expect(kv.values.has('mercadolivre:oauth:state:' + state)).toBe(true);
+    expect(stateStore.values.has(state)).toBe(true);
   });
 
   it('recusa state associado a um proprietário diferente', async () => {
     const kv = new MemoryKV();
+    const stateStore = new MemoryOAuthStateStore();
     const state = 'state-wrong-owner';
-    await kv.put('mercadolivre:oauth:state:' + state, JSON.stringify({
-      ownerId: ownerId + 1, codeVerifier: 'A'.repeat(43),
-    }));
+    stateStore.values.set(state, { payload: { ownerId: ownerId + 1, codeVerifier: 'A'.repeat(43) }, expiresAt: Date.now() + 600_000 });
     const fetchMock = vi.fn();
     vi.stubGlobal('fetch', fetchMock);
 
     const response = await worker.fetch(
       new Request('https://example.workers.dev/oauth/callback?code=code-test&state=' + state),
-      env(kv) as any,
+      env(kv, stateStore) as any,
     );
 
     expect(response.status).toBe(400);
     expect(await response.text()).toContain('não corresponde ao proprietário');
     expect(fetchMock).not.toHaveBeenCalled();
-    expect(kv.values.has('mercadolivre:oauth:state:' + state)).toBe(true);
+    expect(stateStore.values.has(state)).toBe(true);
   });
 
   it('recusa callback sem code ou state e não chama a API externa', async () => {
