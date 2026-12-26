@@ -1,0 +1,81 @@
+name: Preparar lockfile Vite para Mercado Livre
+
+on:
+  pull_request:
+    branches:
+      - feature/ml-preview-current-main
+    paths:
+      - '.github/workflows/preparar-lockfile-vite-ml.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  preparar-e-validar:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Baixar o código da PR
+        uses: actions/checkout@v4
+
+      - name: Preparar Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Registrar estado original das dependências
+        run: |
+          node -e 'const p=require("./package.json"); if (p.dependencies?.sharp !== "^0.34.5") throw new Error("A declaração de Sharp mudou"); console.log("Sharp declarado:", p.dependencies.sharp)'
+          node -e 'const l=require("./package-lock.json"); const s=l.packages["node_modules/sharp"]?.version; if (s !== "0.34.5") throw new Error("Sharp no lockfile não é 0.34.5: "+s); console.log("Sharp no lockfile:", s)'
+          cp package.json /tmp/package.json.original
+
+      - name: Atualizar somente a resolução de Vite no lockfile
+        run: npm install --package-lock-only --no-save --ignore-scripts --no-audit --no-fund vite@8.4.6
+
+      - name: Conferir Vite, Rolldown e Sharp
+        run: |
+          node --input-type=module <<'NODE'
+          import fs from 'node:fs';
+          const lock = JSON.parse(fs.readFileSync('package-lock.json', 'utf8'));
+          const vite = lock.packages['node_modules/vite']?.version;
+          const sharp = lock.packages['node_modules/sharp']?.version;
+          const rolldown = lock.packages['node_modules/rolldown']?.version;
+          if (vite !== '8.4.6') throw new Error('Vite esperado 8.4.6; encontrado: ' + vite);
+          if (sharp !== '0.34.5') throw new Error('Sharp precisa permanecer em 0.34.5; encontrado: ' + sharp);
+          if (!rolldown) throw new Error('Rolldown não foi registrado no lockfile');
+          const pkg = JSON.parse(fs.readFileSync('package.json', 'utf8'));
+          if (JSON.stringify(pkg) !== JSON.stringify(JSON.parse(fs.readFileSync('/tmp/package.json.original', 'utf8')))) {
+            throw new Error('package.json foi alterado; esta validação deve modificar somente package-lock.json');
+          }
+          console.log(JSON.stringify({vite, rolldown, sharp}, null, 2));
+          NODE
+
+      - name: Instalar exatamente o lockfile gerado
+        run: npm ci --no-audit --no-fund
+
+      - name: Confirmar versões instaladas
+        run: |
+          node -e 'for (const n of ["vite","rolldown","sharp"]) console.log(n, require(n+"/package.json").version)'
+          node -e 'if(require("vite/package.json").version!=="8.4.6") process.exit(1); if(require("sharp/package.json").version!=="0.34.5") process.exit(1)'
+
+      - name: Verificar tipos
+        run: npm run typecheck
+
+      - name: Executar testes isolados do Mercado Livre
+        run: npx vitest run tests/mercadolivre-oauth.test.ts tests/mercadolivre-product.test.ts tests/mercadolivre-short-link.test.ts tests/mercadolivre-preview.test.ts tests/mercadolivre-approval.test.ts tests/github-checkpoint.test.ts
+
+      - name: Instalar integração Cloudflare apenas para teste local SQLite
+        run: npm install --no-save --no-package-lock --ignore-scripts --no-audit --no-fund @cloudflare/vitest-plugin@1.13.2
+
+      - name: Testar Durable Object SQLite
+        run: npm run test:ml-oauth-state
+
+      - name: Disponibilizar lockfile validado
+        uses: actions/upload-artifact@v4
+        with:
+          name: package-lock-vite-8.4.6-ml
+          path: package-lock.json
+          if-no-files-found: error
+          retention-days: 3
