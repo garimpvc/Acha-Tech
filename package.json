@@ -13,7 +13,8 @@
     "test": "vitest run",
     "typecheck": "tsc --noEmit",
     "preview": "node scripts/preview.mjs",
-    "test:ml-oauth": "vitest run tests/mercadolivre-oauth.test.ts"
+    "test:ml-oauth": "vitest run tests/mercadolivre-oauth.test.ts",
+    "test:ml-oauth-state": "vitest run --config vitest.cloudflare.config.ts tests/mercadolivre-oauth-state.integration.test.ts"
   },
   "dependencies": {
     "sharp": "^0.34.5"
