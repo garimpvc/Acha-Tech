@@ -1,6 +1,6 @@
 import { resolveMercadoLivreAffiliateShortLink, type MercadoLivreLinkFetch } from './mercadolivre-short-link.ts';
 import { buildCaption, pickHook } from './copy.ts';
-import { fetchMercadoLivreProductApi, fetchMercadoLivreProductPage, parseMercadoLivreProductHtml } from './mercadolivre-product.ts';
+import { fetchMercadoLivreProductApi } from './mercadolivre-product.ts';
 
 export interface MercadoLivrePreviewInput {
   affiliateUrl: string;
@@ -102,72 +102,17 @@ export async function prepareMercadoLivreLinkPreview(
     }
     throw error;
   }
-  // A API oficial pode fornecer preço, desconto e imagens mesmo quando o HTML público
-  // entrega apenas o título ou uma página parcial para acessos automatizados.
   const apiResult = await fetchMercadoLivreProductApi(resolved.productUrl, fetcher, mercadoLivreAccessToken);
-  const apiData = apiResult.data;
+  const data = apiResult.data;
   const diagnostics: string[] = apiResult.diagnostic ? [apiResult.diagnostic] : [];
-  let htmlData: ReturnType<typeof parseMercadoLivreProductHtml> | null = null;
-  try {
-    const html = await fetchMercadoLivreProductPage(resolved.productUrl, fetcher);
-    htmlData = parseMercadoLivreProductHtml(html);
-  } catch (error) {
-    const reason = error instanceof Error ? error.message : 'falha ao consultar o HTML';
-    diagnostics.push(`Consulta HTML: ${reason.slice(0, 160)}.`);
-    if (!apiData?.name) throw error;
-  }
-
-  // O HTML da página do anúncio representa o preço exibido ao visitante.
-  // A API pode devolver o preço-base; quando há divergência, priorizamos a página.
-  const priceConflict = apiData?.price != null && htmlData?.price != null &&
-    Math.abs(apiData.price - htmlData.price) >= 0.01;
-  if (priceConflict) {
-    diagnostics.push('Preço divergente entre API e página do anúncio; foi priorizado o valor da página pública.');
-  }
-  const currentPrice = htmlData?.price ?? apiData?.price ?? null;
-  // Se API e página discordam no preço atual, não misturar o preço anterior da API
-  // com o preço atual do HTML: isso poderia fabricar um desconto incorreto.
-  const candidateOriginalPrice = priceConflict
-    ? htmlData?.originalPrice ?? null
-    : htmlData?.originalPrice ?? apiData?.originalPrice ?? null;
-  const data = {
-    name: htmlData?.name ?? apiData?.name ?? '',
-    price: currentPrice,
-    originalPrice: currentPrice !== null && candidateOriginalPrice !== null &&
-      candidateOriginalPrice > currentPrice ? candidateOriginalPrice : null,
-    rating: apiData?.rating ?? htmlData?.rating ?? null,
-    sales: apiData?.sales ?? htmlData?.sales ?? null,
-    niche: apiData?.niche ?? htmlData?.niche ?? 'geral',
-    image: apiData?.image ?? htmlData?.image ?? null,
-  };
-  const discount = data.price !== null && data.originalPrice !== null
-    ? Math.round((1 - data.price / data.originalPrice) * 100) : 0;
-  const generatedCaption = buildCaption({
-    hook: pickHook(data.niche, 0),
-    name: data.name,
-    price: data.price,
-    originalPrice: data.originalPrice,
-    discount,
-    rating: data.rating,
-    sales: data.sales ?? 0,
-    link: resolved.affiliateUrl,
-  });
-  // O aviso de preço ausente vai apenas no diagnóstico privado, nunca na legenda da oferta.
-  const caption = data.price === null
-    ? generatedCaption.replace('💰 Confira o preço atualizado no link', '')
-    : generatedCaption;
+  if (!data?.name?.trim()) throw new Error('A API oficial do Mercado Livre não forneceu o título do anúncio. Nenhuma prévia foi gerada.');
+  if (data.price === null || !Number.isFinite(data.price) || data.price <= 0) throw new Error('A API oficial do Mercado Livre não forneceu um preço atual válido. Nenhuma prévia foi gerada.');
+  const originalPrice = data.originalPrice !== null && Number.isFinite(data.originalPrice) && data.originalPrice > data.price ? data.originalPrice : null;
+  const discount = originalPrice !== null ? Math.round((1 - data.price / originalPrice) * 100) : 0;
+  const caption = buildCaption({ hook: pickHook(data.niche, 0), name: data.name, price: data.price, originalPrice, discount, rating: data.rating, sales: data.sales ?? 0, link: resolved.affiliateUrl });
   return {
-    affiliateUrl: resolved.affiliateUrl,
-    productUrl: resolved.productUrl,
-    name: data.name,
-    price: data.price,
-    originalPrice: data.originalPrice,
-    caption,
-    buttonUrl: resolved.affiliateUrl,
-    rating: data.rating,
-    sales: data.sales,
-    niche: data.niche,
-    image: data.image,
-    diagnostics,
+    affiliateUrl: resolved.affiliateUrl, productUrl: resolved.productUrl, name: data.name,
+    price: data.price, originalPrice, caption, buttonUrl: resolved.affiliateUrl,
+    rating: data.rating, sales: data.sales, niche: data.niche, image: data.image, diagnostics,
   };
 }

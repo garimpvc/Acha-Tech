@@ -15,56 +15,8 @@ const isAllowedHost = (hostname: string) => {
 const hasSafePort = (url: URL) => !url.port || url.port === '443';
 const REDIRECT_STATUSES = new Set([301, 302, 303, 307, 308]);
 
-function extractProductUrlFromLandingPage(html: string, landingUrl: URL): string | null {
-  const source = html
-    .replace(/\\u002F/gi, '/')
-    .replace(/\\\//g, '/')
-    .replace(/&amp;/g, '&');
-
-  const preferred: string[] = [];
-  for (const match of source.matchAll(/<(?:link|meta)\b[^>]*>/gi)) {
-    const tag = match[0];
-    const rel = tag.match(/\brel\s*=\s*["']([^"']+)["']/i)?.[1]?.toLowerCase() ?? '';
-    const property = tag.match(/\b(?:property|name)\s*=\s*["']([^"']+)["']/i)?.[1]?.toLowerCase() ?? '';
-    const href = tag.match(/\bhref\s*=\s*["']([^"']+)["']/i)?.[1];
-    const content = tag.match(/\bcontent\s*=\s*["']([^"']+)["']/i)?.[1];
-    if ((rel.split(/\s+/).includes('canonical') || property === 'og:url') && (href || content)) {
-      preferred.push(href ?? content!);
-    }
-  }
-
-  const candidates = [
-    ...preferred,
-    ...(source.match(/https?:\/\/[^"'\s<>]+/gi) ?? []),
-  ];
-
-  for (const candidate of candidates) {
-    try {
-      const url = new URL(candidate, landingUrl);
-      if (url.protocol !== 'https:' || !isAllowedHost(url.hostname) || !hasSafePort(url) ||
-          url.username || url.password || !/\bMLB-?\d{6,}\b/i.test(url.pathname + url.search)) continue;
-      return url.toString();
-    } catch { /* ignora URLs incompletas e continua procurando */ }
-  }
-
-  if (preferred.some((candidate) => /\bMLB-?\d{6,}\b/i.test(candidate))) return null;
-
-  const mlbId = source.match(/\bMLB-?(\d{6,})\b/i)?.[1];
-  if (mlbId) return new URL('/p/MLB' + mlbId, 'https://www.mercadolivre.com.br').toString();
-
-  // Algumas páginas de compartilhamento serializam o identificador como número
-  // puro em item_id/itemId, sem o prefixo MLB. Só confiar nesses campos nomeados
-  // para não confundir preços, contagens ou outros números da página com um anúncio.
-  const numericItemId = source.match(/["'](?:item_id|itemId)["']\s*:\s*["']?(\d{6,})["']?/i)?.[1];
-  return numericItemId
-    ? new URL('/p/MLB' + numericItemId, 'https://www.mercadolivre.com.br').toString()
-    : null;
-}
-
 /**
- * Resolve o link curto sem sair dos domínios oficiais.
- * Quando o destino é uma página intermediária, procura nela a URL/ID canônico
- * do anúncio. O link especial original é sempre preservado para afiliado.
+ * Resolve por URLs de redirecionamento; nunca lê ou interpreta HTML.
  */
 export async function resolveMercadoLivreAffiliateShortLink(
   input: string,
@@ -145,16 +97,7 @@ export async function resolveMercadoLivreAffiliateShortLink(
       throw new Error('O link curto não terminou em um endereço oficial do Mercado Livre Brasil.');
     }
 
-    // Destinos intermediários (por exemplo /social/...) só são aceitos se
-    // o HTML revelar uma URL ou um ID real de anúncio.
-    const contentType = response.headers.get('content-type') ?? '';
-    if (contentType.includes('text/html') || !contentType || contentType.includes('json')) {
-      const body = (await response.text()).slice(0, 2_000_000);
-      const extracted = extractProductUrlFromLandingPage(body, current);
-      if (extracted) return { affiliateUrl, productUrl: extracted };
-    }
-
-    throw new Error('Não foi possível identificar o anúncio no destino do link curto.');
+    throw new Error('O link curto terminou em uma página intermediária sem ID do anúncio na URL.');
   }
 
   throw new Error('Não foi possível resolver o link curto.');

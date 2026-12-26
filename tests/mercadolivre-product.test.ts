@@ -1,6 +1,5 @@
 import { describe, expect, it } from 'vitest';
 import { fetchMercadoLivreProductApi, inferMercadoLivreNiche, parseMercadoLivreProductHtml } from '../src/mercadolivre-product.ts';
-import { prepareMercadoLivreLinkPreview } from '../src/mercadolivre-preview.ts';
 
 describe('extração pública do Mercado Livre', () => {
   it('classifica termos infantis compostos sem confundir carrinho comum', () => {
@@ -43,63 +42,7 @@ describe('extração pública do Mercado Livre', () => {
     expect(data.originalPrice).toBeNull();
   });
 
-  it('prioriza preço visível na página sobre preço divergente da API e preserva a imagem', async () => {
-    const fetcher = async (url: string) => {
-      if (url === 'https://meli.la/abc') {
-        return new Response(null, { status: 302, headers: { location: 'https://www.mercadolivre.com.br/patinete/p/MLB123456' } });
-      }
-      if (url === 'https://api.mercadolibre.com/items/MLB123456') {
-        return new Response(JSON.stringify({
-          id: 'MLB123456',
-          title: 'Patinete Infantil 3 Rodas LED ATENTU Scooter',
-          price: 78.99,
-          thumbnail: 'https://http2.mlstatic.com/patinete.webp',
-          pictures: [],
-        }), { status: 200, headers: { 'content-type': 'application/json' } });
-      }
-      return new Response(
-        '<meta property="og:title" content="Patinete Infantil 3 Rodas LED ATENTU Scooter - R$ 52,90"><meta property="product:price:amount" content="78.99">',
-        { status: 200, headers: { 'content-type': 'text/html' } },
-      );
-    };
-    const preview = await prepareMercadoLivreLinkPreview('https://meli.la/abc', fetcher);
-    expect(preview.name).toBe('Patinete Infantil 3 Rodas LED ATENTU Scooter');
-    expect(preview.price).toBe(52.9);
-    expect(preview.originalPrice).toBeNull();
-    expect(preview.image).toBe('https://http2.mlstatic.com/patinete.webp');
-    expect(preview.caption).toContain('Agora: <b>R$ 52,90</b>');
-    expect(preview.caption).not.toContain('Era:');
-    expect(preview.diagnostics?.some(value => value.includes('Preço divergente'))).toBe(true);
-  });
-
-  it('não mistura preço anterior da API com preço atual divergente da página', async () => {
-    const fetcher = async (url: string) => {
-      if (url === 'https://meli.la/abc') {
-        return new Response(null, { status: 302, headers: { location: 'https://www.mercadolivre.com.br/patinete/p/MLB123456' } });
-      }
-      if (url === 'https://api.mercadolibre.com/items/MLB123456') {
-        return new Response(JSON.stringify({
-          id: 'MLB123456',
-          title: 'Patinete Infantil LED',
-          price: 78.99,
-          original_price: 99.99,
-          thumbnail: 'https://http2.mlstatic.com/patinete.webp',
-        }), { status: 200, headers: { 'content-type': 'application/json' } });
-      }
-      return new Response(
-        '<meta property="og:title" content="Patinete Infantil LED - R$ 52,90"><meta property="product:price:amount" content="52.90">',
-        { status: 200, headers: { 'content-type': 'text/html' } },
-      );
-    };
-    const preview = await prepareMercadoLivreLinkPreview('https://meli.la/abc', fetcher);
-    expect(preview.price).toBe(52.9);
-    expect(preview.originalPrice).toBeNull();
-    expect(preview.caption).toContain('Agora: <b>R$ 52,90</b>');
-    expect(preview.caption).not.toContain('Era:');
-    expect(preview.caption).not.toMatch(/\d+% OFF/);
-  });
-
-  it('usa título da página e entende vendas compactas em milhares e milhões', () => {
+it('usa título da página e entende vendas compactas em milhares e milhões', () => {
     const thousands = parseMercadoLivreProductHtml('<title>Brinquedo educativo infantil - Mercado Livre</title><div>2,5 mil vendidos</div>');
     expect(thousands.name).toBe('Brinquedo educativo infantil');
     expect(thousands.sales).toBe(2500);
@@ -121,31 +64,7 @@ describe('extração pública do Mercado Livre', () => {
     });
   });
 
-  it('monta prévia usando apenas o link e preserva o link de afiliado', async () => {
-    const calls: string[] = [];
-    const fetcher = async (url: string, init?: RequestInit) => {
-      calls.push(url);
-      if (url === 'https://meli.la/abc') {
-        return new Response(null, { status: 302, headers: { location: 'https://www.mercadolivre.com.br/patinete/p/MLB123456' } });
-      }
-      return new Response('<meta property="og:title" content="Patinete Infantil LED"><meta property="product:price:amount" content="52.90">', {
-        status: 200,
-        headers: { 'content-type': 'text/html' },
-      });
-    };
-    const preview = await prepareMercadoLivreLinkPreview('https://meli.la/abc', fetcher);
-    expect(preview.name).toBe('Patinete Infantil LED');
-    expect(preview.niche).toBe('infantil');
-    expect(preview.buttonUrl).toBe('https://meli.la/abc');
-    expect(preview.caption).toContain('https://meli.la/abc');
-    expect(calls).toEqual([
-      'https://meli.la/abc',
-      'https://api.mercadolibre.com/items/MLB123456',
-      'https://www.mercadolivre.com.br/patinete/p/MLB123456',
-    ]);
-  });
-
-  it('bloqueia redirecionamento da página para domínio externo', async () => {
+it('bloqueia redirecionamento da página para domínio externo', async () => {
     let productHits = 0;
     const fetcher = async (url: string) => {
       if (url === 'https://meli.la/abc') {
