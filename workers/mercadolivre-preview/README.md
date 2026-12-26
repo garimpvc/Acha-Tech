@@ -115,3 +115,17 @@ O link de afiliada recebido é preservado na legenda e no botão da prévia. O f
 - Se o Client Secret for alterado, os tokens armazenados não poderão mais ser decifrados; será necessário autorizar novamente.
 - O Worker usa webhook; não execute ao mesmo tempo o workflow antigo de polling para este mesmo token. Polling e webhook são modos mutuamente exclusivos no Telegram.
 - Para voltar temporariamente ao polling, remova o webhook com o método `deleteWebhook` da Bot API antes de executar o workflow antigo.
+
+
+## 7. Testes de integração do Durable Object SQLite
+
+Os testes de `MercadoLivreOAuthStateStore` usam o binding `ML_OAUTH_STATE` provisionado pelo Wrangler e executam a classe no runtime local Cloudflare (`workerd`), com SQLite real do Durable Object. Não usam o `MemoryOAuthStateStore` dos testes unitários.
+
+Para instalar a integração de testes Cloudflare na cópia local e executar somente essa suíte:
+
+```bash
+npm install --no-save --no-package-lock @cloudflare/vitest-plugin@1.13.2
+npm run test:ml-oauth-state
+```
+
+A suíte verifica persistência, consumo único, expiração, validação de proprietário, PKCE e concorrência de callbacks. Os bindings são locais; a configuração desativa conexões remotas e não realiza deploy, autorização OAuth, chamadas à API do Mercado Livre ou publicação.
