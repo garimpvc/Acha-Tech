@@ -23,8 +23,8 @@ export function validateConfig(c: Config): void {
   if (!Array.isArray(c.nichos) || c.nichos.length === 0) errs.push('cadastre pelo menos um nicho');
   else {
     const ids = c.nichos.map((n) => n.id).sort();
-    const expected = ['cozinha', 'decoracao', 'infantil', 'organizacao'];
-    if (new Set(ids).size !== ids.length || ids.join(',') !== expected.join(',')) errs.push('os nichos devem ser exatamente Organização, Cozinha, Decoração e Infantil, sem duplicatas');
+    const expected = ['achadinhos', 'cozinha', 'decoracao', 'infantil', 'internacionais', 'organizacao'];
+    if (new Set(ids).size !== ids.length || ids.join(',') !== expected.join(',')) errs.push('os nichos devem ser exatamente Organização, Cozinha, Decoração, Infantil, Achadinhos e Internacionais, sem duplicatas');
   }
   for (const n of c.nichos ?? []) {
     if (!/^[a-z0-9]+$/.test(n.id)) errs.push(`nicho "${n.id}": id só com letras minúsculas e números`);
