@@ -128,7 +128,7 @@ export function pickCandidates(state: State, config: Config, now: Date, slots: n
       ).sort((a, b) => b.index - a.index);
       if (ranked.length) {
         const rotation = Math.floor(now.getTime() / 900_000) % Math.min(ranked.length, 20);
-        picked = ranked.slice(0, Math.min(ranked.length, 8))[rotation];
+        picked = ranked.slice(0, Math.min(ranked.length, 20))[rotation];
       }
       if (picked) break;
     }
