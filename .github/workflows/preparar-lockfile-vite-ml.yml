@@ -9,7 +9,7 @@ on:
   workflow_dispatch:
 
 permissions:
-  contents: write
+  contents: read
 
 jobs:
   preparar-e-validar:
@@ -72,18 +72,6 @@ jobs:
 
       - name: Testar Durable Object SQLite
         run: npm run test:ml-oauth-state
-
-      - name: Aplicar arquivos validados na branch da PR
-        run: |
-          git config user.name "github-actions[bot]"
-          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add package.json package-lock.json
-          if git diff --cached --quiet; then
-            echo "Os arquivos já estão atualizados; nenhum commit necessário."
-          else
-            git commit -m "chore(ml): pin Vite 8.4.6 in validated lockfile"
-            git push origin HEAD:${GITHUB_REF_NAME}
-          fi
 
       - name: Disponibilizar lockfile validado
         uses: actions/upload-artifact@v4
