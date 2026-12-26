@@ -142,6 +142,27 @@ describe('Shopee', () => {
   });
 });
 
+describe('Nicho Descobertas', () => {
+  const discoveries = config.nichos.find((n) => n.id === 'descobertas')!;
+
+  it('reconhece termos de descoberta sem depender de acentos', () => {
+    expect(matchesNiche('Produto Diferente e Inovador', discoveries)).toBe(true);
+    expect(matchesNiche('Presente Criativo com Design', discoveries)).toBe(true);
+    expect(matchesNiche('Decoração Aesthetic Estilo Vintage', discoveries)).toBe(true);
+    expect(matchesNiche('Produto Viral Multifuncional', discoveries)).toBe(true);
+  });
+
+  it('não reivindica palavras-chave genéricas de outros nichos', () => {
+    expect(discoveries.palavrasChave).not.toContain('produto criativo');
+    expect(discoveries.palavrasChave).not.toContain('pinterest');
+    expect(discoveries.palavrasChave).not.toContain('novidade');
+  });
+
+  it('mantém produtos infantis fora do canal Geral', () => {
+    expect(matchesNiche('Brinquedo educativo para bebê — produto inovador', discoveries)).toBe(false);
+  });
+});
+
 describe('Catálogo e índice', () => {
   it('inclui achadinhos e produtos anunciados como internacionais no canal Geral', () => {
     const achadinhos = config.nichos.find((n) => n.id === 'achadinhos')!;
