@@ -87,7 +87,6 @@ export function parseMercadoLivrePreviewCommand(text: string): MercadoLivrePrevi
 export async function prepareMercadoLivreLinkPreview(
   affiliateUrl: string,
   fetcher: MercadoLivreLinkFetch = fetch,
-  fallbackProductUrl?: string,
   mercadoLivreAccessToken?: string,
 ): Promise<MercadoLivrePreview> {
   let resolved: { affiliateUrl: string; productUrl: string };
@@ -95,28 +94,13 @@ export async function prepareMercadoLivreLinkPreview(
     resolved = await resolveMercadoLivreAffiliateShortLink(affiliateUrl, fetcher);
   } catch (error) {
     const message = error instanceof Error ? error.message : '';
-    const needsFallback = message.includes('HTTP 403') ||
-      message.includes('identificar o anúncio no destino do link curto');
-    if (!needsFallback) throw error;
-    if (!fallbackProductUrl) {
-      throw new Error('O link curto não revelou o anúncio. Envie novamente no formato: link de afiliada | link público do produto.');
+    if (message.includes('HTTP 403')) {
+      throw new Error('O Mercado Livre bloqueou a resolução automática do link curto (HTTP 403). Não consegui identificar o anúncio usando somente esse link; nenhuma prévia foi gerada.');
     }
-
-    // O link público alternativo serve apenas para consultar o anúncio.
-    // O link especial original continua sendo o único link da legenda/botão.
-    let product: URL;
-    try {
-      product = new URL(fallbackProductUrl);
-    } catch {
-      throw new Error('Informe também um link público válido do anúncio do Mercado Livre.');
+    if (message.includes('identificar o anúncio no destino do link curto')) {
+      throw new Error('O link curto abriu uma página intermediária sem identificação do anúncio. Não consegui identificar o produto usando somente esse link; nenhuma prévia foi gerada.');
     }
-    const host = product.hostname.toLowerCase();
-    if (product.protocol !== 'https:' || product.username || product.password ||
-        (product.port && product.port !== '443') ||
-        !(host === 'mercadolivre.com.br' || host.endsWith('.mercadolivre.com.br'))) {
-      throw new Error('O link alternativo precisa ser HTTPS e pertencer ao domínio oficial mercadolivre.com.br.');
-    }
-    resolved = { affiliateUrl: affiliateUrl.trim(), productUrl: product.toString() };
+    throw error;
   }
   // A API oficial pode fornecer preço, desconto e imagens mesmo quando o HTML público
   // entrega apenas o título ou uma página parcial para acessos automatizados.
