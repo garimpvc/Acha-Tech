@@ -46,7 +46,7 @@ describe('resolvedor de link curto do Mercado Livre', () => {
       return new Response(null, { status: 200 });
     };
     await expect(resolveMercadoLivreAffiliateShortLink('https://example.com/x', fetcher))
-      .rejects.toThrow('somente links https://meli.la/');
+      .rejects.toThrow('Por segurança, use um link HTTPS oficial do Mercado Livre.');
     expect(called).toBe(false);
   });
 
@@ -57,7 +57,7 @@ describe('resolvedor de link curto do Mercado Livre', () => {
       return new Response(null, { status: 200 });
     };
     await expect(resolveMercadoLivreAffiliateShortLink('https://meli.la:8443/abc', fetcher))
-      .rejects.toThrow('somente links https://meli.la/');
+      .rejects.toThrow('Por segurança, use um link HTTPS oficial do Mercado Livre.');
     expect(called).toBe(false);
   });
 
