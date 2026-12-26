@@ -114,11 +114,9 @@ export async function resolveMercadoLivreAffiliateShortLink(
     const response = await fetcher(current.toString(), {
       method: 'GET',
       redirect: 'manual',
-      headers: {
-        'user-agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Chrome/131.0.0.0 Safari/537.36',
-        'accept': 'text/html,application/xhtml+xml,application/json;q=0.9,*/*;q=0.8',
-        'accept-language': 'pt-BR,pt;q=0.9,en-US;q=0.8,en;q=0.7',
-      },
+      // Não fingir ser um navegador Chrome: a versão que gerava prévias usava
+      // a identidade padrão do fetch do Worker. Mantemos o GET público e o
+      // redirecionamento manual, sem tentar contornar bloqueios do Mercado Livre.
       signal: AbortSignal.timeout(10000),
     });
 
