@@ -354,7 +354,7 @@ async function handleMessage(env: Env, update: TelegramUpdate) {
     return;
   }
 
-  let input: { affiliateUrl: string; fallbackProductUrl?: string };
+  let input: { affiliateUrl: string };
   try {
     input = parseInput(raw);
   } catch (error) {

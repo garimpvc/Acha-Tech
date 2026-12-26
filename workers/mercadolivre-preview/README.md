@@ -100,19 +100,12 @@ Use `/mlstatus` no privado para verificar a conexão e a validade registrada do 
 
 ## 6. Consultar uma prévia
 
-Envie somente o link curto:
+Envie somente um link de afiliada:
 
-```
-https://meli.la/SEU-LINK
-```
+- **Link curto** `https://meli.la/SEU-LINK`: o Worker tenta resolver o redirecionamento automaticamente. Se o Mercado Livre retornar HTTP 403 ou uma página intermediária sem ID do anúncio na URL, a prévia não poderá ser gerada com esse link; o bot informará a limitação. Não envie um segundo link.
+- **Link completo**: precisa conter o ID MLB no caminho ou nos parâmetros e os parâmetros de identificação de afiliado (`matt_tool` ou `matt_word`). Nesse formato, o Worker consulta diretamente a API oficial do Mercado Livre.
 
-Se o encurtador retornar HTTP 403, envie o link curto e o endereço público do anúncio separados por `|`:
-
-```
-https://meli.la/SEU-LINK | https://www.mercadolivre.com.br/SEU-PRODUTO
-```
-
-O link de afiliada original permanece na legenda. O link público alternativo é usado apenas para consultar os dados do anúncio.
+O link de afiliada recebido é preservado na legenda e no botão da prévia. O fluxo não lê HTML de páginas nem inventa dados ausentes.
 
 ## Segurança e limites
 
