@@ -142,6 +142,15 @@ describe('Shopee', () => {
 });
 
 describe('Catálogo e índice', () => {
+  it('inclui achadinhos e produtos anunciados como internacionais no canal Geral', () => {
+    const achadinhos = config.nichos.find((n) => n.id === 'achadinhos')!;
+    const internacionais = config.nichos.find((n) => n.id === 'internacionais')!;
+    expect(matchesNiche('Gadgets Criativos para Celular', achadinhos)).toBe(true);
+    expect(matchesNiche('Acessório para Pet Interativo', achadinhos)).toBe(true);
+    expect(matchesNiche('Produto Importado Original', internacionais)).toBe(true);
+    expect(matchesNiche('Loja Internacional Acessórios', internacionais)).toBe(true);
+    expect(config.nichos.some((n) => n.id === 'infantil')).toBe(true);
+  });
   it('aceita apenas produtos compatíveis com o nicho e bloqueia ferramentas', () => {
     const org = config.nichos.find(n => n.id === 'organizacao')!;
     const dec = config.nichos.find(n => n.id === 'decoracao')!;
