@@ -1,0 +1,34 @@
+name: Testes isolados da correção de desconto Shopee
+
+on:
+  pull_request:
+    branches:
+      - main
+    paths:
+      - "src/shopee-feed-pricing.ts"
+      - "tests/shopee-discount.test.ts"
+      - "tests/shopee-feed-pricing.test.ts"
+      - "package.json"
+      - "package-lock.json"
+      - ".github/workflows/shopee-pr35-tests.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  testes-shopee:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Baixar código
+        uses: actions/checkout@v4
+      - name: Configurar Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - name: Instalar dependências
+        run: npm ci --no-audit --no-fund
+      - name: Verificar tipos da Shopee
+        run: npm run typecheck:shopee
+      - name: Executar testes isolados da Shopee
+        run: npm run test:shopee
