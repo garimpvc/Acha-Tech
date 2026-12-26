@@ -22,13 +22,15 @@ export function isShopeeFeedCacheFresh(savedAt: string | null | undefined, now: 
 }
 
 /**
- * Sem linha correspondente no Feed, não exibe desconto nem preço anterior.
- * Quando há Feed, só exibe desconto se Feed, API e cálculo entre preço original e atual
- * forem coerentes. Uma divergência explícita não pode voltar a exibir o percentual da API.
+ * Sem linha correspondente no Feed, permite somente o percentual positivo informado
+ * pela API ao vivo da Shopee. O preço anterior continua oculto. Com linha no Feed,
+ * divergências explícitas continuam bloqueando o percentual.
  */
-export function resolveShopeeDisplayPrices(_liveDiscount: number, feed: VerifiedShopeePrices | null): ShopeeDisplayPrices {
- // Sem correspondência no Feed, o percentual da API ao vivo não é evidência suficiente.
- if (!feed) return { originalPrice: null, discount: 0 };
+export function resolveShopeeDisplayPrices(liveDiscount: number, feed: VerifiedShopeePrices | null): ShopeeDisplayPrices {
+ if (!feed) {
+  const apiRate = percentage(liveDiscount);
+  return { originalPrice: null, discount: apiRate !== null && apiRate >= 5 ? Math.round(apiRate * 10) / 10 : 0 };
+ }
  return {
   originalPrice: feed.verified ? feed.originalPrice : null,
   discount: feed.verified ? feed.discount : 0,
@@ -38,7 +40,6 @@ export function resolveShopeeDisplayPrices(_liveDiscount: number, feed: Verified
 export function verifyShopeeFeedPrices(feed:ShopeeFeedPriceInput,live:ShopeeLivePriceInput):VerifiedShopeePrices {
  const fc=amount(feed.sale_price),prev=amount(feed.price),fd=percentage(feed.discount_percentage),lm=amount(live.priceMin),lx=amount(live.priceMax),ld=percentage(live.priceDiscountRate),current=lm??fc??0;
  if(fc===null||prev===null||fd===null||lm===null||lx===null||ld===null)return {currentPrice:current,originalPrice:null,discount:0,verified:false,reason:'invalid-price'};
- // Produto não pode ser validado como oferta quando o preço atual é zero.
  if(fc<=0||lm<=0||lx<=0)return {currentPrice:lm,originalPrice:null,discount:0,verified:false,reason:'invalid-price'};
  if(!sameMoney(fc,lm)||!sameMoney(fc,lx))return {currentPrice:lm,originalPrice:null,discount:0,verified:false,reason:'live-price-mismatch'};
  if(Math.max(modelCount(feed.model_ids),modelCount(feed.model_names))>1)return {currentPrice:lm,originalPrice:null,discount:0,verified:false,reason:'multiple-models'};
@@ -58,3 +59,5 @@ export function verifyShopeeFeedPrices(feed:ShopeeFeedPriceInput,live:ShopeeLive
 export function resolveShopeeFeedSavedAt(scanComplete: boolean, nowIso: string): string | null {
  return scanComplete ? nowIso : null;
 }
+
+// Mantém a validação isolada de preço/desconto coberta pelo CI da Shopee.

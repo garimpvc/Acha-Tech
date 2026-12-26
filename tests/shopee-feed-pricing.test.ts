@@ -130,8 +130,8 @@ describe('Validação isolada de preços e descontos do Feed FULL Shopee', () =>
 });
 
 describe('Exibição do desconto e do preço anterior', () => {
-  it('bloqueia o percentual da API quando não existe linha correspondente no Feed', () => {
-    expect(resolveShopeeDisplayPrices(35, null)).toEqual({ originalPrice: null, discount: 0 });
+  it('exibe somente o percentual válido da API quando não existe linha correspondente no Feed', () => {
+    expect(resolveShopeeDisplayPrices(35, null)).toEqual({ originalPrice: null, discount: 35 });
   });
 
   it('oculta desconto da API quando há divergência explícita no Feed', () => {
