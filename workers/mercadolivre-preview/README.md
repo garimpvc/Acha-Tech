@@ -12,7 +12,7 @@ O binding `ML_OAUTH_KV` deste Worker dedicado usa exclusivamente o namespace `ga
 
 Tanto o binding principal `[[kv_namespaces]]` quanto o binding de Previews `[previews.kv_namespaces]` apontam para esse namespace isolado. O namespace principal `garimpei-ml-oauth` (`bd9cd612ad0f4e6ea1f481a1bffaec6f`) não é referenciado pela configuração deste Worker.
 
-O Worker grava o Access Token e Refresh Token nesse KV **cifrados com AES-GCM**. A chave de cifragem é derivada do Client Secret por HKDF-SHA-256 e nunca é armazenada no KV. O parâmetro `state` do OAuth também fica no KV por até 10 minutos e é apagado após o uso.
+O Worker grava o Access Token e Refresh Token nesse KV **cifrados com AES-GCM**. A chave de cifragem é derivada do Client Secret por HKDF-SHA-256 e nunca é armazenada no KV. O parâmetro `state` do OAuth fica em um Durable Object com SQLite por até 10 minutos. A validação do proprietário, do PKCE e a exclusão do `state` ocorrem em uma única transação síncrona, impedindo que callbacks concorrentes reutilizem o mesmo estado. O binding `ML_OAUTH_STATE` é provisionado separadamente para cada Preview.
 
 ## 2. Configurar variáveis e Secrets
 
@@ -94,7 +94,7 @@ No privado do bot `@GarimpvcOfertas_bot`:
 3. Autorize o aplicativo.
 4. O Mercado Livre retornará ao Worker e o bot confirmará a conexão.
 
-O link de autorização expira em 10 minutos e o `state` é de uso único. O callback troca o código por Access Token e Refresh Token. Os dois são cifrados antes de serem gravados no KV. O Worker renova o Access Token automaticamente quando estiver perto de expirar.
+O link de autorização expira em 10 minutos e o `state` é de uso único, consumido atomicamente pelo Durable Object SQLite. O callback troca o código por Access Token e Refresh Token. Os dois são cifrados antes de serem gravados no KV. O Worker renova o Access Token automaticamente quando estiver perto de expirar.
 
 Use `/mlstatus` no privado para verificar a conexão e a validade registrada do token.
 

@@ -475,7 +475,9 @@ configure.addEventListener('click',()=>{if(confirm('Isso vai direcionar as mensa
 type OAuthStatePayload = { ownerId: string | number; codeVerifier?: string };
 type OAuthStateConsumeResult =
   | { status: 'ok'; payload: OAuthStatePayload }
-  | { status: 'missing' | 'owner' | 'pkce' };
+  | { status: 'missing' }
+  | { status: 'owner' }
+  | { status: 'pkce' };
 
 async function oauthStateRequest(env: Env, path: '/put' | '/consume', body: Record<string, unknown>): Promise<any> {
   const stub = env.ML_OAUTH_STATE.get(env.ML_OAUTH_STATE.idFromName('mercadolivre-oauth-state-v1'));
