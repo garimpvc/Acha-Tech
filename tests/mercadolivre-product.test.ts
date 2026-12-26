@@ -62,6 +62,8 @@ it('usa título da página e entende vendas compactas em milhares e milhões', (
       sales: null,
       niche: 'geral',
     });
+  });
+
   it('prefere foto do anúncio a logo genérico do site', () => {
     const html = `
       <meta property="og:title" content="Patinete infantil">
