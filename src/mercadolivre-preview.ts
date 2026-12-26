@@ -97,7 +97,7 @@ export async function prepareMercadoLivreLinkPreview(
     if (message.includes('HTTP 403')) {
       throw new Error('O Mercado Livre bloqueou a resolução automática do link curto (HTTP 403). Não consegui identificar o anúncio usando somente esse link; nenhuma prévia foi gerada.');
     }
-    if (message.includes('identificar o anúncio no destino do link curto')) {
+    if (message.includes('identificar o anúncio no destino do link curto') || message.includes('sem ID do anúncio na URL')) {
       throw new Error('O link curto abriu uma página intermediária sem identificação do anúncio. Não consegui identificar o produto usando somente esse link; nenhuma prévia foi gerada.');
     }
     throw error;
@@ -106,14 +106,20 @@ export async function prepareMercadoLivreLinkPreview(
   const data = apiResult.data;
   const diagnostics: string[] = apiResult.diagnostic ? [apiResult.diagnostic] : [];
   if (!data) throw new Error(apiResult.diagnostic ?? 'A API oficial não retornou dados do anúncio. Nenhuma prévia foi gerada.');
-  if (!data.name?.trim()) throw new Error('A API oficial do Mercado Livre não forneceu o título do anúncio. Nenhuma prévia foi gerada.');
-  if (data.price === null || !Number.isFinite(data.price) || data.price <= 0) throw new Error('A API oficial do Mercado Livre não forneceu um preço atual válido. Nenhuma prévia foi gerada.');
-  const originalPrice = data.originalPrice !== null && Number.isFinite(data.originalPrice) && data.originalPrice > data.price ? data.originalPrice : null;
-  const discount = originalPrice !== null ? Math.round((1 - data.price / originalPrice) * 100) : 0;
-  const caption = buildCaption({ hook: pickHook(data.niche, 0), name: data.name, price: data.price, originalPrice, discount, rating: data.rating, sales: data.sales ?? 0, link: resolved.affiliateUrl });
+  const name = data.name;
+  const price = data.price;
+  if (typeof name !== 'string' || !name.trim()) throw new Error('A API oficial do Mercado Livre não forneceu o título do anúncio. Nenhuma prévia foi gerada.');
+  if (typeof price !== 'number' || !Number.isFinite(price) || price <= 0) throw new Error('A API oficial do Mercado Livre não forneceu um preço atual válido. Nenhuma prévia foi gerada.');
+  const rawOriginalPrice = data.originalPrice;
+  const originalPrice = typeof rawOriginalPrice === 'number' && Number.isFinite(rawOriginalPrice) && rawOriginalPrice > price ? rawOriginalPrice : null;
+  const discount = originalPrice !== null ? Math.round((1 - price / originalPrice) * 100) : 0;
+  const rating = data.rating ?? null;
+  const sales = data.sales ?? null;
+  const niche = data.niche ?? 'geral';
+  const caption = buildCaption({ hook: pickHook(niche, 0), name, price, originalPrice, discount, rating, sales: sales ?? 0, link: resolved.affiliateUrl });
   return {
-    affiliateUrl: resolved.affiliateUrl, productUrl: resolved.productUrl, name: data.name,
-    price: data.price, originalPrice, caption, buttonUrl: resolved.affiliateUrl,
-    rating: data.rating, sales: data.sales, niche: data.niche, image: data.image, diagnostics,
+    affiliateUrl: resolved.affiliateUrl, productUrl: resolved.productUrl, name,
+    price, originalPrice, caption, buttonUrl: resolved.affiliateUrl,
+    rating, sales, niche, image: data.image, diagnostics,
   };
 }
