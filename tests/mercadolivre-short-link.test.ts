@@ -5,6 +5,7 @@ describe('resolvedor de link curto do Mercado Livre', () => {
   it('mantém o link de afiliado original e separa o destino do produto', async () => {
     const fetcher = async (url: string, init?: RequestInit) => {
       expect(init?.redirect).toBe('manual');
+      expect(init?.headers).toBeUndefined();
       expect(init?.signal).toBeInstanceOf(AbortSignal);
       if (url === 'https://meli.la/2VdgeQr') {
         return new Response(null, { status: 302, headers: { location: 'https://www.mercadolivre.com.br/patinete-infantil/p/MLB123456' } });
