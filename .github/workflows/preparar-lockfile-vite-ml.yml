@@ -1,9 +1,9 @@
 name: Preparar lockfile Vite para Mercado Livre
 
 on:
-  pull_request:
+  push:
     branches:
-      - feature/ml-preview-current-main
+      - feature/ml-oauth-integration
     paths:
       - '.github/workflows/preparar-lockfile-vite-ml.yml'
   workflow_dispatch:
