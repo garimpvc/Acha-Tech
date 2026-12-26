@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { createHash } from 'node:crypto';
 import { signShopee, ShopeeClient } from '../src/shopee.ts';
+import { verifyShopeeFeedPrices, resolveShopeeDisplayPrices } from '../src/shopee-feed-pricing.ts';
 import { normalizeOffer, passesFilters, scoreProduct, matchesNiche, classifyInfantProduct, reclassifyCachedCatalog } from '../src/catalog.ts';
 import { inWindow, localDay } from '../src/time.ts';
 import { open, seal } from '../src/crypto.ts';
@@ -671,7 +672,6 @@ describe('Retenção do histórico de publicações', () => {
   });
 });
 
-import { verifyShopeeFeedPrices, resolveShopeeDisplayPrices } from '../src/shopee-feed-pricing.ts';
 
 describe('Validação de preço e desconto Shopee', () => {
   const live = (priceMin: unknown, priceMax: unknown, priceDiscountRate: unknown) => ({ priceMin, priceMax, priceDiscountRate });
