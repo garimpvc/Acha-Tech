@@ -3,14 +3,14 @@ import { buildCaption } from '../src/copy.ts';
 import { resetShopeeDisplayPrices, resolveShopeeDisplayPrices } from '../src/shopee-feed-pricing.ts';
 
 describe('Desconto oficial da Shopee', () => {
-  it('limpa os valores antigos, mas preserva o percentual oficial ao vivo sem inventar preço anterior', () => {
+  it('limpa valores antigos e bloqueia percentual sem validação de preço anterior', () => {
     const product = { originalPrice: 129.9, discount: 35 };
     resetShopeeDisplayPrices(product);
     expect(product).toEqual({ originalPrice: null, discount: 0 });
-    expect(resolveShopeeDisplayPrices(35, null)).toEqual({ originalPrice: null, discount: 35 });
+    expect(resolveShopeeDisplayPrices(35, null)).toEqual({ originalPrice: null, discount: 0 });
   });
 
-  it('exibe o percentual oficial da API sem linha no Feed e mantém oculto o preço anterior', () => {
+  it('não exibe percentual sem Feed nem confirmação matemática da página', () => {
     const prices = resolveShopeeDisplayPrices(30, null);
     const caption = buildCaption({
       hook: 'Achado',
@@ -22,7 +22,7 @@ describe('Desconto oficial da Shopee', () => {
     });
 
     expect(caption).toContain('R$ 69,90');
-    expect(caption).toContain('30% de desconto');
+    expect(caption).not.toContain('desconto');
     expect(caption).not.toContain('De R$');
   });
 

@@ -28,15 +28,12 @@ export function isShopeeFeedCacheFresh(savedAt: string | null | undefined, now: 
 }
 
 /**
- * Sem linha correspondente no Feed, não inventa preço anterior, mas preserva o percentual
- * oficial da oferta ao vivo (já revalidada por item e vendedor). Uma divergência explícita
- * entre Feed e API continua bloqueando o desconto; o Feed não pode sobrescrever a API ao vivo.
+ * Sem Feed, o percentual isolado da API NÃO é suficiente: ele pode não corresponder
+ * ao preço exibido (especialmente em ofertas com variações). Só exibe desconto quando
+ * Feed/API ou página oficial já produziram uma verificação matemática explícita.
  */
 export function resolveShopeeDisplayPrices(_liveDiscount: number, feed: VerifiedShopeePrices | null): ShopeeDisplayPrices {
- if (!feed) {
-  const liveRate = percentage(_liveDiscount);
-  return { originalPrice: null, discount: liveRate !== null && liveRate >= 5 ? Math.round(liveRate * 10) / 10 : 0 };
- }
+ if (!feed) return { originalPrice: null, discount: 0 };
  return {
   originalPrice: feed.verified ? feed.originalPrice : null,
   discount: feed.verified ? feed.discount : 0,
