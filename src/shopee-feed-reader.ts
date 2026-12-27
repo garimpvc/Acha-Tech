@@ -1,7 +1,7 @@
 import type { ShopeeClient } from './shopee.ts';
 import { commitShopeeFeedBatch, type ShopeeFeedCache, type ShopeeFeedCacheCommit } from './shopee-feed-cache.ts';
 import { makeShopeeCatalogKey, planShopeeFeedScan, type ShopeeFeedScanState } from './shopee-feed-scan.ts';
-import { isShopeeFeedCacheFresh, verifyShopeeFeedPrices, type VerifiedShopeePrices } from './shopee-feed-pricing.ts';
+import { isShopeeFeedCacheFresh, verifyShopeeFeedPrices, verifyShopeeLiveOfferDiscount, type VerifiedShopeePrices } from './shopee-feed-pricing.ts';
 
 export async function readShopeeFeedBatch(
   client: ShopeeClient,
@@ -40,6 +40,7 @@ export interface ShopeePricingAudit {
   status:
     | 'verified'
     | 'verified-live-api'
+    | 'verified-live-api-rate'
     | 'verified-product-page'
     | 'no-discount'
     | 'live-price-mismatch'
@@ -61,26 +62,53 @@ export async function auditCachedShopeeItemPrice(
   maxAgeHours?: number,
 ): Promise<ShopeePricingAudit> {
   if (!shopId.trim()) return { feed: null, live: null, verification: null, status: 'feed-not-found' };
-  const feedItem = (await import('./shopee-feed-cache.ts')).getShopeeFeedItem(cache, itemId, shopId);
-  if (!feedItem) return { feed: null, live: null, verification: null, status: 'feed-not-found' };
-  // A validade do lote não pode renovar linhas antigas que vieram de páginas anteriores.
-  if (now && maxAgeHours !== undefined && !isShopeeFeedCacheFresh(feedItem.scannedAt, now, maxAgeHours)) {
-    return { feed: null, live: null, verification: null, status: 'feed-row-stale' };
-  }
+
+  const cachedItem = (await import('./shopee-feed-cache.ts')).getShopeeFeedItem(cache, itemId, shopId);
+  const staleFeed = Boolean(cachedItem && now && maxAgeHours !== undefined &&
+    !isShopeeFeedCacheFresh(cachedItem.scannedAt, now, maxAgeHours));
+  const feedItem = staleFeed ? null : cachedItem;
+
+  // A consulta à API exata acontece mesmo sem Feed ou com linha vencida.
+  // Assim, a ausência do Feed não apaga um desconto oficial da oferta atual.
   const offers = await client.productOffers({ itemId, page: 1, limit: 50 });
   const live = offers.find((offer) => String(offer.itemId) === itemId && String(offer.shopId ?? '') === shopId);
+  if (!live) {
+    return {
+      feed: feedItem ? {
+        price: feedItem.price,
+        sale_price: feedItem.sale_price,
+        discount_percentage: feedItem.discount_percentage,
+        model_ids: feedItem.model_ids,
+        model_names: feedItem.model_names,
+      } : null,
+      live: null,
+      verification: null,
+      status: feedItem ? 'live-offer-not-found' : staleFeed ? 'feed-row-stale' : 'feed-not-found',
+    };
+  }
+
+  const livePrices = {
+    priceMin: live.priceMin,
+    priceMax: live.priceMax,
+    priceDiscountRate: live.priceDiscountRate,
+  };
+
+  if (!feedItem) {
+    const verification = verifyShopeeLiveOfferDiscount(livePrices);
+    return {
+      feed: null,
+      live: livePrices,
+      verification,
+      status: verification.verified ? 'verified-live-api-rate' : staleFeed ? 'feed-row-stale' : 'feed-not-found',
+    };
+  }
+
   const feed = {
     price: feedItem.price,
     sale_price: feedItem.sale_price,
     discount_percentage: feedItem.discount_percentage,
     model_ids: feedItem.model_ids,
     model_names: feedItem.model_names,
-  };
-  if (!live) return { feed, live: null, verification: null, status: 'live-offer-not-found' };
-  const livePrices = {
-    priceMin: live.priceMin,
-    priceMax: live.priceMax,
-    priceDiscountRate: live.priceDiscountRate,
   };
   const verification = verifyShopeeFeedPrices(feedItem, livePrices);
   return {

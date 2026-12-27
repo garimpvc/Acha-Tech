@@ -1,6 +1,6 @@
 export interface ShopeeFeedPriceInput {price:unknown;sale_price:unknown;discount_percentage:unknown;model_ids?:unknown;model_names?:unknown;}
 export interface ShopeeLivePriceInput {priceMin:unknown;priceMax:unknown;priceDiscountRate:unknown;}
-export interface VerifiedShopeePrices {currentPrice:number;originalPrice:number|null;discount:number;verified:boolean;reason:'verified'|'verified-live-api'|'verified-product-page'|'no-discount'|'multiple-models'|'invalid-price'|'live-price-mismatch'|'discount-mismatch'|'discount-math-mismatch';}
+export interface VerifiedShopeePrices {currentPrice:number;originalPrice:number|null;discount:number;verified:boolean;reason:'verified'|'verified-live-api'|'verified-live-api-rate'|'verified-product-page'|'no-discount'|'multiple-models'|'invalid-price'|'live-price-mismatch'|'discount-mismatch'|'discount-math-mismatch';}
 export interface ShopeeDisplayPrices { originalPrice: number | null; discount: number; }
 
 /** Limpa qualquer preço promocional até que Feed e API confirmem a mesma oferta. */
@@ -28,10 +28,20 @@ export function isShopeeFeedCacheFresh(savedAt: string | null | undefined, now: 
 }
 
 /**
- * Sem Feed, o percentual isolado da API NÃO é suficiente: ele pode não corresponder
- * ao preço exibido (especialmente em ofertas com variações). Só exibe desconto quando
- * Feed/API ou página oficial já produziram uma verificação matemática explícita.
+ * Valida a taxa oficial da oferta exata retornada pela API de afiliados.
+ * Sem Feed não há preço anterior confiável, então valida apenas preço atual/faixa
+ * e a taxa oficial; nunca inventa nem exibe preço anterior.
  */
+export function verifyShopeeLiveOfferDiscount(live: ShopeeLivePriceInput): VerifiedShopeePrices {
+ const current=amount(live.priceMin),maximum=amount(live.priceMax),rate=percentage(live.priceDiscountRate);
+ if(current===null||maximum===null||rate===null||current<=0||maximum<current){
+  return {currentPrice:current??0,originalPrice:null,discount:0,verified:false,reason:'invalid-price'};
+ }
+ if(rate<5)return {currentPrice:current,originalPrice:null,discount:0,verified:true,reason:'no-discount'};
+ return {currentPrice:current,originalPrice:null,discount:Math.round(rate*10)/10,verified:true,reason:'verified-live-api-rate'};
+}
+
+/** O preço anterior exige Feed ou página oficial; a taxa oficial da API pode existir sem ele. */
 export function resolveShopeeDisplayPrices(_liveDiscount: number, feed: VerifiedShopeePrices | null): ShopeeDisplayPrices {
  if (!feed) return { originalPrice: null, discount: 0 };
  return {
