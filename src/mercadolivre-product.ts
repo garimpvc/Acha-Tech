@@ -119,14 +119,14 @@ function firstNumber(html: string, patterns: RegExp[]): number | null {
 
 /** Lê valores associados a componentes visuais identificados por uma classe específica. */
 function moneyAmountFromClass(html: string, classPattern: RegExp): number | null {
-  for (const match of html.matchAll(/<[a-z][\\w:-]*\\b[^>]*>/gi)) {
+  for (const match of html.matchAll(/<[a-z][\w:-]*\b[^>]*>/gi)) {
     const attrs = attributes(match[0]);
     if (!classPattern.test(attrs.class ?? '')) continue;
     const offset = match.index ?? 0;
     const fragment = html.slice(offset, offset + 1600);
-    const fraction = fragment.match(/class=["'][^"']*andes-money-amount__fraction[^"']*["'][^>]*>([\\d.]+)<\\/span>/i)?.[1];
+    const fraction = fragment.match(/class=["'][^"']*andes-money-amount__fraction[^"']*["'][^>]*>([\d.]+)<\/span>/i)?.[1];
     if (!fraction) continue;
-    const cents = fragment.match(/class=["'][^"']*andes-money-amount__cents[^"']*["'][^>]*>(\\d{1,2})<\\/span>/i)?.[1];
+    const cents = fragment.match(/class=["'][^"']*andes-money-amount__cents[^"']*["'][^>]*>(\d{1,2})<\/span>/i)?.[1];
     const amount = numeric(fraction + (cents ? ',' + cents : ''));
     if (amount !== null) return amount;
   }
@@ -136,12 +136,12 @@ function moneyAmountFromClass(html: string, classPattern: RegExp): number | null
 /** Lê a nota somente de elementos de avaliação, evitando confundir contagem de reviews com estrelas. */
 function ratingFromHtmlClass(html: string): number | null {
   const ratingClass = /(?:ui-pdp-reviews__rating__average|ui-pdp-review__rating|rating-average|ratingValue)/i;
-  for (const match of html.matchAll(/<[a-z][\\w:-]*\\b[^>]*>/gi)) {
+  for (const match of html.matchAll(/<[a-z][\w:-]*\b[^>]*>/gi)) {
     const attrs = attributes(match[0]);
     if (!ratingClass.test(attrs.class ?? '') && attrs.itemprop?.toLowerCase() !== 'ratingvalue') continue;
     const offset = match.index ?? 0;
     const fragment = decode(html.slice(offset, offset + 400).replace(/<[^>]*>/g, ' '));
-    const value = fragment.match(/(?:^|\\s)([0-5](?:[.,]\\d{1,2})?)(?=\\s|$)/)?.[1];
+    const value = fragment.match(/(?:^|\s)([0-5](?:[.,]\d{1,2})?)(?=\s|$)/)?.[1];
     if (!value) continue;
     const parsed = Number(value.replace(',', '.'));
     if (Number.isFinite(parsed) && parsed >= 0 && parsed <= 5) return parsed;
