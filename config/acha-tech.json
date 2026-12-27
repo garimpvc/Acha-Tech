@@ -232,14 +232,13 @@
       "nome": "Achadinhos",
       "ativo": true,
       "palavrasChave": [
-        "achadinhos",
-        "utilidade domestica",
-        "acessorio celular",
-        "gadgets",
-        "produto criativo",
-        "acessorio para pet",
+        "suporte celular",
+        "acessorio pet",
         "acessorio carro",
-        "mini impressora"
+        "luz noturna sensor",
+        "organizador de viagem",
+        "acessorio gamer",
+        "luminaria usb"
       ]
     },
     {
@@ -247,14 +246,13 @@
       "nome": "Internacionais",
       "ativo": true,
       "palavrasChave": [
-        "produto importado",
-        "produtos importados",
         "loja internacional",
-        "internacional",
-        "importados",
-        "importada",
         "global store",
-        "envio internacional"
+        "envio internacional",
+        "produto importado original",
+        "importado original",
+        "importada original",
+        "importacao direta"
       ]
     },
     {
