@@ -66,7 +66,7 @@ export function normalizeOffer(o: RawOffer, niche: string, nowIso: string): Prod
   let rate = num(o.commissionRate) ?? 0;
   if (rate > 1) rate = rate / 100; // aceita "12" ou "0.12"
   let discount = num(o.priceDiscountRate) ?? 0;
-  if (discount > 0 && discount <= 1) discount = discount * 100;
+  if (discount > 0 && discount < 1) discount = discount * 100;
   // Não estimamos o preço anterior pelo percentual: a Shopee arredonda o desconto.
   // O preço anterior só será preenchido quando for lido diretamente da página do produto.
   const originalPrice = null;
