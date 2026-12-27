@@ -122,7 +122,7 @@ export async function runOnce(deps: RunDeps): Promise<State> {
     if (shouldRefreshFeed) {
       try {
         const allowedItemIds = new Set(state.catalog.products.map((product) => product.itemId));
-        const batch = await readShopeeFeedBatch(shopee, env.shopeeFeedId, null, feedState.checkpoint, feedState.cache, now.toISOString(), allowedItemIds, 5000, catalogKey);
+        const batch = await readShopeeFeedBatch(shopee, env.shopeeFeedId, null, feedState.checkpoint, feedState.cache, now.toISOString(), allowedItemIds, 25000, catalogKey);
         state.shopeeFeed = {
           cache: batch.cache,
           checkpoint: batch.checkpoint,
@@ -163,7 +163,17 @@ export async function runOnce(deps: RunDeps): Promise<State> {
         log(state, 'aviso', `Postagem ${target} não executada: ${decision.reason}`, now);
         continue;
       }
-      const candidates = pickCandidates(state, config, now, decision.slots, target);
+      const feedCache = state.shopeeFeed?.cache;
+      const feedWindowHours = config.catalogo.atualizarACadaHoras;
+      const feedCacheFresh = isShopeeFeedCacheFresh(state.shopeeFeed?.savedAt, now, feedWindowHours);
+      const eligibleShopeeItemKeys = new Set(
+        feedCacheFresh
+          ? Object.entries(feedCache?.byItemShopKey ?? {})
+              .filter(([, item]) => isShopeeFeedCacheFresh(item.scannedAt, now, feedWindowHours))
+              .map(([key]) => key)
+          : [],
+      );
+      const candidates = pickCandidates(state, config, now, decision.slots, target, eligibleShopeeItemKeys);
       if (!candidates.length) {
         log(state, 'aviso', `Postagem ${target} liberada, mas sem produtos compatíveis. Catálogo: ${state.catalog.products.length} produto(s).`, now);
         continue;
