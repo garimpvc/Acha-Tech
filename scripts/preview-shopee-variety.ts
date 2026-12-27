@@ -81,6 +81,6 @@ if (result.errors.length) {
 }
 lines.push('', 'Nenhuma mensagem foi enviada ao Telegram; nenhum estado do bot foi alterado.');
 await mkdir('artifacts', { recursive: true });
-await writeFile('artifacts/preview-shopee-variety.md', lines.join('\\n'), 'utf8');
-console.log(lines.join('\\n'));
+await writeFile('artifacts/preview-shopee-variety.md', lines.join('\n'), 'utf8');
+console.log(lines.join('\n'));
 console.log('Relatório salvo em artifacts/preview-shopee-variety.md.');
