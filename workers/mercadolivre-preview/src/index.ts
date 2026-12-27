@@ -591,6 +591,7 @@ small{color:#64748b;display:block;margin-top:16px;line-height:1.45}
 <input id="secret" type="password" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="Cole aqui o segredo configurado no Cloudflare">
 <button class="secondary" id="check" type="button">Verificar webhook atual</button>
 <button class="secondary" id="diagnose" type="button">Diagnosticar configuração do Preview</button>
+<button class="secondary" id="shortlink" type="button">Testar redirecionamento meli.la</button>
 <button id="configure" type="button">Configurar webhook nesta versão</button>
 <div id="result" role="status" aria-live="polite">O segredo é enviado somente a este Worker, pelo cabeçalho HTTPS. Ele não é salvo nesta página nem colocado no endereço.</div>
 <small>Ao configurar, o bot passará a receber mensagens nesta versão de teste. Para voltar à produção, será necessário configurar novamente o webhook de produção.</small>
@@ -600,23 +601,25 @@ const secret=document.getElementById('secret');
 const result=document.getElementById('result');
 const check=document.getElementById('check');
 const diagnose=document.getElementById('diagnose');
+const shortlink=document.getElementById('shortlink');
 const configure=document.getElementById('configure');
 async function call(path,method){
  const value=secret.value.trim();
  if(!value){result.textContent='Informe o SETUP_SECRET para continuar.';return}
- check.disabled=true;diagnose.disabled=true;configure.disabled=true;result.textContent='Aguarde…';
+ check.disabled=true;diagnose.disabled=true;shortlink.disabled=true;configure.disabled=true;result.textContent='Aguarde…';
  try{
   const response=await fetch(path,{method,headers:{Authorization:'Bearer '+value,Accept:'application/json'},cache:'no-store'});
   const data=await response.json().catch(()=>({}));
   if(!response.ok||!data.ok)throw new Error(data.error||('Falha HTTP '+response.status));
   if(path==='/setup')result.textContent='Webhook configurado com sucesso para:\\n'+data.webhook+'\\n\\nAgora o bot está apontado para esta versão de prévia.';
    else if(path==='/diagnostics/config')result.textContent='Diagnóstico do Preview (nenhum segredo é exibido):\\nWEBHOOK_SECRET presente: '+data.webhook_secret.present+'\\nComprimento: '+data.webhook_secret.length+'\\nFormato válido: '+data.webhook_secret.format_valid+'\\nCaracteres fora do padrão: '+data.webhook_secret.invalid_character_count+'\\nCódigos dos caracteres inválidos: '+(data.webhook_secret.invalid_character_codepoints.length?data.webhook_secret.invalid_character_codepoints.join(', '):'nenhum')+'\\nEspaço no início/fim: '+data.webhook_secret.has_leading_or_trailing_whitespace+'\\nFormato válido após remover espaços externos: '+data.webhook_secret.trimmed_format_valid+'\\nToken do Telegram presente: '+data.telegram_bot_token_present+'\\n\\nOAuth: \\nClient ID presente: '+data.oauth.client_id_present+'\\nClient Secret presente: '+data.oauth.client_secret_present+'\\nRedirect URI presente: '+data.oauth.redirect_uri_present+'\\nRedirect URI válida: '+data.oauth.redirect_uri_valid+'\\nPKCE habilitado: '+data.oauth.pkce_enabled+'\\nKV disponível: '+data.oauth.kv_binding_present;
-  else result.textContent='Webhook atual:\\n'+(data.webhook||'(nenhum)')+'\\nAtualizações pendentes: '+data.pending_update_count+'\\nÚltimo erro: '+(data.last_error_message||'nenhum');
+  else if(path==='/diagnostics/shortlink')result.textContent='Diagnóstico do link curto (somente leitura):\\n'+JSON.stringify(data,null,2);\n  else result.textContent='Webhook atual:\\n'+(data.webhook||'(nenhum)')+'\\nAtualizações pendentes: '+data.pending_update_count+'\\nÚltimo erro: '+(data.last_error_message||'nenhum');
  }catch(error){result.textContent='Não foi possível concluir: '+(error.message||'erro desconhecido')}
- finally{check.disabled=false;diagnose.disabled=false;configure.disabled=false;secret.value=''}
+ finally{check.disabled=false;diagnose.disabled=false;shortlink.disabled=false;configure.disabled=false;secret.value=''}
 }
 check.addEventListener('click',()=>call('/diagnostics/webhook','GET'));
  diagnose.addEventListener('click',()=>call('/diagnostics/config','GET'));
+shortlink.addEventListener('click',()=>call('/diagnostics/shortlink','GET'));
 configure.addEventListener('click',()=>{if(confirm('Isso vai direcionar as mensagens do bot para esta versão de teste. Continuar?'))call('/setup','POST')});
 </script>
 </body></html>`;
