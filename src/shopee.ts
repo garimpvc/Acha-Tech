@@ -114,7 +114,7 @@ export class ShopeeClient {
     if (opts.keyword) args.push(`keyword: ${JSON.stringify(opts.keyword)}`);
     if (opts.itemId) {
       const itemId = Number(opts.itemId);
-      if (!/^\\d+$/.test(opts.itemId.trim()) || !Number.isSafeInteger(itemId) || itemId <= 0) {
+      if (!/^\d+$/.test(opts.itemId.trim()) || !Number.isSafeInteger(itemId) || itemId <= 0) {
         throw new ShopeeError('Identificador de produto Shopee inválido');
       }
       args.push(`itemId: ${itemId}`);
