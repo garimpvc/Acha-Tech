@@ -772,6 +772,22 @@ export default {
       };
       let outcome = 'max_redirects';
       let itemId: string | null = null;
+      let contentType: string | null = null;
+      let contentLength: string | null = null;
+      let canonicalUrl: string | null = null;
+      let contentLocation: string | null = null;
+
+      const safeMetadataUrl = (value: string | null, base: URL): string | null => {
+        if (!value) return null;
+        try {
+          const parsed = new URL(value, base);
+          if (parsed.protocol !== 'https:' || !allowedHost(parsed.hostname) ||
+              (parsed.port && parsed.port !== '443') || parsed.username || parsed.password) return null;
+          return parsed.origin + parsed.pathname;
+        } catch {
+          return null;
+        }
+      };
 
       try {
         for (let hop = 0; hop <= 5; hop++) {
@@ -808,6 +824,13 @@ export default {
             continue;
           }
 
+          contentType = response.headers.get('content-type');
+          contentLength = response.headers.get('content-length');
+          contentLocation = safeMetadataUrl(response.headers.get('content-location'), current);
+          const linkHeader = response.headers.get('link') ?? '';
+          const canonicalMatch = [...linkHeader.matchAll(/<([^>]+)>\\s*;\\s*rel="?canonical"?/gi)][0];
+          canonicalUrl = safeMetadataUrl(canonicalMatch?.[1] ?? null, current);
+
           if (response.status === 403) outcome = 'http_403';
           else if (!response.ok) outcome = 'http_error';
           else outcome = 'interstitial_without_item_id';
@@ -824,8 +847,13 @@ export default {
         outcome,
         hops,
         final_host: current.hostname.toLowerCase(),
+        final_path: current.pathname,
+        content_type: contentType,
+        content_length: contentLength,
+        canonical_url: canonicalUrl,
+        content_location: contentLocation,
         item_id: itemId,
-        note: 'Somente GET de redirecionamento; nenhum conteúdo HTML foi lido e nenhuma mensagem/oferta foi enviada.',
+        note: 'Somente GET de redirecionamento e leitura de cabeçalhos HTTP; nenhum conteúdo HTML foi lido e nenhuma mensagem/oferta foi enviada.',
       }, { headers });
     }
 
