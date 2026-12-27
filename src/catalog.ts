@@ -36,7 +36,7 @@ export function classifyInfantProduct(name: string): InfantCategory | null {
 function isInternationalListing(title: string): boolean {
   if (/\b(infantil|bebe|crianca|menina|menino|kids)\b/.test(title)) return false;
   if (/\b(creatina|suplementos?|whey|vitaminas?|medicamentos?|remedios?)\b/.test(title)) return false;
-  return /\b(importad[oa]s?|internacional|global store|loja global|envio do exterior|produto da china|importacao direta)\b/.test(title);
+  return /\b(importad[oa]s?|loja internacional|envio internacional|global store|loja global|envio do exterior|produto da china|importacao direta)\b/.test(title);
 }
 
 export function matchesNiche(name: string, niche: Niche): boolean {
