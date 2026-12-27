@@ -10,11 +10,24 @@ class MemoryKV {
 
 class MemoryOAuthStateStore {
   values = new Map<string, { payload: any; expiresAt: number }>();
+  locks = new Map<string, { owner: string; expiresAt: number }>();
   idFromName(_name: string) { return 'singleton'; }
   get(_id: unknown) {
     return { fetch: async (input: RequestInfo | URL, init?: RequestInit) => {
       const path = new URL(String(input)).pathname;
       const body = JSON.parse(String(init?.body ?? '{}'));
+      if (path === '/refresh/acquire') {
+        const current = this.locks.get(body.name);
+        if (current && current.expiresAt > body.now) return Response.json({ acquired: current.owner === body.owner });
+        this.locks.set(body.name, { owner: body.owner, expiresAt: body.expiresAt });
+        return Response.json({ acquired: true });
+      }
+      if (path === '/refresh/release') {
+        const current = this.locks.get(body.name);
+        const released = current?.owner === body.owner;
+        if (released) this.locks.delete(body.name);
+        return Response.json({ released: Boolean(released) });
+      }
       if (path === '/put') {
         this.values.set(body.state, { payload: body.payload, expiresAt: body.expiresAt });
         return Response.json({ ok: true });
@@ -159,6 +172,52 @@ describe('OAuth do Mercado Livre — Worker privado', () => {
     expect(responses.map(response => response.status).sort()).toEqual([200, 400]);
     expect(tokenExchanges).toBe(1);
     expect(stateStore.values.has(state)).toBe(false);
+  });
+
+  it('coordena renovações simultâneas e reutiliza o token salvo pela primeira requisição', async () => {
+    const kv = new MemoryKV();
+    const stateStore = new MemoryOAuthStateStore();
+    const state = 'state-seed-refresh';
+    stateStore.values.set(state, { payload: { ownerId, codeVerifier: 'C'.repeat(43) }, expiresAt: Date.now() + 600_000 });
+    let refreshCalls = 0;
+    let productCalls = 0;
+    vi.stubGlobal('fetch', vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
+      const url = String(input);
+      if (url === 'https://api.mercadolibre.com/oauth/token') {
+        const body = String(init?.body ?? '');
+        if (body.includes('grant_type=authorization_code')) {
+          return Response.json({ access_token: 'access-initial', refresh_token: 'refresh-initial', expires_in: 1, user_id: ownerId });
+        }
+        refreshCalls += 1;
+        await new Promise(resolve => setTimeout(resolve, 30));
+        return Response.json({ access_token: 'access-renewed', refresh_token: 'refresh-rotated', expires_in: 21600, user_id: ownerId });
+      }
+      if (url.includes('api.telegram.org')) return Response.json({ ok: true });
+      if (url.startsWith('https://api.mercadolibre.com/items/')) {
+        productCalls += 1;
+        return Response.json({ message: 'produto indisponível' }, { status: 404 });
+      }
+      throw new Error('URL inesperada: ' + url);
+    }));
+
+    const callback = await worker.fetch(
+      new Request('https://example.workers.dev/oauth/callback?code=seed-code&state=' + state),
+      env(kv, stateStore) as any,
+    );
+    expect(callback.status).toBe(200);
+    vi.setSystemTime(Date.now() + 2_000);
+
+    const affiliateUrl = 'https://www.mercadolivre.com.br/produto/p/MLB12345678?matt_tool=123';
+    const [first, second] = await Promise.all([
+      worker.fetch(webhook(affiliateUrl), env(kv, stateStore) as any),
+      worker.fetch(webhook(affiliateUrl), env(kv, stateStore) as any),
+    ]);
+
+    expect(first.status).toBe(200);
+    expect(second.status).toBe(200);
+    expect(refreshCalls).toBe(1);
+    expect(productCalls).toBe(2);
+    expect(stateStore.locks.size).toBe(0);
   });
 
   it('exige code_verifier quando PKCE está habilitado', async () => {

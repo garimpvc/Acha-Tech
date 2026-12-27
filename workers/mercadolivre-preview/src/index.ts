@@ -184,26 +184,70 @@ function oauthConfiguration(env: Env): { clientId: string; clientSecret: string;
   return { clientId, clientSecret, redirectUri: redirect.toString() };
 }
 
+const OAUTH_REFRESH_LOCK_NAME = 'mercadolivre-token-refresh';
+const OAUTH_REFRESH_LOCK_LEASE_MS = 60_000;
+const OAUTH_REFRESH_LOCK_WAIT_MS = 25_000;
+const OAUTH_REFRESH_LOCK_POLL_MS = 100;
+
+async function oauthRefreshLockRequest(
+  env: Env,
+  path: '/refresh/acquire' | '/refresh/release',
+  owner: string,
+): Promise<boolean> {
+  const result = await oauthStateRequest(env, path, {
+    name: OAUTH_REFRESH_LOCK_NAME,
+    owner,
+    now: Date.now(),
+    expiresAt: Date.now() + OAUTH_REFRESH_LOCK_LEASE_MS,
+  });
+  return path === '/refresh/acquire' ? result.acquired === true : result.released === true;
+}
+
+async function acquireOAuthRefreshLock(env: Env, owner: string): Promise<void> {
+  const deadline = Date.now() + OAUTH_REFRESH_LOCK_WAIT_MS;
+  do {
+    if (await oauthRefreshLockRequest(env, '/refresh/acquire', owner)) return;
+    if (Date.now() >= deadline) break;
+    await new Promise(resolve => setTimeout(resolve, OAUTH_REFRESH_LOCK_POLL_MS));
+  } while (Date.now() < deadline);
+  throw new Error('A renovação do token do Mercado Livre já está em andamento. Tente novamente em instantes.');
+}
+
 async function getValidMercadoLivreAccessToken(env: Env): Promise<string | undefined> {
   const token = await readOAuthToken(env);
   if (!token) return env.MERCADOLIVRE_ACCESS_TOKEN;
   if (token.expires_at > Date.now() + 90_000) return token.access_token;
-  const config = oauthConfiguration(env);
-  const refreshed = await requestOAuthToken({
-    grant_type: 'refresh_token',
-    client_id: config.clientId,
-    client_secret: config.clientSecret,
-    refresh_token: token.refresh_token,
-  });
-  await saveOAuthToken(env, {
-    access_token: refreshed.access_token!,
-    refresh_token: refreshed.refresh_token!,
-    expires_at: Date.now() + refreshed.expires_in! * 1000,
-    user_id: refreshed.user_id ?? token.user_id,
-    scope: refreshed.scope ?? token.scope,
-    token_type: refreshed.token_type ?? token.token_type,
-  });
-  return refreshed.access_token;
+
+  // A trava vive no Durable Object SQLite: ela coordena todas as instâncias do Worker.
+  const lockOwner = crypto.randomUUID();
+  await acquireOAuthRefreshLock(env, lockOwner);
+  try {
+    // Outra requisição pode ter renovado enquanto esta aguardava a trava.
+    const latestToken = await readOAuthToken(env);
+    if (!latestToken) throw new Error('O token OAuth do Mercado Livre não está mais disponível.');
+    if (latestToken.expires_at > Date.now() + 90_000) return latestToken.access_token;
+
+    const config = oauthConfiguration(env);
+    const refreshed = await requestOAuthToken({
+      grant_type: 'refresh_token',
+      client_id: config.clientId,
+      client_secret: config.clientSecret,
+      refresh_token: latestToken.refresh_token,
+    });
+    await saveOAuthToken(env, {
+      access_token: refreshed.access_token!,
+      refresh_token: refreshed.refresh_token!,
+      expires_at: Date.now() + refreshed.expires_in! * 1000,
+      user_id: refreshed.user_id ?? latestToken.user_id,
+      scope: refreshed.scope ?? latestToken.scope,
+      token_type: refreshed.token_type ?? latestToken.token_type,
+    });
+    return refreshed.access_token;
+  } finally {
+    // A lease também expira automaticamente caso a instância seja encerrada abruptamente.
+    try { await oauthRefreshLockRequest(env, '/refresh/release', lockOwner); }
+    catch { /* Não mascara o resultado da renovação; a lease limita a duração da trava. */ }
+  }
 }
 
 async function beginMercadoLivreAuthorization(env: Env, ownerId: number): Promise<string> {
@@ -479,7 +523,7 @@ type OAuthStateConsumeResult =
   | { status: 'owner' }
   | { status: 'pkce' };
 
-async function oauthStateRequest(env: Env, path: '/put' | '/consume', body: Record<string, unknown>): Promise<any> {
+async function oauthStateRequest(env: Env, path: '/put' | '/consume' | '/refresh/acquire' | '/refresh/release', body: Record<string, unknown>): Promise<any> {
   const stub = env.ML_OAUTH_STATE.get(env.ML_OAUTH_STATE.idFromName('mercadolivre-oauth-state-v1'));
   const response = await stub.fetch(`https://oauth-state.internal${path}`, {
     method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body),
@@ -501,6 +545,7 @@ export class MercadoLivreOAuthStateStore {
     this.storage = ctx.storage;
     this.sql = ctx.storage.sql;
     this.sql.exec('CREATE TABLE IF NOT EXISTS oauth_states (state TEXT PRIMARY KEY, payload TEXT NOT NULL, expires_at INTEGER NOT NULL)');
+    this.sql.exec('CREATE TABLE IF NOT EXISTS oauth_locks (name TEXT PRIMARY KEY, owner TEXT NOT NULL, expires_at INTEGER NOT NULL)');
   }
   async fetch(request: Request): Promise<Response> {
     if (request.method !== 'POST') return new Response('Method not allowed', { status: 405 });
@@ -508,6 +553,32 @@ export class MercadoLivreOAuthStateStore {
     let body: Record<string, unknown>;
     try { body = await request.json() as Record<string, unknown>; }
     catch { return Response.json({ error: 'invalid_json' }, { status: 400 }); }
+
+    if (path === '/refresh/acquire' || path === '/refresh/release') {
+      const name = body.name, owner = body.owner;
+      if (name !== 'mercadolivre-token-refresh' || typeof owner !== 'string' ||
+          !/^[A-Za-z0-9-]{1,128}$/.test(owner)) {
+        return Response.json({ error: 'invalid_input' }, { status: 400 });
+      }
+      if (path === '/refresh/acquire') {
+        const now = body.now, expiresAt = body.expiresAt;
+        if (typeof now !== 'number' || !Number.isSafeInteger(now) ||
+            typeof expiresAt !== 'number' || !Number.isSafeInteger(expiresAt) || expiresAt <= now) {
+          return Response.json({ error: 'invalid_input' }, { status: 400 });
+        }
+        const acquired = this.ctxTransaction(() => {
+          this.sql.exec('DELETE FROM oauth_locks WHERE name = ? AND expires_at <= ?', name, now);
+          this.sql.exec('INSERT OR IGNORE INTO oauth_locks (name, owner, expires_at) VALUES (?, ?, ?)', name, owner, expiresAt);
+          const row = this.sql.exec('SELECT owner FROM oauth_locks WHERE name = ?', name).toArray()[0];
+          return row?.owner === owner;
+        });
+        return Response.json({ acquired });
+      }
+      const released = this.ctxTransaction(() =>
+        this.sql.exec('DELETE FROM oauth_locks WHERE name = ? AND owner = ?', name, owner).rowsWritten > 0
+      );
+      return Response.json({ released });
+    }
 
     if (path === '/put') {
       const state = body.state, payload = body.payload, expiresAt = body.expiresAt;
