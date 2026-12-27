@@ -113,8 +113,9 @@ O que o robô **não** garante: vendas. Ele faz o trabalho operacional; o result
 
 ```bash
 npm ci
-npm test          # testes (inclui um dia inteiro simulado)
-npm run demo      # uma rodada com Shopee e Telegram simulados
+npm test                  # suíte geral (sem o teste Cloudflare de runtime específico)
+npm run test:ml-oauth-state # Durable Object SQLite no runtime Cloudflare
+npm run demo              # uma rodada com Shopee e Telegram simulados
 npx tsx scripts/demo-history.ts && npm run preview   # painel em http://localhost:4173 (senha: demo)
 ```
 

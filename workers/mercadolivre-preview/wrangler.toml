@@ -2,4 +2,38 @@ name = "garimpei-ml-preview"
 main = "src/index.ts"
 compatibility_date = "2026-12-19"
 workers_dev = true
-previews = {}
+
+[previews]
+
+[previews.vars]
+MERCADOLIVRE_REDIRECT_URI = "https://feature-ml-oauth-integration-garimpei-ml-preview.marinagp2012.workers.dev/oauth/callback"
+MERCADOLIVRE_PKCE_ENABLED = "true"
+[[previews.kv_namespaces]]
+binding = "ML_OAUTH_KV"
+id = "25d71a72943e476d8b5140ebcd155ae2"
+
+[previews.observability]
+enabled = true
+redact_query_string = true
+
+[previews.observability.logs]
+enabled = true
+invocation_logs = true
+persist = true
+
+# Namespace KV isolado do Worker dedicado de prévias do Mercado Livre.
+[[kv_namespaces]]
+binding = "ML_OAUTH_KV"
+id = "17579d301f1f4f86bb15ab69c507e7a6"
+
+[[durable_objects.bindings]]
+name = "ML_OAUTH_STATE"
+class_name = "MercadoLivreOAuthStateStore"
+
+[[previews.durable_objects.bindings]]
+name = "ML_OAUTH_STATE"
+class_name = "MercadoLivreOAuthStateStore"
+
+[[migrations]]
+tag = "oauth-state-v1"
+new_sqlite_classes = ["MercadoLivreOAuthStateStore"]

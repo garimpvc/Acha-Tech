@@ -15,48 +15,8 @@ const isAllowedHost = (hostname: string) => {
 const hasSafePort = (url: URL) => !url.port || url.port === '443';
 const REDIRECT_STATUSES = new Set([301, 302, 303, 307, 308]);
 
-function extractProductUrlFromLandingPage(html: string, landingUrl: URL): string | null {
-  const source = html
-    .replace(/\\u002F/gi, '/')
-    .replace(/\\\//g, '/')
-    .replace(/&amp;/g, '&');
-
-  const preferred: string[] = [];
-  for (const match of source.matchAll(/<(?:link|meta)\b[^>]*>/gi)) {
-    const tag = match[0];
-    const rel = tag.match(/\brel\s*=\s*["']([^"']+)["']/i)?.[1]?.toLowerCase() ?? '';
-    const property = tag.match(/\b(?:property|name)\s*=\s*["']([^"']+)["']/i)?.[1]?.toLowerCase() ?? '';
-    const href = tag.match(/\bhref\s*=\s*["']([^"']+)["']/i)?.[1];
-    const content = tag.match(/\bcontent\s*=\s*["']([^"']+)["']/i)?.[1];
-    if ((rel.split(/\s+/).includes('canonical') || property === 'og:url') && (href || content)) {
-      preferred.push(href ?? content!);
-    }
-  }
-
-  const candidates = [
-    ...preferred,
-    ...(source.match(/https?:\/\/[^"'\s<>]+/gi) ?? []),
-  ];
-
-  for (const candidate of candidates) {
-    try {
-      const url = new URL(candidate, landingUrl);
-      if (url.protocol !== 'https:' || !isAllowedHost(url.hostname) || !hasSafePort(url) ||
-          url.username || url.password || !/\bMLB-?\d{6,}\b/i.test(url.pathname + url.search)) continue;
-      return url.toString();
-    } catch { /* ignora URLs incompletas e continua procurando */ }
-  }
-
-  if (preferred.some((candidate) => /\bMLB-?\d{6,}\b/i.test(candidate))) return null;
-
-  const id = source.match(/\bMLB-?(\d{6,})\b/i)?.[1];
-  return id ? new URL('/p/MLB' + id, 'https://www.mercadolivre.com.br').toString() : null;
-}
-
 /**
- * Resolve o link curto sem sair dos domínios oficiais.
- * Quando o destino é uma página intermediária, procura nela a URL/ID canônico
- * do anúncio. O link especial original é sempre preservado para afiliado.
+ * Resolve por URLs de redirecionamento; nunca lê ou interpreta HTML.
  */
 export async function resolveMercadoLivreAffiliateShortLink(
   input: string,
@@ -73,12 +33,25 @@ export async function resolveMercadoLivreAffiliateShortLink(
 
   if (
     current.protocol !== 'https:' ||
-    current.hostname.toLowerCase() !== 'meli.la' ||
+    !isAllowedHost(current.hostname) ||
     !hasSafePort(current) ||
     current.username ||
     current.password
   ) {
-    throw new Error('Por segurança, este resolvedor aceita somente links https://meli.la/.');
+    throw new Error('Por segurança, use um link HTTPS oficial do Mercado Livre.');
+  }
+
+  // O link completo de afiliado já contém o ID MLB no caminho ou nos parâmetros
+  // (por exemplo wid/pdp_filters) e a identificação de afiliado. Não é preciso
+  // abrir meli.la nem seguir redirecionamentos; preservamos a URL integral.
+  const hasProductId = /\bMLB-?\d{6,}\b/i.test(current.pathname + current.search);
+  const hasAffiliateTracking = current.searchParams.has('matt_tool') ||
+    current.searchParams.has('matt_word');
+  if (current.hostname.toLowerCase() !== 'meli.la' && hasProductId && hasAffiliateTracking) {
+    return { affiliateUrl, productUrl: current.toString() };
+  }
+  if (current.hostname.toLowerCase() !== 'meli.la') {
+    throw new Error('O link completo precisa conter o ID do anúncio e os parâmetros de afiliado do Mercado Livre.');
   }
 
   for (let hop = 0; hop <= 5; hop++) {
@@ -93,11 +66,9 @@ export async function resolveMercadoLivreAffiliateShortLink(
     const response = await fetcher(current.toString(), {
       method: 'GET',
       redirect: 'manual',
-      headers: {
-        'user-agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Chrome/131.0.0.0 Safari/537.36',
-        'accept': 'text/html,application/xhtml+xml,application/json;q=0.9,*/*;q=0.8',
-        'accept-language': 'pt-BR,pt;q=0.9,en-US;q=0.8,en;q=0.7',
-      },
+      // Não fingir ser um navegador Chrome: a versão que gerava prévias usava
+      // a identidade padrão do fetch do Worker. Mantemos o GET público e o
+      // redirecionamento manual, sem tentar contornar bloqueios do Mercado Livre.
       signal: AbortSignal.timeout(10000),
     });
 
@@ -126,16 +97,7 @@ export async function resolveMercadoLivreAffiliateShortLink(
       throw new Error('O link curto não terminou em um endereço oficial do Mercado Livre Brasil.');
     }
 
-    // Destinos intermediários (por exemplo /social/...) só são aceitos se
-    // o HTML revelar uma URL ou um ID real de anúncio.
-    const contentType = response.headers.get('content-type') ?? '';
-    if (contentType.includes('text/html') || !contentType || contentType.includes('json')) {
-      const body = (await response.text()).slice(0, 2_000_000);
-      const extracted = extractProductUrlFromLandingPage(body, current);
-      if (extracted) return { affiliateUrl, productUrl: extracted };
-    }
-
-    throw new Error('Não foi possível identificar o anúncio no destino do link curto.');
+    throw new Error('O link curto terminou em uma página intermediária sem ID do anúncio na URL.');
   }
 
   throw new Error('Não foi possível resolver o link curto.');
