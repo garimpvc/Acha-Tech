@@ -40,6 +40,7 @@ export interface ShopeePricingAudit {
   status:
     | 'verified'
     | 'verified-live-api'
+    | 'verified-product-page'
     | 'no-discount'
     | 'live-price-mismatch'
     | 'discount-mismatch'
