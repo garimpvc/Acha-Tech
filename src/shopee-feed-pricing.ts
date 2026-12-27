@@ -3,6 +3,30 @@ export interface ShopeeLivePriceInput {priceMin:unknown;priceMax:unknown;priceDi
 export interface VerifiedShopeePrices {currentPrice:number;originalPrice:number|null;discount:number;verified:boolean;reason:'verified'|'no-discount'|'multiple-models'|'invalid-price'|'live-price-mismatch'|'discount-mismatch'|'discount-math-mismatch';}
 export interface ShopeeDisplayPrices { originalPrice: number | null; discount: number; }
 
+/** Limpa qualquer preço promocional até que Feed e API confirmem a mesma oferta. */
+export function resetShopeeDisplayPrices<T extends { originalPrice?: number | null; discount: number }>(product: T): void {
+ product.originalPrice = null;
+ product.discount = 0;
+}
+
+/** Validação concluída (com ou sem desconto) é informação, não aviso. */
+export function shopeeAuditLogLevel(verified: boolean | undefined): 'info' | 'aviso' {
+ return verified ? 'info' : 'aviso';
+}
+const amount=(v:unknown):number|null=>{if(v===null||v===undefined||(typeof v==='string'&&v.trim()===''))return null;const n=typeof v==='number'?v:Number(String(v).trim().replace(',','.'));return Number.isFinite(n)&&n>=0?Math.round(n*100)/100:null;};
+const percentage=(v:unknown):number|null=>{if(v===null||v===undefined||(typeof v==='string'&&v.trim()===''))return null;let n=typeof v==='number'?v:Number(String(v).trim().replace(',','.'));if(!Number.isFinite(n))return null;if(n>0&&n<1)n*=100;return n>=0&&n<=100?n:null;};
+const modelCount=(v:unknown):number=>{if(v===null||v===undefined||v==='')return 0;if(Array.isArray(v))return v.filter(x=>x!==null&&x!==undefined&&String(x).trim()!=='').length;const s=String(v).trim();if(!s)return 0;if(s.startsWith('[')){try{const a:unknown=JSON.parse(s);if(Array.isArray(a))return a.filter(x=>x!==null&&x!==undefined&&String(x).trim()!=='').length;}catch{/* parse delimiters below */}}return s.replace(/^\[|\]$/g,'').replace(/["']/g,'').split(/[,;|]/).map(x=>x.trim()).filter(Boolean).length;};
+const sameMoney=(a:number,b:number)=>Math.abs(a-b)<=0.01;
+/** A Shopee pode arredondar o percentual; aceitamos até 1 ponto percentual de diferença. */
+const sameRate=(a:number,b:number)=>Math.abs(a-b)<=1;
+
+/** Cache fora da janela de atualização não pode validar preço anterior. */
+export function isShopeeFeedCacheFresh(savedAt: string | null | undefined, now: Date, maxAgeHours: number): boolean {
+ if (!savedAt || !Number.isFinite(Date.parse(savedAt)) || !Number.isFinite(maxAgeHours) || maxAgeHours <= 0) return false;
+ const ageMs = now.getTime() - Date.parse(savedAt);
+ return ageMs >= 0 && ageMs < maxAgeHours * 60 * 60 * 1000;
+}
+
 /**
  * Sem linha correspondente no Feed, não há vínculo confiável entre o percentual
  * da API e os preços/modelos específicos anunciados: oculta preço anterior e desconto.
