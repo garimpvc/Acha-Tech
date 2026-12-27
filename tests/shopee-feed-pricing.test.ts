@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { isShopeeFeedCacheFresh, resolveShopeeDisplayPrices, resolveShopeeFeedSavedAt, verifyShopeeFeedPrices } from '../src/shopee-feed-pricing.ts';
+import { isShopeeFeedCacheFresh, resolveShopeeDisplayPrices, resolveShopeeFeedSavedAt, verifyShopeeFeedPrices, verifyShopeeProductPagePrice } from '../src/shopee-feed-pricing.ts';
 
 describe('Validação isolada de preços e descontos do Feed FULL Shopee', () => {
   it('preserva um desconto real mesmo com arredondamento da Shopee', () => {
@@ -164,6 +164,26 @@ describe('Validação isolada de preços e descontos do Feed FULL Shopee', () =>
       { priceMin: '22.99', priceMax: '22.99', priceDiscountRate: 43 },
     );
     expect(result).toMatchObject({ originalPrice: null, discount: 0, verified: false, reason: 'invalid-price' });
+  });
+});
+
+describe('Validação de preço anterior da página oficial Shopee', () => {
+  it('confirma desconto quando o preço extraído da página fecha com preço e taxa da API', () => {
+    expect(verifyShopeeProductPagePrice('99.90', '149.90', 33)).toMatchObject({
+      currentPrice: 99.90, originalPrice: 149.90, discount: 33, verified: true, reason: 'verified-product-page',
+    });
+  });
+
+  it('bloqueia preço anterior da página quando a matemática não fecha com a API', () => {
+    expect(verifyShopeeProductPagePrice('99.90', '149.90', 20)).toMatchObject({
+      originalPrice: null, discount: 0, verified: false, reason: 'discount-math-mismatch',
+    });
+  });
+
+  it('mantém percentual confirmado, mas oculta preço anterior quando há variações', () => {
+    expect(verifyShopeeProductPagePrice('472.45', '859', 45, true)).toMatchObject({
+      originalPrice: null, discount: 45, verified: true, reason: 'verified-product-page',
+    });
   });
 });
 
