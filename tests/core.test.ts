@@ -510,7 +510,9 @@ describe('Agendador', () => {
     const eligible = new Set(['200:901']);
     expect(pickCandidates(s, config, now, 1, 'geral', eligible).map((x) => x.kind === 'shopee' ? x.product.id : x.item.id))
       .toEqual(['shopee:com-feed']);
-    expect(pickCandidates(s, config, now, 1, 'geral', new Set())).toHaveLength(0);
+    // Sem candidatos cobertos pelo Feed, mantém a cadência; postShopee ocultará o desconto.
+    expect(pickCandidates(s, config, now, 1, 'geral', new Set()).map((x) => x.kind === 'shopee' ? x.product.id : x.item.id))
+      .toEqual(['shopee:sem-feed']);
   });
 
   it('mantém agendas e catálogo separados entre Geral e Infantil', () => {
