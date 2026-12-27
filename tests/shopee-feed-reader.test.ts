@@ -141,17 +141,55 @@ describe('auditCachedShopeeItemPrice', () => {
     expect(result.verification).toMatchObject({ verified: true, reason: 'no-discount', originalPrice: null });
   });
 
-  it('identifica quando o produto não está associado no Feed', async () => {
-    const result = await auditCachedShopeeItemPrice({} as ShopeeClient, null, '123', '456');
+  it('mantém o desconto oficial da oferta exata quando o Feed não tem a linha', async () => {
+    const result = await auditCachedShopeeItemPrice(makeClient({
+      priceMin: '29.99',
+      priceMax: '39.99',
+      priceDiscountRate: 25,
+    }), null, '123', '456');
+
+    expect(result).toMatchObject({
+      status: 'verified-live-api-rate',
+      feed: null,
+      live: { priceMin: '29.99', priceMax: '39.99', priceDiscountRate: 25 },
+      verification: { currentPrice: 29.99, originalPrice: null, discount: 25, verified: true, reason: 'verified-live-api-rate' },
+    });
+  });
+
+  it('não associa oferta de outro vendedor quando o Feed está ausente', async () => {
+    const result = await auditCachedShopeeItemPrice(makeClient({
+      shopId: '999',
+      priceMin: '29.99',
+      priceMax: '29.99',
+      priceDiscountRate: 25,
+    }), null, '123', '456');
+
     expect(result).toMatchObject({ status: 'feed-not-found', feed: null, live: null, verification: null });
   });
 
-  it('bloqueia uma linha parcial do Feed que ultrapassou a janela de validade', async () => {
+  it('não mostra percentual da API quando a oferta sem Feed não informa desconto', async () => {
+    const result = await auditCachedShopeeItemPrice(makeClient({
+      priceMin: '29.99',
+      priceMax: '29.99',
+      priceDiscountRate: 0,
+    }), null, '123', '456');
+
+    expect(result).toMatchObject({
+      status: 'verified-live-api-rate',
+      verification: { verified: true, discount: 0, reason: 'no-discount' },
+    });
+  });
+
+  it('ignora linha vencida do Feed, mas mantém a taxa oficial da oferta exata ao vivo', async () => {
     const result = await auditCachedShopeeItemPrice(
       makeClient({ priceMin: '29.99', priceMax: '29.99', priceDiscountRate: 25 }),
       makeCache(), '123', '456', new Date('2026-12-25T17:00:00.000Z'), 4,
     );
-    expect(result).toMatchObject({ status: 'feed-row-stale', feed: null, live: null, verification: null });
+    expect(result).toMatchObject({
+      status: 'verified-live-api-rate',
+      feed: null,
+      verification: { verified: true, originalPrice: null, discount: 25, reason: 'verified-live-api-rate' },
+    });
   });
 
   it('identifica quando a oferta não aparece na consulta ao vivo', async () => {
