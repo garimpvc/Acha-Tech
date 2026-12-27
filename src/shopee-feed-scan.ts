@@ -15,7 +15,7 @@ export function planShopeeFeedScan(previous: ShopeeFeedScanState | null, feedId:
   return {feedId,offsets,nextOffset:end,complete:totalRows!==null&&end>=totalRows,reset,catalogKey,pageSize,totalRows};
 }
 export interface ShopeeFeedRow { columns:string; }
-export interface ShopeeFeedItem { itemId:string; price:unknown; sale_price:unknown; discount_percentage:unknown; model_ids?:unknown; model_names?:unknown; shopId?:string|null; shop_name?:unknown; product_link?:unknown; }
+export interface ShopeeFeedItem { itemId:string; price:unknown; sale_price:unknown; discount_percentage:unknown; model_ids?:unknown; model_names?:unknown; shopId?:string|null; shop_name?:unknown; product_link?:unknown; scannedAt?:string; }
 export function extractShopeeShopId(value:unknown):string|null {
   if(typeof value!=='string'||!value.trim()) return null;
   try { const url=new URL(value); const match=url.pathname.match(/\/product\/(\d+)\/(\d+)(?:\/|$)/); return match?match[1]:null; } catch { return null; }
