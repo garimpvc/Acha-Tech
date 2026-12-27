@@ -123,6 +123,25 @@ it('usa título da página e entende vendas compactas em milhares e milhões', (
     expect(parseMercadoLivreProductHtml(html).price).toBe(1299.9);
   });
 
+  it('extrai preço anterior e avaliação dos componentes visuais da página social', () => {
+    const html = [
+      '<meta property="og:title" content="Patinete Infantil 3 Rodas Com Led Dobrável">',
+      '<meta property="product:price:amount" content="56.90">',
+      '<s class="andes-money-amount andes-money-amount--previous">',
+      '<span class="andes-money-amount__currency-symbol">R$</span>',
+      '<span class="andes-money-amount__fraction">78</span>',
+      '<span class="andes-money-amount__cents">99</span>',
+      '</s>',
+      '<span class="ui-pdp-reviews__rating__average">4.6</span>',
+    ].join('');
+    expect(parseMercadoLivreProductHtml(html)).toMatchObject({
+      name: 'Patinete Infantil 3 Rodas Com Led Dobrável',
+      price: 56.9,
+      originalPrice: 78.99,
+      rating: 4.6,
+    });
+  });
+
   it('consulta a API pública oficial e recupera preço, preço anterior e foto', async () => {
     const api = async (url: string) => {
       expect(url).toBe('https://api.mercadolibre.com/items/MLB123456');

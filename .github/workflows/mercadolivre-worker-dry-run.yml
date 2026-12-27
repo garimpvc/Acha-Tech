@@ -2,7 +2,7 @@ name: Validar compilação do Worker Mercado Livre
 
 on:
   pull_request:
-    branches: [main, feature/ml-preview-current-main]
+    branches: [main, feature/ml-preview-current-main, feature/ml-oauth-integration]
     paths:
       - "workers/mercadolivre-preview/**"
       - "src/mercadolivre-preview.ts"
