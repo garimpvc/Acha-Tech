@@ -107,15 +107,20 @@ export function pickCandidates(state: State, config: Config, now: Date, slots: n
     if ((lastByNiche.get(p.niche) ?? 0) < t) lastByNiche.set(p.niche, t);
   }
   const activeNiches = config.nichos.filter((n) => n.ativo && allowed.has(n.id)).map((n) => n.id);
-  const pool = state.catalog.products.filter((p) =>
+  const catalogPool = state.catalog.products.filter((p) =>
     allowed.has(p.niche) &&
     activeNiches.includes(p.niche) &&
-    (!eligibleShopeeItemKeys || (p.shopId && eligibleShopeeItemKeys.has(`${p.itemId}:${p.shopId}`))) &&
     !alreadyPosted(state, target, cutoff, { id: p.id, name: p.name }) &&
     !familyAlreadyPosted(state, target, cutoff, p.name) &&
     !chosen.some((c) => sameProductIdentity(c, { id: p.id, name: p.name }) ||
       (productFamily(c.name) && productFamily(c.name) === productFamily(p.name))),
   );
+  const feedBackedPool = eligibleShopeeItemKeys
+    ? catalogPool.filter((p) => p.shopId && eligibleShopeeItemKeys.has(`${p.itemId}:${p.shopId}`))
+    : catalogPool;
+  // Prioriza produtos cobertos pelo Feed; se não houver nenhum disponível para
+  // este canal, mantém a cadência e deixa postShopee ocultar descontos não verificados.
+  const pool = feedBackedPool.length ? feedBackedPool : catalogPool;
   const selected: Product[] = [];
   while (out.length < slots) {
     const order = [...activeNiches].sort((a, b) => (lastByNiche.get(a) ?? 0) - (lastByNiche.get(b) ?? 0));
