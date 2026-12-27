@@ -47,7 +47,7 @@ describe('Validação isolada de preços e descontos do Feed FULL Shopee', () =>
       { price: '70', sale_price: '32.70', discount_percentage: 53, model_ids: '[11,12]' },
       { priceMin: '32.70', priceMax: '32.70', priceDiscountRate: 53 },
     );
-    expect(result.originalPrice).toBeNull(); expect(result.reason).toBe('multiple-models');
+    expect(result).toMatchObject({ originalPrice: null, discount: 53, verified: true, reason: 'verified' });
   });
 
   it('aceita desconto confirmado na menor faixa e oculta preço anterior quando há variações', () => {
