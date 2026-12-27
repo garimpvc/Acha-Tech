@@ -1,7 +1,7 @@
 import type { ShopeeClient } from './shopee.ts';
 import { commitShopeeFeedBatch, type ShopeeFeedCache, type ShopeeFeedCacheCommit } from './shopee-feed-cache.ts';
 import { makeShopeeCatalogKey, planShopeeFeedScan, type ShopeeFeedScanState } from './shopee-feed-scan.ts';
-import { verifyShopeeFeedPrices, type VerifiedShopeePrices } from './shopee-feed-pricing.ts';
+import { isShopeeFeedCacheFresh, verifyShopeeFeedPrices, type VerifiedShopeePrices } from './shopee-feed-pricing.ts';
 
 export async function readShopeeFeedBatch(
   client: ShopeeClient,
@@ -46,6 +46,7 @@ export interface ShopeePricingAudit {
     | 'multiple-models'
     | 'invalid-price'
     | 'feed-not-found'
+    | 'feed-row-stale'
     | 'live-offer-not-found';
 }
 
@@ -54,10 +55,16 @@ export async function auditCachedShopeeItemPrice(
   cache: ShopeeFeedCache | null,
   itemId: string,
   shopId: string,
+  now?: Date,
+  maxAgeHours?: number,
 ): Promise<ShopeePricingAudit> {
   if (!shopId.trim()) return { feed: null, live: null, verification: null, status: 'feed-not-found' };
   const feedItem = (await import('./shopee-feed-cache.ts')).getShopeeFeedItem(cache, itemId, shopId);
   if (!feedItem) return { feed: null, live: null, verification: null, status: 'feed-not-found' };
+  // A validade do lote não pode renovar linhas antigas que vieram de páginas anteriores.
+  if (now && maxAgeHours !== undefined && !isShopeeFeedCacheFresh(feedItem.scannedAt, now, maxAgeHours)) {
+    return { feed: null, live: null, verification: null, status: 'feed-row-stale' };
+  }
   const offers = await client.productOffers({ itemId, page: 1, limit: 50 });
   const live = offers.find((offer) => String(offer.itemId) === itemId && String(offer.shopId ?? '') === shopId);
   const feed = {
