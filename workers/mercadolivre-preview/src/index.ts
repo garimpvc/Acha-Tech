@@ -552,6 +552,11 @@ async function handleMessage(env: Env, update: TelegramUpdate) {
       '',
       '<b>Produto:</b> ' + escapeHtml(preview.name),
       '<b>Canal sugerido:</b> ' + (preview.niche === 'infantil' ? 'Infantil' : 'Geral'),
+      '<b>Preço atual:</b> ' + money(preview.price),
+      '<b>Preço anterior:</b> ' + money(preview.originalPrice),
+      '<b>Avaliação:</b> ' + (preview.rating == null ? 'não localizada' : preview.rating.toFixed(1).replace('.', ',') + ' / 5'),
+      '<b>Vendas:</b> ' + (preview.sales == null ? 'não localizadas' : preview.sales.toLocaleString('pt-BR')),
+      '<b>Imagem:</b> ' + (preview.image ? 'identificada' : 'não identificada'),
       '<b>Link de afiliada:</b> ' + escapeHtml(preview.affiliateUrl),
       '',
       missing.length
