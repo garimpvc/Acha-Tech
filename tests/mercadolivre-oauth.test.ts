@@ -242,6 +242,68 @@ describe('OAuth do Mercado Livre — Worker privado', () => {
     expect(kv.values.get('mercadolivre:oauth:token')).toBe(storedBefore);
   });
 
+  it('preserva o token anterior e não repete a renovação em timeout, HTTP 429 ou 5xx', async () => {
+    const material = await crypto.subtle.importKey(
+      'raw', new TextEncoder().encode('test-client-secret'), 'HKDF', false, ['deriveKey'],
+    );
+    const key = await crypto.subtle.deriveKey({
+      name: 'HKDF', hash: 'SHA-256',
+      salt: new TextEncoder().encode('garimpei-ml-oauth-storage-v1'),
+      info: new TextEncoder().encode('aes-gcm-token-encryption'),
+    }, material, { name: 'AES-GCM', length: 256 }, false, ['encrypt']);
+    const scenarios = [
+      { name: 'HTTP 429', fail: async () => Response.json({ error: 'too_many_requests' }, { status: 429 }) },
+      { name: 'HTTP 500', fail: async () => Response.json({ error: 'server_error' }, { status: 500 }) },
+      { name: 'timeout', fail: async () => {
+        const error = new Error('operation timed out');
+        error.name = 'TimeoutError';
+        throw error;
+      } },
+    ];
+    for (const scenario of scenarios) {
+      const kv = new MemoryKV();
+      const iv = crypto.getRandomValues(new Uint8Array(12));
+      const encrypted = await crypto.subtle.encrypt(
+        { name: 'AES-GCM', iv }, key,
+        new TextEncoder().encode(JSON.stringify({
+          access_token: 'access-expired', refresh_token: 'refresh-previous',
+          expires_at: Date.now() - 1_000, user_id: ownerId,
+        })),
+      );
+      const encryptedBytes = new Uint8Array(encrypted);
+      let binary = '';
+      for (const byte of encryptedBytes) binary += String.fromCharCode(byte);
+      kv.values.set('mercadolivre:oauth:token', JSON.stringify({
+        version: 1, iv: btoa(String.fromCharCode(...iv)), data: btoa(binary),
+      }));
+      const storedBefore = kv.values.get('mercadolivre:oauth:token');
+      const sent: string[] = [];
+      let refreshCalls = 0;
+      vi.stubGlobal('fetch', vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
+        const url = String(input);
+        if (url === 'https://api.mercadolibre.com/oauth/token') {
+          refreshCalls += 1;
+          return scenario.fail();
+        }
+        if (url.includes('api.telegram.org')) {
+          sent.push(String(JSON.parse(String(init?.body ?? '{}')).text));
+          return Response.json({ ok: true });
+        }
+        throw new Error('A API de produtos não deveria ser chamada após falha de renovação.');
+      }));
+      const response = await worker.fetch(
+        webhook('https://www.mercadolivre.com.br/produto/p/MLB12345678?matt_tool=123'),
+        env(kv) as any,
+      );
+      expect(response.status, scenario.name).toBe(200);
+      expect(refreshCalls, scenario.name).toBe(1);
+      expect(kv.values.get('mercadolivre:oauth:token'), scenario.name).toBe(storedBefore);
+      expect(sent.join('\n'), scenario.name).toContain(
+        scenario.name === 'timeout' ? 'Tempo limite' : `HTTP ${scenario.name === 'HTTP 429' ? '429' : '500'}`,
+      );
+    }
+  });
+
   it('não utiliza token salvo quando o envelope KV está corrompido ou o Client Secret mudou', async () => {
     const makeEnvelope = async (secret: string) => {
       const material = await crypto.subtle.importKey('raw', new TextEncoder().encode(secret), 'HKDF', false, ['deriveKey']);
