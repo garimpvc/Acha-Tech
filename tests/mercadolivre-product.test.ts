@@ -275,7 +275,7 @@ it('usa título da página e entende vendas compactas em milhares e milhões', (
     const html = `
       <html><head><meta property="og:title" content="Patinete Infantil LED"></head>
       <body>
-        <img data-src="//http2.mlstatic.com/D_NQ_NP_123456-MLB.webp" alt="produto">
+        <img data-src="//http2.mlstatic.com/D_NQ_NP_123456-MLB.webp" alt="Patinete Infantil LED">
       </body></html>`;
     expect(parseMercadoLivreProductHtml(html).image)
       .toBe('https://http2.mlstatic.com/D_NQ_NP_123456-MLB.webp');
