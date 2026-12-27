@@ -74,7 +74,7 @@ function linkAlreadyPosted(state: State, target: TargetChannel, cutoff: number, 
 }
 
 /** Seleciona itens manuais e automáticos com proteção semântica e rotação de famílias saturadas. */
-export function pickCandidates(state: State, config: Config, now: Date, slots: number, target: TargetChannel = 'geral'): Candidate[] {
+export function pickCandidates(state: State, config: Config, now: Date, slots: number, target: TargetChannel = 'geral', eligibleShopeeItemKeys?: ReadonlySet<string>): Candidate[] {
   const out: Candidate[] = [];
   const cutoff = now.getTime() - config.disparo.naoRepetirProdutoPorDias * 86_400_000;
   const chosen: Array<{ id?: string; name: string }> = [];
@@ -110,6 +110,7 @@ export function pickCandidates(state: State, config: Config, now: Date, slots: n
   const pool = state.catalog.products.filter((p) =>
     allowed.has(p.niche) &&
     activeNiches.includes(p.niche) &&
+    (!eligibleShopeeItemKeys || (p.shopId && eligibleShopeeItemKeys.has(`${p.itemId}:${p.shopId}`))) &&
     !alreadyPosted(state, target, cutoff, { id: p.id, name: p.name }) &&
     !familyAlreadyPosted(state, target, cutoff, p.name) &&
     !chosen.some((c) => sameProductIdentity(c, { id: p.id, name: p.name }) ||
