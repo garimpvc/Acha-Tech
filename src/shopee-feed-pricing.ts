@@ -1,6 +1,6 @@
 export interface ShopeeFeedPriceInput {price:unknown;sale_price:unknown;discount_percentage:unknown;model_ids?:unknown;model_names?:unknown;}
 export interface ShopeeLivePriceInput {priceMin:unknown;priceMax:unknown;priceDiscountRate:unknown;}
-export interface VerifiedShopeePrices {currentPrice:number;originalPrice:number|null;discount:number;verified:boolean;reason:'verified'|'verified-live-api'|'no-discount'|'multiple-models'|'invalid-price'|'live-price-mismatch'|'discount-mismatch'|'discount-math-mismatch';}
+export interface VerifiedShopeePrices {currentPrice:number;originalPrice:number|null;discount:number;verified:boolean;reason:'verified'|'verified-live-api'|'verified-product-page'|'no-discount'|'multiple-models'|'invalid-price'|'live-price-mismatch'|'discount-mismatch'|'discount-math-mismatch';}
 export interface ShopeeDisplayPrices { originalPrice: number | null; discount: number; }
 
 /** Limpa qualquer preço promocional até que Feed e API confirmem a mesma oferta. */
@@ -84,6 +84,30 @@ export function verifyShopeeFeedPrices(feed:ShopeeFeedPriceInput,live:ShopeeLive
  // O preço anterior individual, porém, fica oculto quando não há um único preço.
  return {currentPrice:lm,originalPrice:hasVariants?null:prev,discount:Math.round(ld*10)/10,verified:true,reason:'verified'};
 }
+/**
+ * Valida preço anterior extraído da página oficial contra preço e taxa da API ao vivo.
+ * Só aceita desconto >=5% quando a matemática fecha dentro da tolerância de arredondamento.
+ */
+export function verifyShopeeProductPagePrice(
+ currentPriceInput: unknown,
+ originalPriceInput: unknown,
+ liveDiscountInput: unknown,
+ hasVariants = false,
+): VerifiedShopeePrices {
+ const currentPrice=amount(currentPriceInput),originalPrice=amount(originalPriceInput),discountRate=percentage(liveDiscountInput);
+ if(currentPrice===null||originalPrice===null||discountRate===null||currentPrice<=0||originalPrice<=0){
+  return {currentPrice:currentPrice??0,originalPrice:null,discount:0,verified:false,reason:'invalid-price'};
+ }
+ if(originalPrice<=currentPrice||discountRate<5){
+  return {currentPrice,originalPrice:null,discount:0,verified:false,reason:'discount-math-mismatch'};
+ }
+ const calculated=((originalPrice-currentPrice)/originalPrice)*100;
+ if(calculated<5||!sameRate(calculated,discountRate)){
+  return {currentPrice,originalPrice:null,discount:0,verified:false,reason:'discount-math-mismatch'};
+ }
+ return {currentPrice,originalPrice:hasVariants?null:originalPrice,discount:Math.round(discountRate*10)/10,verified:true,reason:'verified-product-page'};
+}
+
 /**
  * Cada lote lido com sucesso atualiza a validade das linhas já presentes no cache.
  * A varredura pode levar várias rodadas; exigir conclusão total inutiliza todas as
