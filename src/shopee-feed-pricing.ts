@@ -53,7 +53,7 @@ export function verifyShopeeFeedPrices(feed:ShopeeFeedPriceInput,live:ShopeeLive
   // como preço atual quando o preço anterior do Feed, o preço ao vivo e a taxa
   // da API fecham matematicamente; também exigimos que o preço ao vivo não seja
   // maior que o sale_price antigo do Feed.
-  if(prev<=fc||fc+0.01<lm||prev<=lm||ld<5)return null;
+  if(prev+0.01<fc||fc+0.01<lm||prev<=lm||ld<5)return null;
   const calculated=((prev-lm)/prev)*100;
   if(calculated<5||!sameRate(calculated,ld))return null;
   return {currentPrice:lm,originalPrice:hasVariants?null:prev,discount:Math.round(ld*10)/10,verified:true,reason:'verified-live-api'};

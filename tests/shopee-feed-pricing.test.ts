@@ -32,6 +32,14 @@ describe('Validação isolada de preços e descontos do Feed FULL Shopee', () =>
     });
   });
 
+  it('confirma desconto da API quando o Feed repete preço e sale_price, mas o preço anterior fecha a matemática', () => {
+    const result = verifyShopeeFeedPrices(
+      { price: '859', sale_price: '859', discount_percentage: 45, model_ids: '1|2|3|4|5', model_names: 'Azul|Rosa|Branco|Cedro|Off White' },
+      { priceMin: '472.45', priceMax: '549.76', priceDiscountRate: 45 },
+    );
+    expect(result).toMatchObject({ currentPrice: 472.45, originalPrice: null, discount: 45, verified: true, reason: 'verified-live-api' });
+  });
+
   it('mantém bloqueio quando a taxa da API não fecha com o preço anterior do Feed', () => {
     const result = verifyShopeeFeedPrices(
       { price: '149.90', sale_price: '119.99', discount_percentage: 20 },
