@@ -237,51 +237,43 @@ function productImageFromObject(product: Record<string, unknown>): string | null
   return null;
 }
 
-/** Procura imagens do anúncio em atributos HTML e URLs embutidas em scripts. */
-function productImageFromHtml(html: string): string | null {
+function productTextTerms(value: string): string[] {
+  const ignored = new Set(['com', 'para', 'por', 'sem', 'uma', 'uns', 'das', 'dos', 'the', 'and']);
+  return value.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase()
+    .split(/[^a-z0-9]+/).filter(term => term.length >= 3 && !ignored.has(term));
+}
+
+function belongsToProduct(candidate: string, productName: string): boolean {
+  const expected = [...new Set(productTextTerms(productName))];
+  const actual = new Set(productTextTerms(candidate));
+  if (!expected.length) return false;
+  const matches = expected.filter(term => actual.has(term)).length;
+  return matches >= Math.min(2, expected.length);
+}
+
+/** Só aceita foto HTML cujo texto acessível identifique o mesmo produto.
+ * Metadados sociais (og:image/twitter:image) são deliberadamente ignorados:
+ * páginas de compartilhamento podem apontar para banners do Meli+ ou campanhas.
+ */
+function productImageFromHtml(html: string, productName: string): string | null {
   const normalized = decode(html)
     .replace(/\\u0026/gi, '&')
     .replace(/\\x2f/gi, '/');
-  const candidates: string[] = [];
-
-  const productImages: string[] = [];
-  const metadataImages: string[] = [];
-  // Fotos em tags de produto têm prioridade sobre og:image, que às vezes é o logo do site.
-  for (const match of normalized.matchAll(/<(?:meta|img|source)\b[^>]*>/gi)) {
+  for (const match of normalized.matchAll(/<(?:img|source)\b[^>]*>/gi)) {
     const attrs = attributes(match[0]);
-    const tag = match[0].slice(1).split(/[\s>]/, 1)[0].toLowerCase();
-    if (tag === 'meta') {
-      const key = (attrs.property ?? attrs.name ?? attrs.itemprop ?? '').toLowerCase();
-      if (['og:image', 'og:image:url', 'twitter:image', 'twitter:image:src', 'image'].includes(key)) {
-        if (attrs.content) metadataImages.push(attrs.content);
-      }
-    } else {
-      const alt = (attrs.alt ?? attrs.title ?? '').toLowerCase();
-      const genericAlt = /logo|ícone|icone|banner|avatar|placeholder/.test(alt);
-      if (!genericAlt) {
-        for (const key of ['data-src', 'data-original', 'data-lazy-src', 'data-zoom', 'data-image', 'src']) {
-          if (attrs[key]) productImages.push(attrs[key]);
-        }
-        if (attrs.srcset) {
-          for (const entry of attrs.srcset.split(',')) {
-            const url = entry.trim().split(/\s+/)[0];
-            if (url) productImages.push(url);
-          }
-        }
+    const label = [attrs.alt, attrs.title, attrs['aria-label']].filter(Boolean).join(' ');
+    if (!label || /logo|ícone|icone|banner|avatar|placeholder|meli\s*\+|mercado\s*livre/i.test(label) ||
+        !belongsToProduct(label, productName)) continue;
+    for (const key of ['data-src', 'data-original', 'data-lazy-src', 'data-zoom', 'data-image', 'src']) {
+      const image = safeProductImage(attrs[key]);
+      if (image) return image;
+    }
+    if (attrs.srcset) {
+      for (const entry of attrs.srcset.split(',')) {
+        const image = safeProductImage(entry.trim().split(/\s+/)[0]);
+        if (image) return image;
       }
     }
-  }
-  candidates.push(...productImages, ...metadataImages);
-
-  // Alguns layouts guardam a URL da foto somente no estado JavaScript.
-  const imageUrls = /(?:https?:)?\/\/(?:[a-z0-9-]+\.)*mlstatic\.com\/[^"'\s<>\\]+/gi;
-  for (const match of normalized.matchAll(imageUrls)) {
-    candidates.push(match[0].replace(/[),;]+$/, ''));
-  }
-
-  for (const candidate of candidates) {
-    const image = safeProductImage(candidate);
-    if (image) return image;
   }
   return null;
 }
@@ -304,8 +296,8 @@ function findProductObjects(html: string): Record<string, unknown>[] {
       // concretos de produto evita confundir recomendações/textos genéricos.
       const looksLikeProduct = type === 'Product' ||
         (Array.isArray(type) && type.includes('Product')) ||
-        ((id !== undefined || productUrl !== undefined) &&
-          typeof (item.title ?? item.name) === 'string' && hasProductData);
+        (typeof (item.title ?? item.name) === 'string' && hasProductData &&
+          (id !== undefined || productUrl !== undefined || item.price !== undefined));
       if (looksLikeProduct) candidates.push(item);
     }
   }
@@ -441,9 +433,11 @@ export function parseMercadoLivreProductHtml(html: string): MercadoLivreProductD
   const sales = soldRaw ? Number(soldRaw) :
     salesLabelNumber !== null && Number.isFinite(salesLabelNumber) ? Math.round(salesLabelNumber * salesMultiplier) : null;
 
-  const imageFromState = stateProducts.map(productImageFromObject).find(value => value !== null) ?? null;
-  // Preferir imagens associadas a objetos Product; metadados sociais ficam por último.
-  const image = productImageFromObject(product) ?? imageFromState ?? productImageFromHtml(html);
+  const productObjects = [...(product.name || product.title ? [product] : []), ...stateProducts]
+    .filter(item => belongsToProduct(String(item.name ?? item.title ?? ''), name));
+  const imageFromProductData = productObjects.map(productImageFromObject).find(value => value !== null) ?? null;
+  // Nunca usar og:image ou a primeira URL mlstatic da página: podem ser banners.
+  const image = imageFromProductData ?? productImageFromHtml(html, name);
   return {
     name, price, originalPrice: price !== null && originalPrice !== null && originalPrice > price ? originalPrice : null,
     rating: rating !== null && rating <= 5 ? rating : null, sales, niche: inferMercadoLivreNiche(name), image,
