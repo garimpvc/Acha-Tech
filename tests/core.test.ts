@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { createHash } from 'node:crypto';
 import { signShopee, ShopeeClient } from '../src/shopee.ts';
+import { verifyShopeeFeedPrices, resolveShopeeDisplayPrices } from '../src/shopee-feed-pricing.ts';
 import { normalizeOffer, passesFilters, scoreProduct, matchesNiche, classifyInfantProduct, reclassifyCachedCatalog } from '../src/catalog.ts';
 import { inWindow, localDay } from '../src/time.ts';
 import { open, seal } from '../src/crypto.ts';
@@ -141,7 +142,46 @@ describe('Shopee', () => {
   });
 });
 
+describe('Nicho Descobertas', () => {
+  const discoveries = config.nichos.find((n) => n.id === 'descobertas')!;
+
+  it('reconhece termos de descoberta sem depender de acentos', () => {
+    expect(matchesNiche('Produto Diferente e Inovador', discoveries)).toBe(true);
+    expect(matchesNiche('Presente Criativo com Design', discoveries)).toBe(true);
+    expect(matchesNiche('Decoração Aesthetic Estilo Vintage', discoveries)).toBe(true);
+    expect(matchesNiche('Produto Viral Multifuncional', discoveries)).toBe(true);
+  });
+
+  it('não reivindica palavras-chave genéricas de outros nichos', () => {
+    expect(discoveries.palavrasChave).not.toContain('produto criativo');
+    expect(discoveries.palavrasChave).not.toContain('pinterest');
+    expect(discoveries.palavrasChave).not.toContain('novidade');
+  });
+
+  it('mantém produtos infantis fora do canal Geral', () => {
+    expect(matchesNiche('Brinquedo educativo para bebê — produto inovador', discoveries)).toBe(false);
+  });
+});
+
 describe('Catálogo e índice', () => {
+  it('inclui achadinhos e produtos anunciados como internacionais no canal Geral', () => {
+    const achadinhos = config.nichos.find((n) => n.id === 'achadinhos')!;
+    const internacionais = config.nichos.find((n) => n.id === 'internacionais')!;
+    expect(matchesNiche('Suporte Celular Ajustável', achadinhos)).toBe(true);
+    expect(matchesNiche('Acessório Pet Interativo', achadinhos)).toBe(true);
+    expect(matchesNiche('Produto Importado Original', internacionais)).toBe(true);
+    expect(matchesNiche('Loja Internacional Acessórios', internacionais)).toBe(true);
+    expect(matchesNiche('Acessório importado para celular', internacionais)).toBe(true);
+    expect(matchesNiche('Eletrônico importado da China', internacionais)).toBe(true);
+    expect(matchesNiche('Papelaria importada criativa', internacionais)).toBe(true);
+    expect(matchesNiche('Creatina Suplemento Monohidratada Importada', internacionais)).toBe(false);
+    expect(matchesNiche('Kit Calcinha Importada Infantil', internacionais)).toBe(false);
+    expect(matchesNiche('Camiseta Importada Original', internacionais)).toBe(true);
+    expect(matchesNiche('Acessório com design internacional', internacionais)).toBe(false);
+    expect(matchesNiche('Acessório nacional sem indicação de importação', internacionais)).toBe(false);
+    expect(config.nichos.some((n) => n.id === 'infantil')).toBe(true);
+    expect(config.nichos.find((n) => n.id === 'descobertas')?.ativo).toBe(true);
+  });
   it('aceita apenas produtos compatíveis com o nicho e bloqueia ferramentas', () => {
     const org = config.nichos.find(n => n.id === 'organizacao')!;
     const dec = config.nichos.find(n => n.id === 'decoracao')!;
@@ -659,5 +699,50 @@ describe('Retenção do histórico de publicações', () => {
     }));
     trim(s);
     expect(s.posts).toHaveLength(700);
+  });
+});
+
+
+describe('Validação de preço e desconto Shopee', () => {
+  const live = (priceMin: unknown, priceMax: unknown, priceDiscountRate: unknown) => ({ priceMin, priceMax, priceDiscountRate });
+  const feed = (price: unknown, sale_price: unknown, discount_percentage: unknown, extra: Record<string, unknown> = {}) => ({
+    price, sale_price, discount_percentage, ...extra,
+  });
+
+  it('confirma preço anterior e percentual quando Feed e API ao vivo coincidem', () => {
+    const result = verifyShopeeFeedPrices(feed(100, 80, 20), live(80, 80, 20));
+    expect(result).toMatchObject({ currentPrice: 80, originalPrice: 100, discount: 20, verified: true, reason: 'verified' });
+  });
+
+  it('oculta preço anterior e percentual quando o preço ao vivo diverge do Feed', () => {
+    const result = verifyShopeeFeedPrices(feed(100, 80, 20), live(75, 75, 25));
+    expect(result).toMatchObject({ originalPrice: null, discount: 0, verified: false, reason: 'live-price-mismatch' });
+  });
+
+  it('não mostra desconto quando não existe redução efetiva', () => {
+    const result = verifyShopeeFeedPrices(feed(80, 80, 0), live(80, 80, 0));
+    expect(result).toMatchObject({ originalPrice: null, discount: 0, verified: true, reason: 'no-discount' });
+  });
+
+  it('bloqueia percentual que não corresponde à matemática do preço anterior', () => {
+    const result = verifyShopeeFeedPrices(feed(100, 80, 35), live(80, 80, 35));
+    expect(result).toMatchObject({ originalPrice: null, discount: 0, verified: false, reason: 'discount-math-mismatch' });
+  });
+
+  it('não valida preço anterior quando há múltiplas variações no Feed', () => {
+    const result = verifyShopeeFeedPrices(feed(100, 80, 20, { model_ids: '[1,2]' }), live(80, 80, 20));
+    expect(result).toMatchObject({ originalPrice: null, discount: 0, verified: false, reason: 'multiple-models' });
+  });
+
+  it('sem linha correspondente no Feed permite apenas percentual oficial da API >= 5%', () => {
+    expect(resolveShopeeDisplayPrices(15, null)).toEqual({ originalPrice: null, discount: 15 });
+    expect(resolveShopeeDisplayPrices(4.9, null)).toEqual({ originalPrice: null, discount: 0 });
+    expect(resolveShopeeDisplayPrices(0, null)).toEqual({ originalPrice: null, discount: 0 });
+  });
+
+  it('com Feed não verificado, não reaproveita percentual nem preço anterior', () => {
+    expect(resolveShopeeDisplayPrices(70, {
+      currentPrice: 80, originalPrice: null, discount: 0, verified: false, reason: 'live-price-mismatch',
+    })).toEqual({ originalPrice: null, discount: 0 });
   });
 });

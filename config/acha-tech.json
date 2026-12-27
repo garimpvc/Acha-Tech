@@ -30,7 +30,7 @@
   "catalogo": {
     "atualizarACadaHoras": 4,
     "produtosPorBusca": 40,
-    "maximoPorNicho": 60
+    "maximoPorNicho": 120
   },
   "relatorios": {
     "atualizarACadaHoras": 6,
@@ -225,6 +225,66 @@
         "cortina blackout",
         "espelho de parede",
         "quadro decorativo moderno"
+      ]
+    },
+    {
+      "id": "achadinhos",
+      "nome": "Achadinhos",
+      "ativo": true,
+      "palavrasChave": [
+        "suporte celular",
+        "acessorio pet",
+        "acessorio carro",
+        "luz noturna sensor",
+        "organizador de viagem",
+        "acessorio gamer",
+        "luminaria usb"
+      ]
+    },
+    {
+      "id": "internacionais",
+      "nome": "Internacionais",
+      "ativo": true,
+      "palavrasChave": [
+        "loja internacional",
+        "global store",
+        "envio internacional",
+        "produto importado",
+        "produto importado original",
+        "importado",
+        "importada",
+        "importados",
+        "importadas",
+        "eletronico importado",
+        "acessorio importado",
+        "beleza importada",
+        "papelaria importada",
+        "utilidade importada",
+        "moda importada",
+        "decoracao importada",
+        "importado da china",
+        "produto coreano importado",
+        "produto japones importado",
+        "importacao direta"
+      ]
+    },
+    {
+      "id": "descobertas",
+      "nome": "Descobertas",
+      "ativo": true,
+      "palavrasChave": [
+        "produto diferente",
+        "produto inovador",
+        "design criativo",
+        "presente criativo",
+        "achadinho pinterest",
+        "aesthetic",
+        "decoracao aesthetic",
+        "estilo vintage",
+        "estilo retro",
+        "estilo kawaii",
+        "multifuncional",
+        "produto viral"
       ]
     }
   ]

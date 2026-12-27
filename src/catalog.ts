@@ -32,12 +32,20 @@ export function classifyInfantProduct(name: string): InfantCategory | null {
 }
 
 /** Mantém itens de bebê/criança/maternidade fora dos demais nichos. */
+/** Só classifica como internacional quando o próprio anúncio declara origem/loja/envio internacional de forma explícita. */
+function isInternationalListing(title: string): boolean {
+  if (/\b(infantil|bebe|crianca|menina|menino|kids)\b/.test(title)) return false;
+  if (/\b(creatina|suplementos?|whey|vitaminas?|medicamentos?|remedios?)\b/.test(title)) return false;
+  return /\b(importad[oa]s?|loja internacional|envio internacional|global store|loja global|envio do exterior|produto da china|importacao direta)\b/.test(title);
+}
+
 export function matchesNiche(name: string, niche: Niche): boolean {
   const title = normalizeText(name);
   if (NON_TARGET_RE.test(title)) return false;
   const infantCategory = classifyInfantProduct(name);
   if (niche.id === 'infantil') return infantCategory !== null;
   if (infantCategory !== null) return false;
+  if (niche.id === 'internacionais' && !isInternationalListing(title)) return false;
   const keys = niche.palavrasChave.map(normalizeText).filter((k) => k.length >= 4);
   return keys.some((keyword) => title.includes(keyword));
 }
@@ -160,7 +168,7 @@ export async function refreshCatalog(
   const errors: string[] = [];
   let queries = 0;
   let found = 0;
-  const allowed = new Set(['organizacao', 'cozinha', 'decoracao', 'infantil']);
+  const allowed = new Set(config.nichos.map((n) => n.id));
   const niches = config.nichos.filter((n: Niche) => n.ativo && allowed.has(n.id));
   for (const niche of niches) {
     for (const keyword of niche.palavrasChave) {

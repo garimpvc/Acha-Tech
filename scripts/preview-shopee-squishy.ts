@@ -48,10 +48,17 @@ if (!offers.length) {
 
 const norm = (s: string) => s.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
 const expectedTitle = norm('Brinquedo Squishy de Queijo Antiestresse, Bloco Macio para Apertar, Brinquedo Sensorial, Presente Criativo Infantil');
-const candidates = offers.filter(o => norm(o.productName ?? '') === expectedTitle);
+const titleMatches = offers.filter(o => norm(o.productName ?? '') === expectedTitle);
+const candidates = titleMatches.filter(o =>
+  Number(o.priceMin) === 29.5 &&
+  Number(o.priceMax) === 29.5 &&
+  Number(o.ratingStar) === 4.8 &&
+  // A contagem de vendas varia entre a página e a API; tolera pequena defasagem.
+  Math.abs(Number(o.sales) - 796) <= 10
+);
 
-console.log(`Ofertas retornadas pela API: ${offers.length}; candidatas que coincidem exatamente com o título publicado: ${candidates.length}`);
-for (const c of candidates.slice(0, 10)) {
+console.log(`Ofertas retornadas pela API: ${offers.length}; títulos idênticos: ${titleMatches.length}; anúncios que também conferem preço, nota e vendas: ${candidates.length}`);
+for (const c of titleMatches.slice(0, 10)) {
   console.log('CANDIDATA', JSON.stringify({
     name: c.productName ?? null,
     itemId: c.itemId ?? null,
@@ -59,6 +66,8 @@ for (const c of candidates.slice(0, 10)) {
     shopName: c.shopName ?? null,
     priceMin: c.priceMin ?? null,
     priceMax: c.priceMax ?? null,
+    ratingStar: c.ratingStar ?? null,
+    sales: c.sales ?? null,
     priceDiscountRate: c.priceDiscountRate ?? null,
   }));
 }
