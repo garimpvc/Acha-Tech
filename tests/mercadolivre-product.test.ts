@@ -148,6 +148,43 @@ it('usa título da página e entende vendas compactas em milhares e milhões', (
     expect(data.diagnostic).toBeNull();
   });
 
+  it('consulta a média de avaliações pela API oficial e não bloqueia a prévia se ela falhar', async () => {
+    const calls: string[] = [];
+    const api = async (url: string, init?: RequestInit) => {
+      calls.push(url);
+      expect((init?.headers as Record<string, string>).authorization).toBe('Bearer token-de-teste');
+      if (url === 'https://api.mercadolibre.com/items/MLB123456') {
+        return Response.json({
+          id: 'MLB123456', title: 'Patinete Infantil 3 Rodas LED', price: 52.9,
+          original_price: 78.99, thumbnail: 'https://http2.mlstatic.com/patinete.webp',
+        });
+      }
+      if (url === 'https://api.mercadolibre.com/reviews/item/MLB123456') {
+        return Response.json({ rating_average: 4.8, stars: 5 });
+      }
+      throw new Error('URL inesperada: ' + url);
+    };
+    const result = await fetchMercadoLivreProductApi(
+      'https://www.mercadolivre.com.br/patinete/p/MLB123456', api, 'token-de-teste',
+    );
+    expect(result.data?.rating).toBe(4.8);
+    expect(calls).toEqual([
+      'https://api.mercadolibre.com/items/MLB123456',
+      'https://api.mercadolibre.com/reviews/item/MLB123456',
+    ]);
+
+    const unavailable = await fetchMercadoLivreProductApi(
+      'https://www.mercadolivre.com.br/patinete/p/MLB123456',
+      async (url: string) => url === 'https://api.mercadolibre.com/items/MLB123456'
+        ? Response.json({ id: 'MLB123456', title: 'Patinete Infantil', price: 52.9 })
+        : new Response('unavailable', { status: 404 }),
+      'token-de-teste',
+    );
+    expect(unavailable.data?.rating).toBeNull();
+    expect(unavailable.data?.price).toBe(52.9);
+    expect(unavailable.diagnostic).toContain('HTTP 404');
+  });
+
   it('registra quando a API oficial exige autorização', async () => {
     const api = async (_url: string, init?: RequestInit) => {
       expect((init?.headers as Record<string, string>).authorization).toBe('Bearer token-de-teste');

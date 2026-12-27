@@ -45,7 +45,7 @@ A variável `MERCADOLIVRE_REDIRECT_URI` deve corresponder exatamente à URL cada
 
 O aplicativo Mercado Livre desta integração está configurado com PKCE S256. Por isso, o Preview define `MERCADOLIVRE_PKCE_ENABLED = "true"` em `[previews.vars]`. Não remova essa configuração sem alterar também a configuração do aplicativo e os testes OAuth.
 
-Os secrets de Preview não são herdados retroativamente de Previews Base já existentes. Para aplicar os dois secrets OAuth ao Preview da branch, crie localmente um arquivo temporário `.env` (não o envie ao GitHub e não compartilhe seu conteúdo) contendo somente:
+Os secrets de Preview não são herdados retroativamente de Previews Base já existentes. Para aplicar os dois secrets OAuth ao Preview da branch, crie localmente um arquivo temporário `ml-preview-secrets.env` (não o envie ao GitHub e não compartilhe seu conteúdo) contendo somente:
 
 ```dotenv
 MERCADOLIVRE_CLIENT_ID=SEU_CLIENT_ID
@@ -129,4 +129,14 @@ npm install --no-save --no-package-lock @cloudflare/vitest-plugin@1.13.2
 npm run test:ml-oauth-state
 ```
 
-A suíte verifica persistência, consumo único, expiração, validação de proprietário, PKCE e concorrência de callbacks. Os bindings são locais; a configuração desativa conexões remotas e não realiza deploy, autorização OAuth, chamadas à API do Mercado Livre ou publicação.
+A suíte verifica persistência, consumo único, expiração, validação de proprietário, PKCE, concorrência de callbacks e aquisição/liberação/expiração da trava de renovação. Os bindings são locais; a configuração desativa conexões remotas e não realiza deploy, autorização OAuth, chamadas à API do Mercado Livre ou publicação.
+
+## 8. Validação OAuth e auditoria de dependências
+
+As respostas de token são validadas antes de qualquer gravação: Access Token e Refresh Token precisam ser strings não vazias, `expires_in` precisa ser inteiro positivo e os campos opcionais precisam ter tipos válidos. Respostas não JSON, falhas de rede, timeout, HTTP 429 e 5xx são tratadas sem sobrescrever o token anterior; não há retry automático de renovação, para evitar reutilizar um Refresh Token rotacionado. Quando a API retorna `invalid_grant` durante a renovação, o bot orienta uma nova autorização com `/mlautorizar`.
+
+A avaliação do produto é consultada pelo endpoint oficial `/reviews/item/{ITEM_ID}`; se a avaliação estiver indisponível, a prévia segue sem nota e informa o diagnóstico.
+
+A auditoria executada na CI desta branch identificou uma vulnerabilidade **high** já presente na dependência direta `sharp` do projeto compartilhado: a faixa instalada é afetada até `0.35.5-rc.1`, com correção indicada em `0.35.6`. O mesmo achado aparece antes e depois da instalação da integração Cloudflare; portanto, não foi introduzido por esta PR. A atualização de `sharp` foi mantida fora desta alteração para não modificar a dependência compartilhada da Shopee. Esse achado deve ser tratado em uma mudança própria de dependências antes da liberação geral do projeto.
+
+Na CI da branch Mercado Livre, o job de validação geral permanece `skipped` para não executar a suíte compartilhada da Shopee. O job `validar-oauth` executa typecheck, testes isolados do Mercado Livre e a suíte SQLite local do Durable Object; sucesso nesse job não equivale à aprovação da suíte completa do repositório.

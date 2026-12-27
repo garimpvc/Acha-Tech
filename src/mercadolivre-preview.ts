@@ -113,7 +113,8 @@ export async function prepareMercadoLivreLinkPreview(
   const rawOriginalPrice = data.originalPrice;
   const originalPrice = typeof rawOriginalPrice === 'number' && Number.isFinite(rawOriginalPrice) && rawOriginalPrice > price ? rawOriginalPrice : null;
   const discount = originalPrice !== null ? Math.round((1 - price / originalPrice) * 100) : 0;
-  const rating = data.rating ?? null;
+  const rating = typeof data.rating === 'number' && Number.isFinite(data.rating) && data.rating >= 0 && data.rating <= 5
+    ? data.rating : null;
   const sales = data.sales ?? null;
   const niche = data.niche ?? 'geral';
   const caption = buildCaption({ hook: pickHook(niche, 0), name, price, originalPrice, discount, rating, sales: sales ?? 0, link: resolved.affiliateUrl });

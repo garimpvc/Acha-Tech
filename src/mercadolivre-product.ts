@@ -400,19 +400,43 @@ export async function fetchMercadoLivreProductApi(
     const price = numeric(item.price);
     const rawOriginal = numeric(item.original_price) ?? numeric(item.base_price);
     const originalPrice = price !== null && rawOriginal !== null && rawOriginal > price ? rawOriginal : null;
-    const sales = typeof item.sold_quantity === 'number' && Number.isFinite(item.sold_quantity)
-      ? item.sold_quantity : null;
+    const sales = typeof item.sold_quantity === 'number' && Number.isFinite(item.sold_quantity) &&
+      Number.isInteger(item.sold_quantity) && item.sold_quantity >= 0 ? item.sold_quantity : null;
+
+    let rating: number | null = null;
+    let ratingDiagnostic: string | null = null;
+    if (accessToken) {
+      try {
+        const reviewsResponse = await fetcher(`https://api.mercadolibre.com/reviews/item/${itemId}`, {
+          method: 'GET',
+          headers: { accept: 'application/json', authorization: `Bearer ${accessToken}` },
+          signal: AbortSignal.timeout(10000),
+        });
+        if (reviewsResponse.ok) {
+          const reviews = await reviewsResponse.json() as Record<string, unknown>;
+          const average = typeof reviews.rating_average === 'number' ? reviews.rating_average :
+            typeof reviews.stars === 'number' ? reviews.stars : null;
+          rating = average !== null && Number.isFinite(average) && average >= 0 && average <= 5 ? average : null;
+          if (rating === null) ratingDiagnostic = 'A API de avaliações não retornou uma média válida.';
+        } else {
+          ratingDiagnostic = `A API de avaliações respondeu HTTP ${reviewsResponse.status}; a nota não foi incluída.`;
+        }
+      } catch {
+        ratingDiagnostic = 'Não foi possível consultar a avaliação do anúncio; a prévia continuará sem nota.';
+      }
+    }
 
     return {
       data: {
         name: cleanProductTitle(item.title.trim()).name,
         price,
         originalPrice,
+        rating,
         sales,
         image,
         niche: inferMercadoLivreNiche(item.title),
       },
-      diagnostic: null,
+      diagnostic: ratingDiagnostic,
     };
   } catch (error) {
     const reason = error instanceof Error ? error.message : 'falha inesperada';

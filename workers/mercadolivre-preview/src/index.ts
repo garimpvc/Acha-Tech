@@ -129,39 +129,131 @@ async function readOAuthToken(env: Env): Promise<MercadoLivreOAuthToken | null> 
   if (!stored) return null;
   try {
     const envelope = JSON.parse(stored) as { version?: number; iv?: string; data?: string };
-    if (envelope.version !== 1 || !envelope.iv || !envelope.data) throw new Error('Formato inválido');
+    if (envelope.version !== 1 || typeof envelope.iv !== 'string' || typeof envelope.data !== 'string') {
+      throw new Error('Formato inválido');
+    }
+    const iv = base64ToBytes(envelope.iv);
+    const ciphertext = base64ToBytes(envelope.data);
+    if (iv.byteLength !== 12 || ciphertext.byteLength < 16) throw new Error('Envelope criptográfico inválido');
     const key = await tokenCryptoKey(env);
     const plain = await crypto.subtle.decrypt(
-      { name: 'AES-GCM', iv: bytesToArrayBuffer(base64ToBytes(envelope.iv)) }, key,
-      bytesToArrayBuffer(base64ToBytes(envelope.data)),
+      { name: 'AES-GCM', iv: bytesToArrayBuffer(iv) }, key, bytesToArrayBuffer(ciphertext),
     );
-    const token = JSON.parse(new TextDecoder().decode(plain)) as MercadoLivreOAuthToken;
-    if (!token.access_token || !token.refresh_token || !Number.isFinite(token.expires_at)) throw new Error('Token incompleto');
-    return token;
+    const decoded: unknown = JSON.parse(new TextDecoder().decode(plain));
+    if (!isRecord(decoded) ||
+        typeof decoded.access_token !== 'string' || !decoded.access_token.trim() ||
+        typeof decoded.refresh_token !== 'string' || !decoded.refresh_token.trim() ||
+        typeof decoded.expires_at !== 'number' || !Number.isSafeInteger(decoded.expires_at) || decoded.expires_at <= 0 ||
+        (decoded.user_id !== undefined && (typeof decoded.user_id !== 'number' || !Number.isSafeInteger(decoded.user_id) || decoded.user_id <= 0)) ||
+        (decoded.scope !== undefined && typeof decoded.scope !== 'string') ||
+        (decoded.token_type !== undefined && typeof decoded.token_type !== 'string')) {
+      throw new Error('Token armazenado incompleto ou inválido');
+    }
+    return decoded as unknown as MercadoLivreOAuthToken;
   } catch {
     throw new Error('Não consegui ler o token OAuth salvo. Confira o Client Secret; se ele foi alterado, será necessário autorizar novamente.');
   }
 }
 
-async function requestOAuthToken(body: Record<string, string>): Promise<{
-  access_token?: string; refresh_token?: string; expires_in?: number;
-  user_id?: number; scope?: string; token_type?: string; error?: string; message?: string;
-}> {
-  const response = await fetch('https://api.mercadolibre.com/oauth/token', {
-    method: 'POST',
-    headers: { 'content-type': 'application/x-www-form-urlencoded', accept: 'application/json' },
-    body: new URLSearchParams(body),
-    signal: AbortSignal.timeout(15000),
-  });
-  const data = await response.json() as {
-    access_token?: string; refresh_token?: string; expires_in?: number;
-    user_id?: number; scope?: string; token_type?: string; error?: string; message?: string;
-  };
-  if (!response.ok || !data.access_token || !data.refresh_token || !data.expires_in) {
-    const detail = data.message || data.error || 'resposta incompleta da API';
-    throw new Error(`Mercado Livre OAuth respondeu HTTP ${response.status}: ${detail}`);
+interface MercadoLivreOAuthTokenResponse {
+  access_token: string;
+  refresh_token: string;
+  expires_in: number;
+  user_id?: number;
+  scope?: string;
+  token_type?: string;
+}
+
+class MercadoLivreOAuthError extends Error {
+  constructor(message: string, readonly status?: number, readonly code?: string) {
+    super(message);
+    this.name = 'MercadoLivreOAuthError';
   }
-  return data;
+}
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === 'object' && value !== null && !Array.isArray(value);
+}
+
+async function requestOAuthToken(body: Record<string, string>): Promise<MercadoLivreOAuthTokenResponse> {
+  let response: Response;
+  try {
+    response = await fetch('https://api.mercadolibre.com/oauth/token', {
+      method: 'POST',
+      headers: { 'content-type': 'application/x-www-form-urlencoded', accept: 'application/json' },
+      body: new URLSearchParams(body),
+      signal: AbortSignal.timeout(15000),
+    });
+  } catch (error) {
+    const timedOut = error instanceof Error && /timeout|abort/i.test(error.name + ' ' + error.message);
+    throw new MercadoLivreOAuthError(
+      timedOut ? 'Tempo limite ao comunicar com o OAuth do Mercado Livre. Tente novamente.' :
+        'Falha de comunicação com o OAuth do Mercado Livre. Tente novamente.',
+      undefined, timedOut ? 'timeout' : 'network_error',
+    );
+  }
+
+  let data: unknown;
+  try {
+    data = await response.json();
+  } catch {
+    throw new MercadoLivreOAuthError(
+      `O OAuth do Mercado Livre retornou uma resposta que não é JSON válido (HTTP ${response.status}).`,
+      response.status, 'invalid_json',
+    );
+  }
+  const payload = isRecord(data) ? data : {};
+  const apiCode = typeof payload.error === 'string' ? payload.error : undefined;
+
+  if (!response.ok) {
+    if (apiCode === 'invalid_grant') {
+      throw new MercadoLivreOAuthError(
+        body.grant_type === 'refresh_token'
+          ? 'O Refresh Token foi recusado pelo Mercado Livre. A conta precisa ser autorizada novamente com /mlautorizar.'
+          : 'O código de autorização expirou ou foi recusado. Inicie uma nova autorização com /mlautorizar.',
+        response.status, apiCode,
+      );
+    }
+    throw new MercadoLivreOAuthError(
+      `O OAuth do Mercado Livre respondeu HTTP ${response.status}. ${response.status === 429
+        ? 'Aguarde antes de tentar novamente.' : response.status >= 500
+          ? 'O serviço está temporariamente indisponível.' : 'Confira a autorização e tente novamente.'}`,
+      response.status, apiCode ?? 'http_error',
+    );
+  }
+
+  const accessToken = payload.access_token;
+  const refreshToken = payload.refresh_token;
+  const expiresIn = payload.expires_in;
+  const userId = payload.user_id;
+  const scope = payload.scope;
+  const tokenType = payload.token_type;
+  const validOptionalString = (value: unknown) => value === undefined ||
+    (typeof value === 'string' && value.trim().length > 0);
+  if (typeof accessToken !== 'string' || !accessToken.trim() || accessToken.length > 16_384 ||
+      typeof refreshToken !== 'string' || !refreshToken.trim() || refreshToken.length > 16_384 ||
+      typeof expiresIn !== 'number' || !Number.isSafeInteger(expiresIn) || expiresIn <= 0 ||
+      (userId !== undefined && (typeof userId !== 'number' || !Number.isSafeInteger(userId) || userId <= 0)) ||
+      !validOptionalString(scope) || !validOptionalString(tokenType)) {
+    throw new MercadoLivreOAuthError(
+      'O OAuth do Mercado Livre retornou campos ausentes ou inválidos. Nenhum token foi armazenado.',
+      response.status, 'invalid_response',
+    );
+  }
+  if (!Number.isSafeInteger(Date.now() + expiresIn * 1000)) {
+    throw new MercadoLivreOAuthError(
+      'O OAuth do Mercado Livre retornou um prazo de validade inválido. Nenhum token foi armazenado.',
+      response.status, 'invalid_expiry',
+    );
+  }
+  return {
+    access_token: accessToken,
+    refresh_token: refreshToken,
+    expires_in: expiresIn,
+    ...(typeof userId === 'number' ? { user_id: userId } : {}),
+    ...(typeof scope === 'string' ? { scope } : {}),
+    ...(typeof tokenType === 'string' ? { token_type: tokenType } : {}),
+  };
 }
 
 function oauthConfiguration(env: Env): { clientId: string; clientSecret: string; redirectUri: string } {
@@ -235,9 +327,9 @@ async function getValidMercadoLivreAccessToken(env: Env): Promise<string | undef
       refresh_token: latestToken.refresh_token,
     });
     await saveOAuthToken(env, {
-      access_token: refreshed.access_token!,
-      refresh_token: refreshed.refresh_token!,
-      expires_at: Date.now() + refreshed.expires_in! * 1000,
+      access_token: refreshed.access_token,
+      refresh_token: refreshed.refresh_token,
+      expires_at: Date.now() + refreshed.expires_in * 1000,
       user_id: refreshed.user_id ?? latestToken.user_id,
       scope: refreshed.scope ?? latestToken.scope,
       token_type: refreshed.token_type ?? latestToken.token_type,
@@ -302,11 +394,24 @@ async function completeMercadoLivreAuthorization(requestUrl: URL, env: Env): Pro
     redirect_uri: config.redirectUri,
   };
   if (statePayload.codeVerifier) exchangeBody.code_verifier = statePayload.codeVerifier;
-  const token = await requestOAuthToken(exchangeBody);
+  let token: MercadoLivreOAuthTokenResponse;
+  try {
+    token = await requestOAuthToken(exchangeBody);
+  } catch (error) {
+    if (error instanceof MercadoLivreOAuthError) {
+      return new Response(error.message + ' O state já foi consumido por segurança; inicie uma nova autorização pelo Telegram.', {
+        status: error.status === 429 || (error.status !== undefined && error.status >= 500)
+          ? 503 : error.code === 'invalid_grant' || (error.status !== undefined && error.status >= 400)
+            ? 400 : 502,
+        headers: { 'cache-control': 'no-store', 'content-type': 'text/plain; charset=utf-8' },
+      });
+    }
+    throw error;
+  }
   await saveOAuthToken(env, {
-    access_token: token.access_token!,
-    refresh_token: token.refresh_token!,
-    expires_at: Date.now() + token.expires_in! * 1000,
+    access_token: token.access_token,
+    refresh_token: token.refresh_token,
+    expires_at: Date.now() + token.expires_in * 1000,
     user_id: token.user_id,
     scope: token.scope,
     token_type: token.token_type,

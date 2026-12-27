@@ -8,7 +8,7 @@ type OAuthStateNamespace = {
 
 const namespace = (env as unknown as { ML_OAUTH_STATE: OAuthStateNamespace }).ML_OAUTH_STATE;
 
-async function requestStateStore(objectName: string, path: "/put" | "/consume", body: Record<string, unknown>): Promise<Response> {
+async function requestStateStore(objectName: string, path: "/put" | "/consume" | "/refresh/acquire" | "/refresh/release", body: Record<string, unknown>): Promise<Response> {
   const stub = namespace.get(namespace.idFromName(objectName));
   return stub.fetch(`https://oauth-state.test${path}`, {
     method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body),
@@ -51,6 +51,49 @@ describe("MercadoLivreOAuthStateStore — SQLite real no runtime Cloudflare", ()
     expect(await invalidPkce.json()).toEqual({ status: "pkce" });
     const validOwner = await requestStateStore(objectName, "/consume", { state, ownerId: 123456, requirePkce: true });
     expect(await validOwner.json()).toEqual({ status: "ok", payload });
+  });
+
+  it("serializa a renovação de tokens com trava SQLite, lease e proprietário", async () => {
+    const objectName = `refresh-lock-${crypto.randomUUID()}`;
+    const first = await requestStateStore(objectName, "/refresh/acquire", {
+      name: "mercadolivre-token-refresh", owner: "owner-a", now: 100, expiresAt: 200,
+    });
+    expect(await first.json()).toEqual({ acquired: true });
+    const blocked = await requestStateStore(objectName, "/refresh/acquire", {
+      name: "mercadolivre-token-refresh", owner: "owner-b", now: 150, expiresAt: 250,
+    });
+    expect(await blocked.json()).toEqual({ acquired: false });
+    const wrongRelease = await requestStateStore(objectName, "/refresh/release", {
+      name: "mercadolivre-token-refresh", owner: "owner-b",
+    });
+    expect(await wrongRelease.json()).toEqual({ released: false });
+    const correctRelease = await requestStateStore(objectName, "/refresh/release", {
+      name: "mercadolivre-token-refresh", owner: "owner-a",
+    });
+    expect(await correctRelease.json()).toEqual({ released: true });
+    const second = await requestStateStore(objectName, "/refresh/acquire", {
+      name: "mercadolivre-token-refresh", owner: "owner-b", now: 160, expiresAt: 260,
+    });
+    expect(await second.json()).toEqual({ acquired: true });
+  });
+
+  it("recupera trava abandonada quando o lease expira", async () => {
+    const objectName = `refresh-expiry-${crypto.randomUUID()}`;
+    await requestStateStore(objectName, "/refresh/acquire", {
+      name: "mercadolivre-token-refresh", owner: "owner-a", now: 100, expiresAt: 200,
+    });
+    const recovered = await requestStateStore(objectName, "/refresh/acquire", {
+      name: "mercadolivre-token-refresh", owner: "owner-b", now: 200, expiresAt: 300,
+    });
+    expect(await recovered.json()).toEqual({ acquired: true });
+  });
+
+  it("rejeita trava com nome ou proprietário inválido", async () => {
+    const objectName = `refresh-invalid-${crypto.randomUUID()}`;
+    const response = await requestStateStore(objectName, "/refresh/acquire", {
+      name: "wrong-lock", owner: "owner-a", now: 100, expiresAt: 200,
+    });
+    expect(response.status).toBe(400);
   });
 
   it("permite somente um consumo quando dois callbacks concorrem", async () => {
