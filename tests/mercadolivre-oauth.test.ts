@@ -205,7 +205,7 @@ describe('OAuth do Mercado Livre — Worker privado', () => {
       env(kv, stateStore) as any,
     );
     expect(callback.status).toBe(200);
-    vi.setSystemTime(Date.now() + 2_000);
+    vi.spyOn(Date, 'now').mockReturnValue(Date.now() + 2_000);
 
     const affiliateUrl = 'https://www.mercadolivre.com.br/produto/p/MLB12345678?matt_tool=123';
     const [first, second] = await Promise.all([

@@ -56,7 +56,7 @@ async function send(env: Env, chatId: number, text: string) {
 
 interface OAuthStateStub { fetch(input: RequestInfo | URL, init?: RequestInit): Promise<Response>; }
 interface OAuthStateNamespace { idFromName(name: string): unknown; get(id: unknown): OAuthStateStub; }
-interface OAuthStateSql { exec(query: string, ...bindings: unknown[]): { toArray(): Array<Record<string, unknown>> }; }
+interface OAuthStateSql { exec(query: string, ...bindings: unknown[]): { toArray(): Array<Record<string, unknown>>; rowsWritten?: number }; }
 interface OAuthStateStorage { sql: OAuthStateSql; transactionSync<T>(callback: () => T): T; }
 interface OAuthStateContext { storage: OAuthStateStorage; }
 
@@ -575,7 +575,7 @@ export class MercadoLivreOAuthStateStore {
         return Response.json({ acquired });
       }
       const released = this.ctxTransaction(() =>
-        this.sql.exec('DELETE FROM oauth_locks WHERE name = ? AND owner = ?', name, owner).rowsWritten > 0
+        (this.sql.exec('DELETE FROM oauth_locks WHERE name = ? AND owner = ?', name, owner).rowsWritten ?? 0) > 0
       );
       return Response.json({ released });
     }
