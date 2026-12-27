@@ -1,4 +1,5 @@
 import { prepareMercadoLivreLinkPreview } from '../../../src/mercadolivre-preview.ts';
+import { parseMercadoLivreProductHtml } from '../../../src/mercadolivre-product.ts';
 
 interface Env {
   TELEGRAM_BOT_TOKEN: string;
@@ -592,6 +593,7 @@ small{color:#64748b;display:block;margin-top:16px;line-height:1.45}
 <button class="secondary" id="check" type="button">Verificar webhook atual</button>
 <button class="secondary" id="diagnose" type="button">Diagnosticar configuração do Preview</button>
 <button class="secondary" id="shortlink" type="button">Testar redirecionamento meli.la</button>
+<button class="secondary" id="socialpage" type="button">Testar conteúdo público da página social</button>
 <button id="configure" type="button">Configurar webhook nesta versão</button>
 <div id="result" role="status" aria-live="polite">O segredo é enviado somente a este Worker, pelo cabeçalho HTTPS. Ele não é salvo nesta página nem colocado no endereço.</div>
 <small>Ao configurar, o bot passará a receber mensagens nesta versão de teste. Para voltar à produção, será necessário configurar novamente o webhook de produção.</small>
@@ -602,24 +604,25 @@ const result=document.getElementById('result');
 const check=document.getElementById('check');
 const diagnose=document.getElementById('diagnose');
 const shortlink=document.getElementById('shortlink');
+const socialpage=document.getElementById('socialpage');
 const configure=document.getElementById('configure');
 async function call(path,method){
  const value=secret.value.trim();
  if(!value){result.textContent='Informe o SETUP_SECRET para continuar.';return}
- check.disabled=true;diagnose.disabled=true;shortlink.disabled=true;configure.disabled=true;result.textContent='Aguarde…';
+ check.disabled=true;diagnose.disabled=true;shortlink.disabled=true;socialpage.disabled=true;configure.disabled=true;result.textContent='Aguarde…';
  try{
   const response=await fetch(path,{method,headers:{Authorization:'Bearer '+value,Accept:'application/json'},cache:'no-store'});
   const data=await response.json().catch(()=>({}));
   if(!response.ok||!data.ok)throw new Error(data.error||('Falha HTTP '+response.status));
   if(path==='/setup')result.textContent='Webhook configurado com sucesso para:\\n'+data.webhook+'\\n\\nAgora o bot está apontado para esta versão de prévia.';
    else if(path==='/diagnostics/config')result.textContent='Diagnóstico do Preview (nenhum segredo é exibido):\\nWEBHOOK_SECRET presente: '+data.webhook_secret.present+'\\nComprimento: '+data.webhook_secret.length+'\\nFormato válido: '+data.webhook_secret.format_valid+'\\nCaracteres fora do padrão: '+data.webhook_secret.invalid_character_count+'\\nCódigos dos caracteres inválidos: '+(data.webhook_secret.invalid_character_codepoints.length?data.webhook_secret.invalid_character_codepoints.join(', '):'nenhum')+'\\nEspaço no início/fim: '+data.webhook_secret.has_leading_or_trailing_whitespace+'\\nFormato válido após remover espaços externos: '+data.webhook_secret.trimmed_format_valid+'\\nToken do Telegram presente: '+data.telegram_bot_token_present+'\\n\\nOAuth: \\nClient ID presente: '+data.oauth.client_id_present+'\\nClient Secret presente: '+data.oauth.client_secret_present+'\\nRedirect URI presente: '+data.oauth.redirect_uri_present+'\\nRedirect URI válida: '+data.oauth.redirect_uri_valid+'\\nPKCE habilitado: '+data.oauth.pkce_enabled+'\\nKV disponível: '+data.oauth.kv_binding_present;
-  else if(path==='/diagnostics/shortlink')result.textContent='Diagnóstico do link curto (somente leitura):\\n'+JSON.stringify(data,null,2);\n  else result.textContent='Webhook atual:\\n'+(data.webhook||'(nenhum)')+'\\nAtualizações pendentes: '+data.pending_update_count+'\\nÚltimo erro: '+(data.last_error_message||'nenhum');
+  else if(path==='/diagnostics/shortlink')result.textContent='Diagnóstico do link curto (somente leitura):\\n'+JSON.stringify(data,null,2);\n  else if(path==='/diagnostics/social-page')result.textContent='Diagnóstico da página social (somente leitura):\\n'+JSON.stringify(data,null,2);\n  else result.textContent='Webhook atual:\\n'+(data.webhook||'(nenhum)')+'\\nAtualizações pendentes: '+data.pending_update_count+'\\nÚltimo erro: '+(data.last_error_message||'nenhum');
  }catch(error){result.textContent='Não foi possível concluir: '+(error.message||'erro desconhecido')}
- finally{check.disabled=false;diagnose.disabled=false;shortlink.disabled=false;configure.disabled=false;secret.value=''}
+ finally{check.disabled=false;diagnose.disabled=false;shortlink.disabled=false;socialpage.disabled=false;configure.disabled=false;secret.value=''}
 }
 check.addEventListener('click',()=>call('/diagnostics/webhook','GET'));
  diagnose.addEventListener('click',()=>call('/diagnostics/config','GET'));
-shortlink.addEventListener('click',()=>call('/diagnostics/shortlink','GET'));
+shortlink.addEventListener('click',()=>call('/diagnostics/shortlink','GET'));\nsocialpage.addEventListener('click',()=>call('/diagnostics/social-page','GET'));
 configure.addEventListener('click',()=>{if(confirm('Isso vai direcionar as mensagens do bot para esta versão de teste. Continuar?'))call('/setup','POST')});
 </script>
 </body></html>`;
@@ -855,6 +858,92 @@ export default {
         item_id: itemId,
         note: 'Somente GET de redirecionamento e leitura de cabeçalhos HTTP; nenhum conteúdo HTML foi lido e nenhuma mensagem/oferta foi enviada.',
       }, { headers });
+    }
+
+    if (url.pathname === '/diagnostics/social-page' && request.method === 'GET') {
+      const setupSecret = env.SETUP_SECRET;
+      const authorization = request.headers.get('authorization');
+      const headers = { 'cache-control': 'no-store', 'x-content-type-options': 'nosniff' };
+      if (!setupSecret) return Response.json({ ok: false, code: 'SETUP_SECRET_NOT_BOUND' }, { status: 503, headers });
+      if (authorization !== `Bearer ${setupSecret}`) {
+        return Response.json({ ok: false, code: 'SETUP_SECRET_MISMATCH' }, { status: 401, headers });
+      }
+
+      // Uma única leitura pública da página social exata já identificada no redirect.
+      // Sem cookies, sessão, impersonação de navegador, links arbitrários ou chamadas de publicação.
+      const pageUrl = 'https://www.mercadolivre.com.br/social/gg20261217125951384';
+      try {
+        const response = await fetch(pageUrl, {
+          method: 'GET',
+          redirect: 'manual',
+          headers: { accept: 'text/html' },
+          signal: AbortSignal.timeout(12000),
+        });
+        const location = response.headers.get('location');
+        if ([301, 302, 303, 307, 308].includes(response.status)) {
+          let redirectHost: string | null = null;
+          if (location) {
+            try {
+              const next = new URL(location, pageUrl);
+              if (next.protocol === 'https:' &&
+                  (next.hostname === 'mercadolivre.com.br' || next.hostname.endsWith('.mercadolivre.com.br')) &&
+                  (!next.port || next.port === '443') && !next.username && !next.password) {
+                redirectHost = next.hostname.toLowerCase();
+              }
+            } catch { /* não expor destino inválido */ }
+          }
+          return Response.json({
+            ok: true, outcome: 'social_page_redirect',
+            status: response.status, redirect_host: redirectHost,
+            note: 'A página social redirecionou; nenhum destino externo foi seguido.',
+          }, { headers });
+        }
+        if (!response.ok) {
+          return Response.json({
+            ok: true, outcome: 'social_page_http_error', status: response.status,
+            content_type: response.headers.get('content-type'),
+          }, { headers });
+        }
+        const contentType = response.headers.get('content-type') ?? '';
+        if (!contentType.toLowerCase().includes('text/html')) {
+          return Response.json({ ok: true, outcome: 'unexpected_content_type', content_type: contentType }, { headers });
+        }
+        const declaredLength = Number(response.headers.get('content-length') ?? 0);
+        if (declaredLength > 2_000_000) {
+          return Response.json({ ok: true, outcome: 'page_too_large', content_length: declaredLength }, { headers });
+        }
+        const html = await response.text();
+        if (new TextEncoder().encode(html).byteLength > 2_000_000) {
+          return Response.json({ ok: true, outcome: 'page_too_large' }, { headers });
+        }
+        const ids = [...new Set([...html.matchAll(/\\bMLB-?(\\d{6,})\\b/gi)].map(match => 'MLB' + match[1]))].slice(0, 30);
+        let parsedProduct: ReturnType<typeof parseMercadoLivreProductHtml> | null = null;
+        let parserError: string | null = null;
+        try { parsedProduct = parseMercadoLivreProductHtml(html); }
+        catch (error) { parserError = error instanceof Error ? error.message : 'parser_error'; }
+        return Response.json({
+          ok: true,
+          outcome: ids.length ? 'item_ids_found_in_social_html' : parsedProduct ? 'product_metadata_found_without_item_id' : 'no_product_metadata_found',
+          status: response.status,
+          content_type: contentType,
+          html_bytes: new TextEncoder().encode(html).byteLength,
+          item_ids: ids,
+          parsed_product: parsedProduct ? {
+            name: parsedProduct.name, price: parsedProduct.price,
+            original_price: parsedProduct.originalPrice, rating: parsedProduct.rating,
+            sales: parsedProduct.sales, image_present: Boolean(parsedProduct.image),
+            niche: parsedProduct.niche,
+          } : null,
+          parser_error: parserError,
+          note: 'Leitura única da página pública exata; HTML não é armazenado nem exibido. Nenhum cookie, sessão, API de afiliados, Telegram ou publicação foi usado.',
+        }, { headers });
+      } catch (error) {
+        const timedOut = error instanceof Error && /timeout|abort/i.test(error.name + ' ' + error.message);
+        return Response.json({
+          ok: true, outcome: timedOut ? 'timeout' : 'network_error',
+          note: 'Não foi possível obter a página pública por uma requisição simples.',
+        }, { headers });
+      }
     }
 
     if (url.pathname === '/diagnostics/config' && request.method === 'GET') {
