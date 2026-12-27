@@ -748,6 +748,84 @@ export default {
       return new Response('Cloudflare preview worker online', { status: 200 });
     }
 
+    if (url.pathname === '/diagnostics/shortlink' && request.method === 'GET') {
+      const setupSecret = env.SETUP_SECRET;
+      const authorization = request.headers.get('authorization');
+      const headers = { 'cache-control': 'no-store', 'x-content-type-options': 'nosniff' };
+      if (!setupSecret) {
+        return Response.json({ ok: false, code: 'SETUP_SECRET_NOT_BOUND' }, { status: 503, headers });
+      }
+      if (authorization !== `Bearer ${setupSecret}`) {
+        return Response.json({ ok: false, code: authorization ? 'SETUP_SECRET_MISMATCH' : 'AUTHORIZATION_HEADER_MISSING' }, { status: 401, headers });
+      }
+
+      // Diagnóstico estritamente de leitura: URL fixa, sem parâmetro controlado pelo visitante,
+      // sem HTML, sem cookies, sem impersonação de navegador e sem chamadas ao Telegram/API OAuth.
+      let current = new URL('https://meli.la/2VdgeQr');
+      const hops: Array<{ status: number; host: string }> = [];
+      const allowedHost = (hostname: string) => {
+        const host = hostname.toLowerCase();
+        return host === 'meli.la' || host === 'mercadolivre.com.br' || host.endsWith('.mercadolivre.com.br');
+      };
+      let outcome = 'max_redirects';
+      let itemId: string | null = null;
+
+      try {
+        for (let hop = 0; hop <= 5; hop++) {
+          if (current.protocol !== 'https:' || !allowedHost(current.hostname) ||
+              (current.port && current.port !== '443') || current.username || current.password) {
+            outcome = 'unsafe_redirect';
+            break;
+          }
+          const match = (current.pathname + current.search).match(/\\bMLB-?(\\d{6,})\\b/i);
+          if (current.hostname.toLowerCase().endsWith('mercadolivre.com.br') && match) {
+            itemId = 'MLB' + match[1];
+            outcome = 'item_id_in_redirect_url';
+            break;
+          }
+
+          const response = await fetch(current.toString(), {
+            method: 'GET',
+            redirect: 'manual',
+            signal: AbortSignal.timeout(10_000),
+          });
+          hops.push({ status: response.status, host: current.hostname.toLowerCase() });
+
+          if ([301, 302, 303, 307, 308].includes(response.status)) {
+            const location = response.headers.get('location');
+            if (!location) { outcome = 'redirect_without_location'; break; }
+            if (hop === 5) { outcome = 'max_redirects'; break; }
+            const next = new URL(location, current);
+            if (next.protocol !== 'https:' || !allowedHost(next.hostname) ||
+                (next.port && next.port !== '443') || next.username || next.password) {
+              outcome = 'unsafe_redirect';
+              break;
+            }
+            current = next;
+            continue;
+          }
+
+          if (response.status === 403) outcome = 'http_403';
+          else if (!response.ok) outcome = 'http_error';
+          else outcome = 'interstitial_without_item_id';
+          break;
+        }
+      } catch (error) {
+        outcome = error instanceof Error && /timeout|abort/i.test(error.name + ' ' + error.message)
+          ? 'timeout' : 'network_error';
+      }
+
+      return Response.json({
+        ok: true,
+        target: 'https://meli.la/2VdgeQr',
+        outcome,
+        hops,
+        final_host: current.hostname.toLowerCase(),
+        item_id: itemId,
+        note: 'Somente GET de redirecionamento; nenhum conteúdo HTML foi lido e nenhuma mensagem/oferta foi enviada.',
+      }, { headers });
+    }
+
     if (url.pathname === '/diagnostics/config' && request.method === 'GET') {
       const setupSecret = env.SETUP_SECRET;
       const authorization = request.headers.get('authorization');
