@@ -74,3 +74,22 @@ jobs:
             sleep 10
           done
           echo "::warning::Não foi possível confirmar a atualização do Worker Preview; nenhuma publicação foi realizada."
+
+      - name: Testar redirecionamento meli.la pelo Worker (se o segredo já existir no GitHub)
+        shell: bash
+        env:
+          SETUP_SECRET: ${{ secrets.SETUP_SECRET }}
+        run: |
+          set -euo pipefail
+          if [ -z "${SETUP_SECRET:-}" ]; then
+            echo "::notice::SETUP_SECRET não está configurado como segredo do GitHub; o teste autenticado fica disponível no botão da página /setup do Preview."
+            exit 0
+          fi
+          url="https://feature-ml-oauth-integration-garimpei-ml-preview.marinagp2012.workers.dev/diagnostics/shortlink"
+          status="$(curl --silent --show-error --output /tmp/ml-shortlink-result.json --write-out '%{http_code}' --max-time 20 -H "Authorization: Bearer ${SETUP_SECRET}" "$url" || true)"
+          echo "HTTP do endpoint protegido: $status"
+          if [ "$status" = "200" ]; then
+            node -e "const fs=require('node:fs'); const d=JSON.parse(fs.readFileSync('/tmp/ml-shortlink-result.json','utf8')); console.log(JSON.stringify(d,null,2));"
+          else
+            echo "::warning::Não foi possível executar o diagnóstico autenticado pelo GitHub Actions."
+          fi
