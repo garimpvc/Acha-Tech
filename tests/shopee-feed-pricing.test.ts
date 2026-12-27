@@ -34,12 +34,12 @@ describe('Validação isolada de preços e descontos do Feed FULL Shopee', () =>
     expect(result).toMatchObject({ originalPrice: null, discount: 0, verified: true, reason: 'no-discount' });
   });
 
-  it('não libera preço anterior para produto com vários modelos', () => {
+  it('mantém o desconto confirmado, mas oculta preço anterior em produto com vários modelos', () => {
     const result = verifyShopeeFeedPrices(
       { price: '50', sale_price: '30', discount_percentage: 40, model_ids: '11,12', model_names: 'P,M' },
       { priceMin: '30', priceMax: '30', priceDiscountRate: 40 },
     );
-    expect(result.originalPrice).toBeNull(); expect(result.reason).toBe('multiple-models');
+    expect(result).toMatchObject({ originalPrice: null, discount: 40, verified: true, reason: 'verified' });
   });
 
   it('reconhece IDs de modelos quando o campo vem como array JSON', () => {
@@ -50,12 +50,12 @@ describe('Validação isolada de preços e descontos do Feed FULL Shopee', () =>
     expect(result.originalPrice).toBeNull(); expect(result.reason).toBe('multiple-models');
   });
 
-  it('não libera preço anterior para oferta ao vivo com faixa de preços', () => {
+  it('aceita desconto confirmado na menor faixa e oculta preço anterior quando há variações', () => {
     const result = verifyShopeeFeedPrices(
       { price: '70', sale_price: '32.70', discount_percentage: 53, model_ids: '11,12' },
       { priceMin: '32.70', priceMax: '38.99', priceDiscountRate: 53 },
     );
-    expect(result.originalPrice).toBeNull(); expect(result.reason).toBe('live-price-mismatch');
+    expect(result).toMatchObject({ originalPrice: null, discount: 53, verified: true, reason: 'verified' });
   });
 
   it('bloqueia preço anterior quando o preço mínimo ao vivo diverge do Feed', () => {
