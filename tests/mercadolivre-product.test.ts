@@ -142,6 +142,41 @@ it('usa título da página e entende vendas compactas em milhares e milhões', (
     });
   });
 
+  it('extrai avaliação de estados JSON alternativos usados em páginas sociais', () => {
+    const html = `
+      <meta property="og:title" content="Patinete Infantil 3 Rodas">
+      <script type="application/json">
+        {"socialProduct":{"reviewSummary":{"rating_average":4.6,"total_reviews":128}}}
+      </script>
+    `;
+    expect(parseMercadoLivreProductHtml(html).rating).toBe(4.6);
+  });
+
+  it('extrai nota de microdados e rótulos acessíveis sem confundir contagem de avaliações', () => {
+    const microdata = `
+      <meta property="og:title" content="Patinete Infantil 3 Rodas">
+      <meta itemprop="ratingValue" content="4.6">
+      <span>128 avaliações</span>
+    `;
+    expect(parseMercadoLivreProductHtml(microdata).rating).toBe(4.6);
+
+    const accessible = `
+      <meta property="og:title" content="Patinete Infantil 3 Rodas">
+      <span aria-label="Avaliação 4,6 de 5 estrelas"></span>
+      <span>128 avaliações</span>
+    `;
+    expect(parseMercadoLivreProductHtml(accessible).rating).toBe(4.6);
+  });
+
+  it('não interpreta contagem de reviews ou vendas como nota', () => {
+    const html = `
+      <meta property="og:title" content="Patinete Infantil 3 Rodas">
+      <div class="ui-pdp-reviews__amount">128 avaliações</div>
+      <div>50.000 vendidos</div>
+    `;
+    expect(parseMercadoLivreProductHtml(html).rating).toBeNull();
+  });
+
   it('consulta a API pública oficial e recupera preço, preço anterior e foto', async () => {
     const api = async (url: string) => {
       expect(url).toBe('https://api.mercadolibre.com/items/MLB123456');
