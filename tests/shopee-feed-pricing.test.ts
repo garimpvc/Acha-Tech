@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { isShopeeFeedCacheFresh, resolveShopeeDisplayPrices, resolveShopeeFeedSavedAt, verifyShopeeFeedPrices, verifyShopeeProductPagePrice } from '../src/shopee-feed-pricing.ts';
+import { isShopeeFeedCacheFresh, resolveShopeeDisplayPrices, resolveShopeeFeedSavedAt, verifyShopeeFeedPrices, verifyShopeeLiveOfferDiscount, verifyShopeeProductPagePrice } from '../src/shopee-feed-pricing.ts';
 
 describe('Validação isolada de preços e descontos do Feed FULL Shopee', () => {
   it('preserva um desconto real mesmo com arredondamento da Shopee', () => {
@@ -196,8 +196,21 @@ describe('Validação de preço anterior da página oficial Shopee', () => {
 });
 
 describe('Exibição do desconto e do preço anterior', () => {
-  it('bloqueia percentual isolado da API quando não existe linha no Feed nem verificação da página', () => {
-    expect(resolveShopeeDisplayPrices(35, null)).toEqual({ originalPrice: null, discount: 0 });
+  it('permite taxa oficial da oferta exata sem inventar preço anterior', () => {
+    const live = verifyShopeeLiveOfferDiscount({ priceMin: '79.90', priceMax: '89.90', priceDiscountRate: 35 });
+    expect(live).toEqual({
+      currentPrice: 79.90, originalPrice: null, discount: 35, verified: true, reason: 'verified-live-api-rate',
+    });
+    expect(resolveShopeeDisplayPrices(35, live)).toEqual({ originalPrice: null, discount: 35 });
+  });
+
+  it('bloqueia taxa oficial sem preço atual válido ou sem percentual', () => {
+    expect(verifyShopeeLiveOfferDiscount({ priceMin: '0', priceMax: '10', priceDiscountRate: 35 })).toMatchObject({ verified: false, discount: 0 });
+    expect(verifyShopeeLiveOfferDiscount({ priceMin: '79.90', priceMax: '89.90', priceDiscountRate: null })).toMatchObject({ verified: false, discount: 0 });
+  });
+
+  it('não exibe percentual inferior ao mínimo definido', () => {
+    expect(verifyShopeeLiveOfferDiscount({ priceMin: '79.90', priceMax: '89.90', priceDiscountRate: 4 })).toMatchObject({ verified: true, discount: 0, reason: 'no-discount' });
   });
 
   it('permite percentual quando a página oficial confirma matematicamente a oferta', () => {
