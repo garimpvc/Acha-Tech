@@ -42,6 +42,17 @@ export interface RawOffer {
   shopId?: number | string;
 }
 
+/** Seleciona uma oferta somente quando produto e vendedor correspondem exatamente. */
+export function findExactShopeeOffer(offers: RawOffer[], itemId: string, shopId: string): RawOffer | undefined {
+  const expectedItemId = itemId.trim();
+  const expectedShopId = shopId.trim();
+  if (!expectedItemId || !expectedShopId) return undefined;
+  return offers.find((offer) =>
+    String(offer.itemId ?? '').trim() === expectedItemId &&
+    String(offer.shopId ?? '').trim() === expectedShopId,
+  );
+}
+
 const OFFER_FIELDS =
   'itemId productName productLink offerLink imageUrl priceMin priceMax priceDiscountRate sales ratingStar commissionRate commission shopName shopId';
 
@@ -101,7 +112,13 @@ export class ShopeeClient {
   async productOffers(opts: { keyword?: string; itemId?: string; sortType?: number; listType?: number; limit?: number; page?: number }) {
     const args: string[] = [];
     if (opts.keyword) args.push(`keyword: ${JSON.stringify(opts.keyword)}`);
-    if (opts.itemId) args.push(`itemId: ${Number(opts.itemId)}`);
+    if (opts.itemId !== undefined) {
+      const itemId = Number(opts.itemId);
+      if (!/^\d+$/.test(opts.itemId.trim()) || !Number.isSafeInteger(itemId) || itemId <= 0) {
+        throw new ShopeeError('Identificador de produto Shopee inválido');
+      }
+      args.push(`itemId: ${itemId}`);
+    }
     if (opts.sortType) args.push(`sortType: ${opts.sortType}`);
     if (opts.listType !== undefined) args.push(`listType: ${opts.listType}`);
     args.push(`page: ${opts.page ?? 1}`, `limit: ${opts.limit ?? 20}`);

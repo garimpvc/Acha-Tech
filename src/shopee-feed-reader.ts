@@ -1,4 +1,4 @@
-import type { ShopeeClient } from './shopee.ts';
+import { findExactShopeeOffer, type ShopeeClient } from './shopee.ts';
 import { commitShopeeFeedBatch, type ShopeeFeedCache, type ShopeeFeedCacheCommit } from './shopee-feed-cache.ts';
 import { makeShopeeCatalogKey, planShopeeFeedScan, type ShopeeFeedScanState } from './shopee-feed-scan.ts';
 import { isShopeeFeedCacheFresh, verifyShopeeFeedPrices, verifyShopeeLiveOfferDiscount, type VerifiedShopeePrices } from './shopee-feed-pricing.ts';
@@ -71,7 +71,7 @@ export async function auditCachedShopeeItemPrice(
   // A consulta à API exata acontece mesmo sem Feed ou com linha vencida.
   // Assim, a ausência do Feed não apaga um desconto oficial da oferta atual.
   const offers = await client.productOffers({ itemId, page: 1, limit: 50 });
-  const live = offers.find((offer) => String(offer.itemId) === itemId && String(offer.shopId ?? '') === shopId);
+  const live = findExactShopeeOffer(offers, itemId, shopId);
   if (!live) {
     return {
       feed: feedItem ? {

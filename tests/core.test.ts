@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { createHash } from 'node:crypto';
-import { signShopee, ShopeeClient } from '../src/shopee.ts';
+import { findExactShopeeOffer, signShopee, ShopeeClient } from '../src/shopee.ts';
 import { verifyShopeeFeedPrices, resolveShopeeDisplayPrices } from '../src/shopee-feed-pricing.ts';
 import { normalizeOffer, passesFilters, scoreProduct, matchesNiche, classifyInfantProduct, reclassifyCachedCatalog } from '../src/catalog.ts';
 import { inWindow, localDay } from '../src/time.ts';
@@ -108,6 +108,16 @@ describe('Shopee', () => {
     expect(seen!.body).toContain('keyword: \\"fone\\"');
   });
 
+  it('só associa uma oferta quando itemId e shopId coincidem', () => {
+    const offers = [
+      { itemId: '999', shopId: '456' },
+      { itemId: '123', shopId: '999' },
+      { itemId: 123, shopId: 456 },
+    ];
+    expect(findExactShopeeOffer(offers, '123', '456')).toBe(offers[2]);
+    expect(findExactShopeeOffer(offers, '123', '000')).toBeUndefined();
+  });
+
   it('não repete em erro de assinatura e explica o problema', async () => {
     let calls = 0;
     const client = new ShopeeClient('1', '2', async () => {
@@ -128,6 +138,27 @@ describe('Shopee', () => {
     const nodes = await client.productOffers({ keyword: 'x' });
     expect(calls).toBe(3);
     expect(nodes).toHaveLength(1);
+  });
+
+  it('recusa identificador de produto não numérico antes de consultar a API', async () => {
+    let calls = 0;
+    const client = new ShopeeClient('1', '2', async () => {
+      calls++;
+      return new Response(JSON.stringify({ data: { productOfferV2: { nodes: [] } } }));
+    });
+    await expect(client.productOffers({ itemId: 'NaN' })).rejects.toThrow(/identificador.*inválido/i);
+    await expect(client.productOffers({ itemId: '' })).rejects.toThrow(/identificador.*inválido/i);
+    expect(calls).toBe(0);
+  });
+
+  it('mantém a consulta por itemId numérico válido', async () => {
+    let body = '';
+    const client = new ShopeeClient('1', '2', async (_url, init) => {
+      body = String(init!.body);
+      return new Response(JSON.stringify({ data: { productOfferV2: { nodes: [] } } }));
+    });
+    await client.productOffers({ itemId: '123456789' });
+    expect(body).toContain('itemId: 123456789');
   });
 
   it('limpa subIds para o formato aceito', async () => {
@@ -258,6 +289,13 @@ describe('Catálogo e índice', () => {
     expect(p.price).toBeNull();
     expect(p.commissionRate).toBe(0);
     expect(p.discount).toBe(0);
+  });
+
+  it('interpreta 1 como 1% e fração menor que 1 como percentual fracionário', () => {
+    const one = normalizeOffer({ itemId: 9, productName: 'Produto', productLink: 'https://s/p', priceMin: 50, priceDiscountRate: 1 }, 'casa', 'now')!;
+    const fraction = normalizeOffer({ itemId: 10, productName: 'Produto', productLink: 'https://s/p', priceMin: 50, priceDiscountRate: 0.2 }, 'casa', 'now')!;
+    expect(one.discount).toBe(1);
+    expect(fraction.discount).toBe(20);
   });
 
   it('não estima preço anterior usando percentual arredondado da oferta', () => {
