@@ -749,8 +749,8 @@ describe('Validação de preço e desconto Shopee', () => {
     expect(result).toMatchObject({ originalPrice: null, discount: 20, verified: true, reason: 'verified' });
   });
 
-  it('sem linha no Feed preserva percentual oficial da API, mas não inventa preço anterior', () => {
-    expect(resolveShopeeDisplayPrices(15, null)).toEqual({ originalPrice: null, discount: 15 });
+  it('sem linha no Feed bloqueia percentual isolado da API', () => {
+    expect(resolveShopeeDisplayPrices(15, null)).toEqual({ originalPrice: null, discount: 0 });
     expect(resolveShopeeDisplayPrices(4.9, null)).toEqual({ originalPrice: null, discount: 0 });
     expect(resolveShopeeDisplayPrices(0, null)).toEqual({ originalPrice: null, discount: 0 });
   });
