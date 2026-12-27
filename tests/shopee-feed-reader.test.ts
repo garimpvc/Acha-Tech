@@ -44,7 +44,7 @@ describe('readShopeeFeedBatch', () => {
         itemId: '123', shopId: '456', priceMin: '29.99', priceMax: '29.99', priceDiscountRate: 25,
       }],
     } as unknown as ShopeeClient;
-    const partialAudit = await auditCachedShopeeItemPrice(liveClient, first.cache, '123', '456');
+    const partialAudit = await auditCachedShopeeItemPrice(liveClient, first.cache, '123', '456', new Date('2026-12-23T18:00:00.000Z'), 2);
     expect(partialAudit).toMatchObject({ status: 'verified', verification: { verified: true, discount: 25 } });
 
     const second = await readShopeeFeedBatch(
@@ -78,6 +78,7 @@ describe('auditCachedShopeeItemPrice', () => {
       '123:456': {
         itemId: '123',
         shopId: '456',
+        scannedAt: '2026-12-24T12:00:00.000Z',
         price: '39.99',
         sale_price: '29.99',
         discount_percentage: 25,
@@ -143,6 +144,14 @@ describe('auditCachedShopeeItemPrice', () => {
   it('identifica quando o produto não está associado no Feed', async () => {
     const result = await auditCachedShopeeItemPrice({} as ShopeeClient, null, '123', '456');
     expect(result).toMatchObject({ status: 'feed-not-found', feed: null, live: null, verification: null });
+  });
+
+  it('bloqueia uma linha parcial do Feed que ultrapassou a janela de validade', async () => {
+    const result = await auditCachedShopeeItemPrice(
+      makeClient({ priceMin: '29.99', priceMax: '29.99', priceDiscountRate: 25 }),
+      makeCache(), '123', '456', new Date('2026-12-25T17:00:00.000Z'), 4,
+    );
+    expect(result).toMatchObject({ status: 'feed-row-stale', feed: null, live: null, verification: null });
   });
 
   it('identifica quando a oferta não aparece na consulta ao vivo', async () => {
