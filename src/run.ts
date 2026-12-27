@@ -293,7 +293,7 @@ async function postShopee(
 
   // Preserva o percentual normalizado da API ao vivo antes de zerar campos não verificados.
   // Ele só pode ser exibido no fallback quando o Feed não tem uma linha correspondente.
-  const liveApiDiscount = resetShopeeDisplayPrices(p);
+  resetShopeeDisplayPrices(p);
   if (shopee && p.shopId) {
     try {
       // Cache vencido (inclusive após falha de atualização) nunca valida preço anterior.
@@ -306,7 +306,7 @@ async function postShopee(
       const verified = audit.verification;
       // Sem linha correspondente no Feed, ou sem confirmação completa, não anuncia desconto.
       const displayPrices = audit.status === 'feed-not-found'
-        ? resolveShopeeDisplayPrices(liveApiDiscount, null)
+        ? resolveShopeeDisplayPrices(0, null)
         : verified
           ? resolveShopeeDisplayPrices(p.discount, verified)
           : { originalPrice: null, discount: 0 };
