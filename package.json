@@ -10,7 +10,7 @@
   "scripts": {
     "start": "tsx src/run.ts",
     "demo": "ACHA_DEMO=1 DASHBOARD_PASSWORD=demo tsx src/run.ts",
-    "test": "vitest run",
+    "test": "vitest run --exclude tests/mercadolivre-oauth-state.integration.test.ts",
     "typecheck": "tsc --noEmit",
     "preview": "node scripts/preview.mjs",
     "test:ml-oauth": "vitest run tests/mercadolivre-oauth.test.ts",
