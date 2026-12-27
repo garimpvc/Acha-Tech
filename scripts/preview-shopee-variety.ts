@@ -20,7 +20,12 @@ const FALLBACKS: Record<string, string[]> = {
   'porta objetos': ['porta organizador', 'organizador multiuso'],
   'pote hermetico': ['potes hermeticos cozinha', 'pote hermetico organizador'],
   'acessorio gamer': ['acessorios para setup gamer', 'suporte gamer'],
-  'importacao direta': ['produto importado original', 'loja internacional'],
+  'importacao direta': ['produto importado', 'importado da china'],
+  'loja internacional': ['produto importado', 'acessorio importado'],
+  'envio internacional': ['eletronico importado', 'utilidade importada'],
+  'global store': ['moda importada', 'papelaria importada'],
+  'importado': ['produto importado original', 'acessorio importado'],
+  'importada': ['beleza importada', 'decoracao importada'],
 };
 let fallbackAttempts = 0;
 const fallbackFailures: string[] = [];
