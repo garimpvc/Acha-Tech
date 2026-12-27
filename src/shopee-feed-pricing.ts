@@ -62,9 +62,14 @@ export function verifyShopeeFeedPrices(feed:ShopeeFeedPriceInput,live:ShopeeLive
  const hasVariants=modelCount(feed.model_ids)>1||modelCount(feed.model_names)>1||!sameMoney(lm,lx);
  return {currentPrice:lm,originalPrice:hasVariants?null:prev,discount:Math.round(ld*10)/10,verified:true,reason:'verified'};
 }
-/** A validade só existe após uma varredura completa do Feed. */
-export function resolveShopeeFeedSavedAt(scanComplete: boolean, nowIso: string): string | null {
- return scanComplete ? nowIso : null;
+/**
+ * Cada lote lido com sucesso atualiza a validade das linhas já presentes no cache.
+ * A varredura pode levar várias rodadas; exigir conclusão total inutiliza todas as
+ * linhas parciais e impede a auditoria de ofertas que já foram encontradas.
+ * Itens ainda não lidos continuam sem correspondência e, portanto, sem desconto.
+ */
+export function resolveShopeeFeedSavedAt(_scanComplete: boolean, nowIso: string): string | null {
+ return Number.isFinite(Date.parse(nowIso)) ? nowIso : null;
 }
 
 // Mantém a validação isolada de preço/desconto coberta pelo CI da Shopee.

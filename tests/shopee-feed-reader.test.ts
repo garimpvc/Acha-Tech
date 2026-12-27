@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { readShopeeFeedBatch, auditCachedShopeeItemPrice } from '../src/shopee-feed-reader.ts';
-import { resolveShopeeDisplayPrices, shopeeAuditLogLevel } from '../src/shopee-feed-pricing.ts';
+import { isShopeeFeedCacheFresh, resolveShopeeDisplayPrices, resolveShopeeFeedSavedAt, shopeeAuditLogLevel } from '../src/shopee-feed-pricing.ts';
 import type { ShopeeClient } from '../src/shopee.ts';
 
 describe('readShopeeFeedBatch', () => {
@@ -35,6 +35,17 @@ describe('readShopeeFeedBatch', () => {
       complete: false,
       catalogKey,
     });
+
+    // Mesmo incompleto, o lote já contém linhas oficiais que podem ser auditadas.
+    const savedAt = resolveShopeeFeedSavedAt(first.checkpoint.complete, first.cache.updatedAt);
+    expect(isShopeeFeedCacheFresh(savedAt, new Date('2026-12-23T18:00:00.000Z'), 2)).toBe(true);
+    const liveClient = {
+      productOffers: async () => [{
+        itemId: '123', shopId: '456', priceMin: '29.99', priceMax: '29.99', priceDiscountRate: 25,
+      }],
+    } as unknown as ShopeeClient;
+    const partialAudit = await auditCachedShopeeItemPrice(liveClient, first.cache, '123', '456');
+    expect(partialAudit).toMatchObject({ status: 'verified', verification: { verified: true, discount: 25 } });
 
     const second = await readShopeeFeedBatch(
       fakeClient, 'feed-A', null, first.checkpoint, first.cache,
