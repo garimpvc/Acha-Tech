@@ -190,10 +190,10 @@ describe('auditCachedShopeeItemPrice', () => {
     });
   });
 
-  it('oculta percentual isolado da API quando o Feed não é localizado', () => {
+  it('preserva percentual oficial da API quando o Feed não é localizado, sem inventar preço anterior', () => {
     expect(resolveShopeeDisplayPrices(37, null)).toEqual({
       originalPrice: null,
-      discount: 0,
+      discount: 37,
     });
     expect(resolveShopeeDisplayPrices(37, {
       currentPrice: 29.99,
