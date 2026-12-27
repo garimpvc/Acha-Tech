@@ -82,13 +82,13 @@ describe('prévia automática pelo link do Mercado Livre', () => {
    expect(preview).toMatchObject({name:'Patinete Infantil 3 Rodas Com Led Dobrável',price:56.9,originalPrice:78.99,sales:50000,niche:'infantil',image:'https://http2.mlstatic.com/patinete.webp',affiliateUrl:link,buttonUrl:link});
    expect(preview.caption).toContain(link);
    expect(preview.diagnostics?.join(' ')).toContain('sem ID MLB');
-   expect(calls).toEqual([link,'https://meli.la/1S67PwD','https://www.mercadolivre.com.br/social/gg20261217125951384']);
+   expect(calls).toEqual([link,'https://www.mercadolivre.com.br/social/gg20261217125951384',link,'https://www.mercadolivre.com.br/social/gg20261217125951384']);
  });
  it('recusa redirecionamento social para domínio externo',async()=>{
    const link='https://meli.la/1S67PwD';
    const fetcher=async(url:string)=>url===link
      ?new Response(null,{status:301,headers:{location:'https://example.com/steal'}})
      :new Response(null,{status:200});
-   await expect(prepareMercadoLivreLinkPreview(link,fetcher)).rejects.toThrow('domínios oficiais permitidos');
+   await expect(prepareMercadoLivreLinkPreview(link,fetcher)).rejects.toThrow('domínio não autorizado');
  });
 });
