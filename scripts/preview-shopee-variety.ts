@@ -12,7 +12,44 @@ const raw = await readFile('config/acha-tech.json', 'utf8');
 const config = JSON.parse(raw) as Config;
 // A prévia é exclusiva do canal Geral; Infantil não participa desta consulta.
 config.nichos = config.nichos.filter((n) => n.id !== 'infantil');
-const client = new ShopeeClient(process.env.SHOPEE_APP_ID!, process.env.SHOPEE_SECRET!);
+
+// Algumas buscas pontuais da API podem responder "System Error" mesmo após
+// os retries do cliente. A prévia tenta termos equivalentes, sem alterar
+// o filtro/classificador do nicho nem os dados usados pelo bot em produção.
+const FALLBACKS: Record<string, string[]> = {
+  'porta objetos': ['porta organizador', 'organizador multiuso'],
+  'pote hermetico': ['potes hermeticos cozinha', 'pote hermetico organizador'],
+  'acessorio gamer': ['acessorios para setup gamer', 'suporte gamer'],
+  'importacao direta': ['produto importado original', 'loja internacional'],
+};
+let fallbackAttempts = 0;
+const fallbackFailures: string[] = [];
+
+class PreviewShopeeClient extends ShopeeClient {
+  override async productOffers(opts: Parameters<ShopeeClient['productOffers']>[0]) {
+    try {
+      return await super.productOffers(opts);
+    } catch (primaryError) {
+      const alternatives = opts.keyword ? FALLBACKS[opts.keyword] ?? [] : [];
+      if (!alternatives.length) throw primaryError;
+      const failures: string[] = [];
+      for (const keyword of alternatives) {
+        fallbackAttempts++;
+        try {
+          const offers = await super.productOffers({ ...opts, keyword });
+          console.log(`Busca alternativa: "${opts.keyword}" → "${keyword}" / ordenação ${opts.sortType ?? 'padrão'} / ${offers.length} oferta(s).`);
+          return offers;
+        } catch (error) {
+          failures.push(`"${keyword}": ${(error as Error).message}`);
+        }
+      }
+      fallbackFailures.push(`"${opts.keyword}" falhou (${(primaryError as Error).message}); alternativas: ${failures.join('; ')}`);
+      throw primaryError;
+    }
+  }
+}
+
+const client = new PreviewShopeeClient(process.env.SHOPEE_APP_ID!, process.env.SHOPEE_SECRET!);
 
 console.log('Iniciando descoberta Shopee somente leitura. Telegram não é utilizado.');
 console.log(`Nichos: ${config.nichos.map((n) => n.id).join(', ')}`);
@@ -20,7 +57,8 @@ const result = await refreshCatalog(client, config, new Date());
 const lines: string[] = [
   '# Prévia de variedade Shopee — somente leitura',
   '',
-  `Consultas realizadas: ${result.queries}`,
+  `Consultas realizadas: ${result.queries + fallbackAttempts}`,
+  `Consultas alternativas: ${fallbackAttempts}`,
   `Ofertas recebidas antes dos filtros: ${result.found}`,
   `Produtos únicos aprovados nos filtros: ${result.products.length}`,
   `Falhas de consulta: ${result.errors.length}`,
@@ -39,9 +77,10 @@ for (const niche of config.nichos) {
 if (result.errors.length) {
   lines.push('## Consultas com falha');
   for (const error of result.errors) lines.push(`- ${error}`);
+  for (const error of fallbackFailures) lines.push(`- Detalhe das alternativas: ${error}`);
 }
 lines.push('', 'Nenhuma mensagem foi enviada ao Telegram; nenhum estado do bot foi alterado.');
 await mkdir('artifacts', { recursive: true });
-await writeFile('artifacts/preview-shopee-variety.md', lines.join('\n'), 'utf8');
-console.log(lines.join('\n'));
+await writeFile('artifacts/preview-shopee-variety.md', lines.join('\\n'), 'utf8');
+console.log(lines.join('\\n'));
 console.log('Relatório salvo em artifacts/preview-shopee-variety.md.');
