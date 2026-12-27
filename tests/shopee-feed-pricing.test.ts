@@ -196,8 +196,13 @@ describe('Validação de preço anterior da página oficial Shopee', () => {
 });
 
 describe('Exibição do desconto e do preço anterior', () => {
-  it('preserva o percentual oficial da oferta ao vivo quando não existe linha no Feed, sem inventar preço anterior', () => {
-    expect(resolveShopeeDisplayPrices(35, null)).toEqual({ originalPrice: null, discount: 35 });
+  it('bloqueia percentual isolado da API quando não existe linha no Feed nem verificação da página', () => {
+    expect(resolveShopeeDisplayPrices(35, null)).toEqual({ originalPrice: null, discount: 0 });
+  });
+
+  it('permite percentual quando a página oficial confirma matematicamente a oferta', () => {
+    const page = verifyShopeeProductPagePrice('99.90', '149.90', 33);
+    expect(resolveShopeeDisplayPrices(33, page)).toEqual({ originalPrice: 149.90, discount: 33 });
   });
 
   it('oculta desconto da API quando há divergência explícita no Feed', () => {
