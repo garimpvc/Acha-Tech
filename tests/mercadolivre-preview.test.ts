@@ -68,7 +68,7 @@ describe('prévia automática pelo link do Mercado Livre', () => {
  it('exige título e preço atual da API',async()=>{await expect(prepareMercadoLivreLinkPreview('https://meli.la/2VdgeQr',makeFetcher({id:'MLB123456',price:52.9}))).rejects.toThrow('não trouxe os campos esperados do anúncio');await expect(prepareMercadoLivreLinkPreview('https://meli.la/2VdgeQr',makeFetcher({id:'MLB123456',title:'Sem preço'}))).rejects.toThrow('preço atual válido');});
  it('gera prévia de página social sem ID MLB usando apenas HTML público e mantém o link afiliado',async()=>{
    const link='https://meli.la/1S67PwD';
-   const html=`<meta property="og:title" content="Patinete Infantil 3 Rodas Com Led Dobrável"><meta property="product:price:amount" content="56.90"><meta property="og:image" content="https://http2.mlstatic.com/patinete.webp"><div>"original_price":78.99</div><div>"sold_quantity":50000</div><div>4.6</div>`;
+   const html=`<meta property="og:title" content="Patinete Infantil 3 Rodas Com Led Dobrável"><meta property="product:price:amount" content="56.90"><meta property="og:image" content="https://http2.mlstatic.com/meli-plus-campaign.webp"><img src="https://http2.mlstatic.com/patinete.webp" alt="Patinete Infantil 3 Rodas Com Led Dobrável"><div>"original_price":78.99</div><div>"sold_quantity":50000</div><div>4.6</div>`;
    const calls:string[]=[];
    const fetcher=async(url:string,init?:RequestInit)=>{
      calls.push(url);
