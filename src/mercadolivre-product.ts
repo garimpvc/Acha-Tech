@@ -356,8 +356,8 @@ export function parseMercadoLivreProductHtml(html: string): MercadoLivreProductD
   const originalRaw = originalState ??
     moneyAmountFromClass(html, /andes-money-amount--previous/i) ??
     firstNumber(html, [
-      /["'](?:original_price|originalPrice|price_before_discount|priceBeforeDiscount|price_without_discount|priceWithoutDiscount|base_price|basePrice|old_price|oldPrice)["']\\s*:\\s*["']?([\\d.,]+)/i,
-      /(?:preço\\s+original|preço\\s+sem\\s+desconto)[^\\d]{0,50}(\\d[\\d.,]*[,\\.]\\d{2})/i,
+      /["'](?:original_price|originalPrice|price_before_discount|priceBeforeDiscount|price_without_discount|priceWithoutDiscount|base_price|basePrice|old_price|oldPrice)["']\s*:\s*["']?([\d.,]+)/i,
+      /(?:preço\s+original|preço\s+sem\s+desconto)[^\d]{0,50}(\d[\d.,]*[,.]\d{2})/i,
     ]);
   const originalPrice = price !== null && originalRaw !== null
     ? [originalRaw, originalRaw / 100, originalRaw / 1000, originalRaw / 100000]
