@@ -336,9 +336,9 @@ async function postShopee(
         }
       }
 
-      const displayPrices = verified?.verified
-        ? resolveShopeeDisplayPrices(liveDiscountRate, verified)
-        : { originalPrice: null, discount: 0 };
+      // Sem linha do Feed, usa somente o percentual oficial da oferta exata já revalidada
+      // por item e vendedor; o preço anterior continua oculto. Divergência explícita no Feed bloqueia.
+      const displayPrices = resolveShopeeDisplayPrices(liveDiscountRate, verified);
       if (verified?.verified) p.price = verified.currentPrice;
       p.originalPrice = displayPrices.originalPrice;
       p.discount = displayPrices.discount;

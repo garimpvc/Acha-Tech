@@ -196,8 +196,8 @@ describe('Validação de preço anterior da página oficial Shopee', () => {
 });
 
 describe('Exibição do desconto e do preço anterior', () => {
-  it('oculta o percentual da API quando não existe linha correspondente no Feed', () => {
-    expect(resolveShopeeDisplayPrices(35, null)).toEqual({ originalPrice: null, discount: 0 });
+  it('preserva o percentual oficial da oferta ao vivo quando não existe linha no Feed, sem inventar preço anterior', () => {
+    expect(resolveShopeeDisplayPrices(35, null)).toEqual({ originalPrice: null, discount: 35 });
   });
 
   it('oculta desconto da API quando há divergência explícita no Feed', () => {
