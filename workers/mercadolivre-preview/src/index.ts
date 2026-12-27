@@ -916,7 +916,7 @@ export default {
         if (new TextEncoder().encode(html).byteLength > 2_000_000) {
           return Response.json({ ok: true, outcome: 'page_too_large' }, { headers });
         }
-        const ids = [...new Set([...html.matchAll(/\\bMLB-?(\\d{6,})\\b/gi)].map(match => 'MLB' + match[1]))].slice(0, 30);
+        const ids = [...new Set([...html.matchAll(/\bMLB-?(\d{6,})\b/gi)].map(match => 'MLB' + match[1]))].slice(0, 30);
         let parsedProduct: ReturnType<typeof parseMercadoLivreProductHtml> | null = null;
         let parserError: string | null = null;
         try { parsedProduct = parseMercadoLivreProductHtml(html); }
