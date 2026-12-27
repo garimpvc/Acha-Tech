@@ -53,7 +53,8 @@ const candidates = titleMatches.filter(o =>
   Number(o.priceMin) === 29.5 &&
   Number(o.priceMax) === 29.5 &&
   Number(o.ratingStar) === 4.8 &&
-  Number(o.sales) === 796
+  // A contagem de vendas varia entre a página e a API; tolera pequena defasagem.
+  Math.abs(Number(o.sales) - 796) <= 10
 );
 
 console.log(`Ofertas retornadas pela API: ${offers.length}; títulos idênticos: ${titleMatches.length}; anúncios que também conferem preço, nota e vendas: ${candidates.length}`);
