@@ -167,8 +167,8 @@ describe('Catálogo e índice', () => {
   it('inclui achadinhos e produtos anunciados como internacionais no canal Geral', () => {
     const achadinhos = config.nichos.find((n) => n.id === 'achadinhos')!;
     const internacionais = config.nichos.find((n) => n.id === 'internacionais')!;
-    expect(matchesNiche('Gadgets Criativos para Celular', achadinhos)).toBe(true);
-    expect(matchesNiche('Acessório para Pet Interativo', achadinhos)).toBe(true);
+    expect(matchesNiche('Suporte Celular Ajustável', achadinhos)).toBe(true);
+    expect(matchesNiche('Acessório Pet Interativo', achadinhos)).toBe(true);
     expect(matchesNiche('Produto Importado Original', internacionais)).toBe(true);
     expect(matchesNiche('Loja Internacional Acessórios', internacionais)).toBe(true);
     expect(matchesNiche('Creatina Suplemento Monohidratada Importada', internacionais)).toBe(false);
