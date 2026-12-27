@@ -777,7 +777,7 @@ export default {
             outcome = 'unsafe_redirect';
             break;
           }
-          const match = (current.pathname + current.search).match(/\\bMLB-?(\\d{6,})\\b/i);
+          const match = (current.pathname + current.search).match(/\bMLB-?(\d{6,})\b/i);
           if (current.hostname.toLowerCase().endsWith('mercadolivre.com.br') && match) {
             itemId = 'MLB' + match[1];
             outcome = 'item_id_in_redirect_url';
