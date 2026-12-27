@@ -52,6 +52,8 @@ jobs:
           node -e 'const a=require("/tmp/audit-before.json"); for (const [n,v] of Object.entries(a.vulnerabilities||{})) console.log(JSON.stringify({stage:"before",name:n,severity:v.severity,isDirect:v.isDirect,range:v.range,via:v.via.map(x=>typeof x==="string"?x:{name:x.name,title:x.title,url:x.url,range:x.range}),fixAvailable:v.fixAvailable}))'
       - name: Instalar integração local Cloudflare para teste SQLite
         run: npm install --no-save --no-package-lock @cloudflare/vitest-plugin@1.13.2
+      - name: Bloquear vulnerabilidades altas nas dependências
+        run: npm audit --audit-level=high
       - name: Auditar dependências após instalar integração Cloudflare
         run: |
           npm audit --json > /tmp/audit-after.json || true
