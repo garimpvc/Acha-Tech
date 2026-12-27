@@ -139,18 +139,19 @@ describe('auditCachedShopeeItemPrice', () => {
     expect(result).toMatchObject({ status: 'live-offer-not-found', live: null, verification: null });
   });
 
-  it('não libera preço anterior quando o Feed contém múltiplas variações', async () => {
+  it('mantém desconto confirmado e oculta preço anterior quando o Feed contém múltiplas variações', async () => {
     const result = await auditCachedShopeeItemPrice(makeClient({
       priceMin: '29.99',
       priceMax: '29.99',
       priceDiscountRate: 25,
     }), makeCache({ model_ids: '[101,102]' }), '123', '456');
 
-    expect(result.status).toBe('multiple-models');
+    expect(result.status).toBe('verified');
     expect(result.verification).toMatchObject({
-      verified: false,
-      reason: 'multiple-models',
+      verified: true,
+      reason: 'verified',
       originalPrice: null,
+      discount: 25,
     });
   });
 
