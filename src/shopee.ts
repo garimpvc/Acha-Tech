@@ -112,7 +112,7 @@ export class ShopeeClient {
   async productOffers(opts: { keyword?: string; itemId?: string; sortType?: number; listType?: number; limit?: number; page?: number }) {
     const args: string[] = [];
     if (opts.keyword) args.push(`keyword: ${JSON.stringify(opts.keyword)}`);
-    if (opts.itemId) {
+    if (opts.itemId !== undefined) {
       const itemId = Number(opts.itemId);
       if (!/^\d+$/.test(opts.itemId.trim()) || !Number.isSafeInteger(itemId) || itemId <= 0) {
         throw new ShopeeError('Identificador de produto Shopee inválido');
