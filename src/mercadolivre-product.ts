@@ -133,22 +133,67 @@ function moneyAmountFromClass(html: string, classPattern: RegExp): number | null
   return null;
 }
 
-/** Lê a nota somente de elementos de avaliação, evitando confundir contagem de reviews com estrelas. */
-function ratingFromHtmlClass(html: string): number | null {
-  const ratingClass = /(?:ui-pdp-reviews__rating__average|ui-pdp-review__rating|rating-average|ratingValue)/i;
-  for (const match of html.matchAll(/<[a-z][\w:-]*\b[^>]*>/gi)) {
-    const attrs = attributes(match[0]);
-    if (!ratingClass.test(attrs.class ?? '') && attrs.itemprop?.toLowerCase() !== 'ratingvalue') continue;
-    const offset = match.index ?? 0;
-    const fragment = decode(html.slice(offset, offset + 400).replace(/<[^>]*>/g, ' '));
-    const value = fragment.match(/(?:^|\s)([0-5](?:[.,]\d{1,2})?)(?=\s|$)/)?.[1];
-    if (!value) continue;
-    const parsed = Number(value.replace(',', '.'));
-    if (Number.isFinite(parsed) && parsed >= 0 && parsed <= 5) return parsed;
+/** Aceita somente valores numéricos plausíveis de nota, nunca contagem de avaliações. */
+function validRating(value: unknown): number | null {
+  const parsed = typeof value === 'number' ? value :
+    typeof value === 'string' ? Number(value.trim().replace(',', '.')) : NaN;
+  return Number.isFinite(parsed) && parsed >= 0 && parsed <= 5 ? parsed : null;
+}
+
+/** Procura campos de nota explícitos nos estados JSON embutidos na página social. */
+function ratingFromJson(html: string): number | null {
+  const keys = ['ratingValue', 'rating_average', 'ratingAverage', 'average_rating',
+    'averageRating', 'average_rating_value', 'averageRatingValue'];
+  for (const root of parsedJsonScripts(html)) {
+    for (const item of collectObjects(root, [])) {
+      for (const key of keys) {
+        const value = validRating(item[key]);
+        if (value !== null) return value;
+      }
+      const rating = item.rating ?? item.aggregateRating ?? item.reviewRating;
+      if (rating && typeof rating === 'object' && !Array.isArray(rating)) {
+        const nested = rating as Record<string, unknown>;
+        for (const key of ['average', 'value', 'ratingValue', 'rating_average', 'ratingAverage', 'stars']) {
+          const value = validRating(nested[key]);
+          if (value !== null) return value;
+        }
+      } else {
+        const value = validRating(rating);
+        if (value !== null) return value;
+      }
+    }
   }
   return null;
 }
 
+/** Lê notas em componentes, atributos acessíveis e microdados, sem confundir contagem de reviews. */
+function ratingFromHtmlClass(html: string): number | null {
+  const marker = /(?:rating|review.*average|average.*review|stars|nota)/i;
+  for (const match of html.matchAll(/<[a-z][\w:-]*\b[^>]*>/gi)) {
+    const attrs = attributes(match[0]);
+    const markerText = [attrs.class, attrs.id, attrs.itemprop, attrs['data-testid'],
+      attrs['data-rating'], attrs['aria-label'], attrs.title].filter(Boolean).join(' ');
+    if (!marker.test(markerText)) continue;
+    const direct = validRating(attrs.content ?? attrs['data-rating']);
+    if (direct !== null) return direct;
+    const offset = match.index ?? 0;
+    const fragment = decode(html.slice(offset, offset + 600).replace(/<[^>]*>/g, ' '));
+    const contextual = fragment.match(/(?:avalia(?:ç|c)[ãa]o|nota|rating|estrelas?)\s*[:\-]?\s*([0-5](?:[.,]\d{1,2})?)/i)?.[1] ??
+      fragment.match(/([0-5](?:[.,]\d{1,2})?)\s*(?:de|\/)\s*5(?:\s|$)/i)?.[1];
+    const parsed = validRating(contextual);
+    if (parsed !== null) return parsed;
+    const plain = fragment.match(/(?:^|\s)([0-5](?:[.,]\d{1,2})?)(?=\s|$)/)?.[1];
+    const plainRating = validRating(plain);
+    if (plainRating !== null) return plainRating;
+  }
+  for (const match of html.matchAll(/(?:aria-label|title)=["']([^"']+)["']/gi)) {
+    if (!/(?:rating|avalia(?:ç|c)[ãa]o|nota|estrelas?)/i.test(match[1])) continue;
+    const value = match[1].match(/([0-5](?:[.,]\d{1,2})?)/)?.[1];
+    const parsed = validRating(value);
+    if (parsed !== null) return parsed;
+  }
+  return null;
+}
 function safeProductImage(value: unknown): string | null {
   const candidate = typeof value === 'string'
     ? value
@@ -366,10 +411,23 @@ export function parseMercadoLivreProductHtml(html: string): MercadoLivreProductD
         .sort((x, y) => x - y)[0] ?? null
     : null;
 
-  const ratingState = stateProducts.map(item => nestedNumber(item.rating ?? item.rating_average ?? item.ratingAverage))
-    .find(value => value !== null) ?? null;
-  const rating = numeric(meta(html, 'product:rating:average') ?? meta(html, 'rating') ?? aggregate?.ratingValue) ??
-    ratingState ?? ratingFromHtmlClass(html);
+  const ratingState = stateProducts.map(item => {
+    const direct = validRating(item.rating_average ?? item.ratingAverage ?? item.average_rating ??
+      item.averageRating ?? item.ratingValue ?? item.rating);
+    if (direct !== null) return direct;
+    const nested = item.rating ?? item.aggregateRating ?? item.reviewRating;
+    if (nested && typeof nested === 'object' && !Array.isArray(nested)) {
+      const object = nested as Record<string, unknown>;
+      for (const key of ['average', 'value', 'ratingValue', 'rating_average', 'ratingAverage', 'stars']) {
+        const value = validRating(object[key]);
+        if (value !== null) return value;
+      }
+    }
+    return null;
+  }).find(value => value !== null) ?? null;
+  const rating = validRating(meta(html, 'product:rating:average') ?? meta(html, 'rating') ??
+    meta(html, 'ratingValue') ?? aggregate?.ratingValue) ??
+    ratingState ?? ratingFromJson(html) ?? ratingFromHtmlClass(html);
   const soldRaw = html.match(/["'](?:sold_quantity|soldQuantity|sales|total_sold)["']\s*:\s*["']?(\d+)/i)?.[1];
   const soldLabel = html.match(/([\d.,]+)\s*(mil|milhão|milhões)?\s+vendidos/i);
   const salesLabelNumber = soldLabel
