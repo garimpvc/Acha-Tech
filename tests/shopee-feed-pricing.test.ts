@@ -40,6 +40,14 @@ describe('Validação isolada de preços e descontos do Feed FULL Shopee', () =>
     expect(result).toMatchObject({ currentPrice: 472.45, originalPrice: null, discount: 45, verified: true, reason: 'verified-live-api' });
   });
 
+  it('confirma desconto atual mesmo quando sale_price antigo do Feed está abaixo do preço ao vivo', () => {
+    const result = verifyShopeeFeedPrices(
+      { price: '259.90', sale_price: '79.90', discount_percentage: 69, model_ids: '179708634648' },
+      { priceMin: '89.90', priceMax: '89.90', priceDiscountRate: 65 },
+    );
+    expect(result).toMatchObject({ currentPrice: 89.90, originalPrice: 259.90, discount: 65, verified: true, reason: 'verified-live-api' });
+  });
+
   it('mantém bloqueio quando a taxa da API não fecha com o preço anterior do Feed', () => {
     const result = verifyShopeeFeedPrices(
       { price: '149.90', sale_price: '119.99', discount_percentage: 20 },
