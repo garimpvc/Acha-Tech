@@ -171,7 +171,11 @@ describe('Catálogo e índice', () => {
     expect(matchesNiche('Acessório para Pet Interativo', achadinhos)).toBe(true);
     expect(matchesNiche('Produto Importado Original', internacionais)).toBe(true);
     expect(matchesNiche('Loja Internacional Acessórios', internacionais)).toBe(true);
+    expect(matchesNiche('Creatina Suplemento Monohidratada Importada', internacionais)).toBe(false);
+    expect(matchesNiche('Kit Calcinha Importada Infantil', internacionais)).toBe(false);
+    expect(matchesNiche('Camiseta Importada Original', internacionais)).toBe(true);
     expect(config.nichos.some((n) => n.id === 'infantil')).toBe(true);
+    expect(config.nichos.find((n) => n.id === 'descobertas')?.ativo).toBe(true);
   });
   it('aceita apenas produtos compatíveis com o nicho e bloqueia ferramentas', () => {
     const org = config.nichos.find(n => n.id === 'organizacao')!;
