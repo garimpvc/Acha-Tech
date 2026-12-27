@@ -1,4 +1,4 @@
-import sharp from 'sharp';
+import sharp, { type OverlayOptions } from 'sharp';
 import { resolve } from 'node:path';
 import { brl, compact } from './copy.ts';
 import type { FetchLike } from './shopee.ts';
@@ -31,7 +31,7 @@ export interface CardInput {
 
 /** Arte 1080x1350 (4:5): foto real do produto em quadrado arredondado, nome, preço e selo. */
 export async function renderCard(i: CardInput): Promise<Buffer> {
-  const layers: sharp.OverlayOptions[] = [];
+  const layers: OverlayOptions[] = [];
   const pad = 72;
 
   // Marca no topo
