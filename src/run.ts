@@ -116,7 +116,9 @@ export async function runOnce(deps: RunDeps): Promise<State> {
     const feedState = state.shopeeFeed ?? { cache: null, checkpoint: null, savedAt: null };
     const catalogKey = makeShopeeCatalogKey(state.catalog.products.map((product) => `${product.itemId}:${product.shopId ?? 'unknown'}`));
     const catalogChanged = feedState.checkpoint?.catalogKey !== catalogKey;
-    const shouldRefreshFeed = !feedState.cache || !feedState.checkpoint || !feedState.checkpoint.complete || catalogChanged || hoursSince(feedState.savedAt, now) >= config.catalogo.atualizarACadaHoras;
+    // Migra o cache legado: antes da leitura incremental, as linhas não tinham timestamp próprio.
+    const cacheHasRowTimestamps = Object.values(feedState.cache?.byItemShopKey ?? {}).every((item) => Boolean(item.scannedAt));
+    const shouldRefreshFeed = !feedState.cache || !feedState.checkpoint || !feedState.checkpoint.complete || catalogChanged || !cacheHasRowTimestamps || hoursSince(feedState.savedAt, now) >= config.catalogo.atualizarACadaHoras;
     if (shouldRefreshFeed) {
       try {
         const allowedItemIds = new Set(state.catalog.products.map((product) => product.itemId));
