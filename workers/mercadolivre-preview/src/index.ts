@@ -828,7 +828,7 @@ export default {
           contentLength = response.headers.get('content-length');
           contentLocation = safeMetadataUrl(response.headers.get('content-location'), current);
           const linkHeader = response.headers.get('link') ?? '';
-          const canonicalMatch = [...linkHeader.matchAll(/<([^>]+)>\\s*;\\s*rel="?canonical"?/gi)][0];
+          const canonicalMatch = [...linkHeader.matchAll(/<([^>]+)>\s*;\s*rel="?canonical"?/gi)][0];
           canonicalUrl = safeMetadataUrl(canonicalMatch?.[1] ?? null, current);
 
           if (response.status === 403) outcome = 'http_403';
