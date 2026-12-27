@@ -3,7 +3,7 @@ import { resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { loadConfig, loadEnv } from './config.ts';
 import type { Config, Env, QueueItem, PostRecord, Product, State } from './types.ts';
-import { ShopeeClient, type FetchLike } from './shopee.ts';
+import { findExactShopeeOffer, ShopeeClient, type FetchLike } from './shopee.ts';
 import { TelegramClient } from './telegram.ts';
 import { refreshCatalog, normalizeOffer, scoreProduct, passesFilters, matchesNiche, reclassifyCachedCatalog, catalogLimitForNiche } from './catalog.ts';
 import { shouldPost, pickCandidates, registerPost } from './scheduler.ts';
@@ -248,7 +248,7 @@ async function revalidate(
     const nodes = await shopee.productOffers({ itemId: p.itemId, limit: 50 });
     // Registros antigos sem shopId não podem escolher arbitrariamente o primeiro vendedor.
     const matchingOffer = p.shopId
-      ? nodes.find((offer) => String(offer.shopId ?? '') === p.shopId)
+      ? findExactShopeeOffer(nodes, p.itemId, p.shopId)
       : undefined;
     const fresh = matchingOffer
       ? normalizeOffer(matchingOffer, p.niche, now.toISOString())
