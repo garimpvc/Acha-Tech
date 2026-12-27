@@ -11,7 +11,7 @@ import { buildCaption, escapeHtml, pickHook } from './copy.ts';
 import { downloadImage, renderCard } from './card.ts';
 import { enrichShopee } from './shopeelink.ts';
 import { readShopeeFeedBatch, auditCachedShopeeItemPrice } from './shopee-feed-reader.ts';
-import { isShopeeFeedCacheFresh, resolveShopeeDisplayPrices, resolveShopeeFeedSavedAt, shopeeAuditLogLevel } from './shopee-feed-pricing.ts';
+import { isShopeeFeedCacheFresh, resolveShopeeDisplayPrices, resolveShopeeFeedSavedAt, resetShopeeDisplayPrices, shopeeAuditLogLevel } from './shopee-feed-pricing.ts';
 import { makeShopeeCatalogKey } from './shopee-feed-scan.ts';
 import { APP_TAG, fetchReport } from './reports.ts';
 import { handleUpdates, ownerOf, reportText } from './bot.ts';
@@ -291,9 +291,9 @@ async function postShopee(
     return null;
   }
 
-  // Preço anterior e desconto começam bloqueados; só a auditoria completa pode liberá-los.
-  p.originalPrice = null;
-  p.discount = 0;
+  // Preserva o percentual normalizado da API ao vivo antes de zerar campos não verificados.
+  // Ele só pode ser exibido no fallback quando o Feed não tem uma linha correspondente.
+  const liveApiDiscount = resetShopeeDisplayPrices(p);
   if (shopee && p.shopId) {
     try {
       // Cache vencido (inclusive após falha de atualização) nunca valida preço anterior.
@@ -306,7 +306,7 @@ async function postShopee(
       const verified = audit.verification;
       // Sem linha correspondente no Feed, ou sem confirmação completa, não anuncia desconto.
       const displayPrices = audit.status === 'feed-not-found'
-        ? resolveShopeeDisplayPrices(p.discount, null)
+        ? resolveShopeeDisplayPrices(liveApiDiscount, null)
         : verified
           ? resolveShopeeDisplayPrices(p.discount, verified)
           : { originalPrice: null, discount: 0 };

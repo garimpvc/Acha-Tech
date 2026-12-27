@@ -3,6 +3,14 @@ export interface ShopeeLivePriceInput {priceMin:unknown;priceMax:unknown;priceDi
 export interface VerifiedShopeePrices {currentPrice:number;originalPrice:number|null;discount:number;verified:boolean;reason:'verified'|'no-discount'|'multiple-models'|'invalid-price'|'live-price-mismatch'|'discount-mismatch'|'discount-math-mismatch';}
 export interface ShopeeDisplayPrices { originalPrice: number | null; discount: number; }
 
+/** Captura o desconto atual da API antes de limpar os campos não verificados do produto. */
+export function resetShopeeDisplayPrices<T extends { originalPrice?: number | null; discount: number }>(product: T): number {
+ const liveDiscount = product.discount;
+ product.originalPrice = null;
+ product.discount = 0;
+ return liveDiscount;
+}
+
 /** Validação concluída (com ou sem desconto) é informação, não aviso. */
 export function shopeeAuditLogLevel(verified: boolean | undefined): 'info' | 'aviso' {
  return verified ? 'info' : 'aviso';

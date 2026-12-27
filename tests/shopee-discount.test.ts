@@ -1,8 +1,16 @@
 import { describe, expect, it } from 'vitest';
 import { buildCaption } from '../src/copy.ts';
-import { resolveShopeeDisplayPrices } from '../src/shopee-feed-pricing.ts';
+import { resetShopeeDisplayPrices, resolveShopeeDisplayPrices } from '../src/shopee-feed-pricing.ts';
 
 describe('Desconto oficial da Shopee', () => {
+  it('preserva o percentual vivo antes de limpar campos não verificados', () => {
+    const product = { originalPrice: 129.9, discount: 35 };
+    const liveDiscount = resetShopeeDisplayPrices(product);
+    expect(liveDiscount).toBe(35);
+    expect(product).toEqual({ originalPrice: null, discount: 0 });
+    expect(resolveShopeeDisplayPrices(liveDiscount, null)).toEqual({ originalPrice: null, discount: 35 });
+  });
+
   it('exibe somente o percentual informado pela API quando não existe linha correspondente no Feed', () => {
     const prices = resolveShopeeDisplayPrices(30, null);
     const caption = buildCaption({
