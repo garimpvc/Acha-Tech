@@ -34,7 +34,8 @@ export function classifyInfantProduct(name: string): InfantCategory | null {
 /** Mantém itens de bebê/criança/maternidade fora dos demais nichos. */
 /** Só classifica como internacional quando o próprio anúncio declara origem/loja/envio internacional de forma explícita. */
 function isInternationalListing(title: string): boolean {
-  return /\\b(loja internacional|global store|envio internacional|produto importado original|importado original|importada original|importacao direta)\\b/.test(title);
+  if (/\b(infantil|bebe|crianca|menina|menino|kids)\b/.test(title)) return false;
+  return /\b(loja internacional|global store|envio internacional|produto importado original|importado original|importada original|importacao direta)\b/.test(title);
 }
 
 export function matchesNiche(name: string, niche: Niche): boolean {
