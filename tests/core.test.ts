@@ -147,6 +147,7 @@ describe('Shopee', () => {
       return new Response(JSON.stringify({ data: { productOfferV2: { nodes: [] } } }));
     });
     await expect(client.productOffers({ itemId: 'NaN' })).rejects.toThrow(/identificador.*inválido/i);
+    await expect(client.productOffers({ itemId: '' })).rejects.toThrow(/identificador.*inválido/i);
     expect(calls).toBe(0);
   });
 
