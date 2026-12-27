@@ -323,6 +323,19 @@ it('usa título da página e entende vendas compactas em milhares e milhões', (
     });
   });
 
+  it('associa imagem a card social com título e preço mesmo sem ID MLB', () => {
+    const html = `
+      <meta property="og:title" content="Patinete Infantil 3 Rodas Com Led Dobrável">
+      <meta property="og:image" content="https://http2.mlstatic.com/meli-plus-campaign.webp">
+      <script type="application/json">
+        {"card":{"title":"Patinete Infantil 3 Rodas Com Led Dobrável","price":56.9,
+          "image":"https://http2.mlstatic.com/patinete-real.webp"}}
+      </script>
+    `;
+    expect(parseMercadoLivreProductHtml(html).image)
+      .toBe('https://http2.mlstatic.com/patinete-real.webp');
+  });
+
   it('extrai o primeiro produto de cards embutidos em página social', () => {
     const html = `
       <script type="application/json">
