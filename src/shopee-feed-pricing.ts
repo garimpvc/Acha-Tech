@@ -3,12 +3,10 @@ export interface ShopeeLivePriceInput {priceMin:unknown;priceMax:unknown;priceDi
 export interface VerifiedShopeePrices {currentPrice:number;originalPrice:number|null;discount:number;verified:boolean;reason:'verified'|'no-discount'|'multiple-models'|'invalid-price'|'live-price-mismatch'|'discount-mismatch'|'discount-math-mismatch';}
 export interface ShopeeDisplayPrices { originalPrice: number | null; discount: number; }
 
-/** Captura o desconto atual da API antes de limpar os campos não verificados do produto. */
-export function resetShopeeDisplayPrices<T extends { originalPrice?: number | null; discount: number }>(product: T): number {
- const liveDiscount = product.discount;
+/** Limpa qualquer preço promocional até que Feed e API confirmem a mesma oferta. */
+export function resetShopeeDisplayPrices<T extends { originalPrice?: number | null; discount: number }>(product: T): void {
  product.originalPrice = null;
  product.discount = 0;
- return liveDiscount;
 }
 
 /** Validação concluída (com ou sem desconto) é informação, não aviso. */
@@ -30,15 +28,12 @@ export function isShopeeFeedCacheFresh(savedAt: string | null | undefined, now: 
 }
 
 /**
- * Sem linha correspondente no Feed, permite somente o percentual positivo informado
- * pela API ao vivo da Shopee. O preço anterior continua oculto. Com linha no Feed,
- * divergências explícitas continuam bloqueando o percentual.
+ * Sem linha correspondente no Feed, não há vínculo confiável entre o percentual
+ * da API e os preços/modelos específicos anunciados: oculta preço anterior e desconto.
+ * Com linha no Feed, só exibe valores após validação conjunta com a oferta ao vivo.
  */
-export function resolveShopeeDisplayPrices(liveDiscount: number, feed: VerifiedShopeePrices | null): ShopeeDisplayPrices {
- if (!feed) {
-  const apiRate = percentage(liveDiscount);
-  return { originalPrice: null, discount: apiRate !== null && apiRate >= 5 ? Math.round(apiRate * 10) / 10 : 0 };
- }
+export function resolveShopeeDisplayPrices(_liveDiscount: number, feed: VerifiedShopeePrices | null): ShopeeDisplayPrices {
+ if (!feed) return { originalPrice: null, discount: 0 };
  return {
   originalPrice: feed.verified ? feed.originalPrice : null,
   discount: feed.verified ? feed.discount : 0,
