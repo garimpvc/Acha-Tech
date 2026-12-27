@@ -302,7 +302,7 @@ async function postShopee(
         now,
         config.catalogo.atualizarACadaHoras,
       ) ? state.shopeeFeed?.cache ?? null : null;
-      const audit = await auditCachedShopeeItemPrice(shopee, feedCache, p.itemId, p.shopId);
+      const audit = await auditCachedShopeeItemPrice(shopee, feedCache, p.itemId, p.shopId, now, config.catalogo.atualizarACadaHoras);
       const verified = audit.verification;
       // Sem linha correspondente no Feed, ou sem confirmação completa, não anuncia desconto.
       const displayPrices = audit.status === 'feed-not-found'
