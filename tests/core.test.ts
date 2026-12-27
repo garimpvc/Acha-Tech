@@ -727,9 +727,9 @@ describe('Validação de preço e desconto Shopee', () => {
     expect(result).toMatchObject({ currentPrice: 80, originalPrice: 100, discount: 20, verified: true, reason: 'verified' });
   });
 
-  it('oculta preço anterior e percentual quando o preço ao vivo diverge do Feed', () => {
+  it('confirma o desconto atual quando o preço anterior do Feed fecha a matemática com a API ao vivo', () => {
     const result = verifyShopeeFeedPrices(feed(100, 80, 20), live(75, 75, 25));
-    expect(result).toMatchObject({ originalPrice: null, discount: 0, verified: false, reason: 'live-price-mismatch' });
+    expect(result).toMatchObject({ currentPrice: 75, originalPrice: 100, discount: 25, verified: true, reason: 'verified-live-api' });
   });
 
   it('não mostra desconto quando não existe redução efetiva', () => {

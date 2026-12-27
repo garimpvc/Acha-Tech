@@ -1,6 +1,6 @@
 export interface ShopeeFeedPriceInput {price:unknown;sale_price:unknown;discount_percentage:unknown;model_ids?:unknown;model_names?:unknown;}
 export interface ShopeeLivePriceInput {priceMin:unknown;priceMax:unknown;priceDiscountRate:unknown;}
-export interface VerifiedShopeePrices {currentPrice:number;originalPrice:number|null;discount:number;verified:boolean;reason:'verified'|'no-discount'|'multiple-models'|'invalid-price'|'live-price-mismatch'|'discount-mismatch'|'discount-math-mismatch';}
+export interface VerifiedShopeePrices {currentPrice:number;originalPrice:number|null;discount:number;verified:boolean;reason:'verified'|'verified-live-api'|'no-discount'|'multiple-models'|'invalid-price'|'live-price-mismatch'|'discount-mismatch'|'discount-math-mismatch';}
 export interface ShopeeDisplayPrices { originalPrice: number | null; discount: number; }
 
 /** Limpa qualquer preço promocional até que Feed e API confirmem a mesma oferta. */
@@ -47,19 +47,41 @@ export function verifyShopeeFeedPrices(feed:ShopeeFeedPriceInput,live:ShopeeLive
  // A API retorna uma faixa quando há variações. O menor preço precisa coincidir
  // com o sale_price do Feed; exigir que o maior preço também seja igual bloqueava
  // descontos válidos de produtos com tamanhos/cores diferentes.
- if(!sameMoney(fc,lm))return {currentPrice:lm,originalPrice:null,discount:0,verified:false,reason:'live-price-mismatch'};
- if(!sameRate(fd,ld))return {currentPrice:lm,originalPrice:null,discount:0,verified:false,reason:'discount-mismatch'};
+ const hasVariants=modelCount(feed.model_ids)>1||modelCount(feed.model_names)>1||!sameMoney(lm,lx);
+ const verifyLiveAgainstFeedOriginal=():VerifiedShopeePrices|null=>{
+  // O Feed pode ficar defasado em relação à oferta ao vivo. Só aceitamos a API
+  // como preço atual quando o preço anterior do Feed, o preço ao vivo e a taxa
+  // da API fecham matematicamente; também exigimos que o preço ao vivo não seja
+  // maior que o sale_price antigo do Feed.
+  if(prev<=fc||fc+0.01<lm||prev<=lm||ld<5)return null;
+  const calculated=((prev-lm)/prev)*100;
+  if(calculated<5||!sameRate(calculated,ld))return null;
+  return {currentPrice:lm,originalPrice:hasVariants?null:prev,discount:Math.round(ld*10)/10,verified:true,reason:'verified-live-api'};
+ };
+ if(!sameMoney(fc,lm)){
+  const liveVerified=verifyLiveAgainstFeedOriginal();
+  if(liveVerified)return liveVerified;
+  return {currentPrice:lm,originalPrice:null,discount:0,verified:false,reason:'live-price-mismatch'};
+ }
+ if(!sameRate(fd,ld)){
+  const liveVerified=verifyLiveAgainstFeedOriginal();
+  if(liveVerified)return liveVerified;
+  return {currentPrice:lm,originalPrice:null,discount:0,verified:false,reason:'discount-mismatch'};
+ }
  if(prev<=0)return {currentPrice:lm,originalPrice:null,discount:0,verified:false,reason:'invalid-price'};
  if(prev<=fc){
   if(fd<=1&&ld<=1)return {currentPrice:lm,originalPrice:null,discount:0,verified:true,reason:'no-discount'};
   return {currentPrice:lm,originalPrice:null,discount:0,verified:false,reason:'discount-math-mismatch'};
  }
  const calculated=((prev-fc)/prev)*100;
- if(!sameRate(calculated,fd)||!sameRate(calculated,ld))return {currentPrice:lm,originalPrice:null,discount:0,verified:false,reason:'discount-math-mismatch'};
+ if(!sameRate(calculated,fd)||!sameRate(calculated,ld)){
+  const liveVerified=verifyLiveAgainstFeedOriginal();
+  if(liveVerified)return liveVerified;
+  return {currentPrice:lm,originalPrice:null,discount:0,verified:false,reason:'discount-math-mismatch'};
+ }
  if(calculated<5||fd<5||ld<5)return {currentPrice:lm,originalPrice:null,discount:0,verified:true,reason:'no-discount'};
  // O percentual pode ser confiável para o menor preço mesmo com variações.
  // O preço anterior individual, porém, fica oculto quando não há um único preço.
- const hasVariants=modelCount(feed.model_ids)>1||modelCount(feed.model_names)>1||!sameMoney(lm,lx);
  return {currentPrice:lm,originalPrice:hasVariants?null:prev,discount:Math.round(ld*10)/10,verified:true,reason:'verified'};
 }
 /**

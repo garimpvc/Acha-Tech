@@ -18,6 +18,36 @@ describe('Validação isolada de preços e descontos do Feed FULL Shopee', () =>
     expect(result).toMatchObject({ originalPrice: 49.70, discount: 66, verified: true, reason: 'verified' });
   });
 
+  it('confirma desconto atual da API quando o sale_price do Feed está defasado, mas o preço anterior fecha a matemática', () => {
+    const result = verifyShopeeFeedPrices(
+      { price: '149.90', sale_price: '119.99', discount_percentage: 20, model_ids: '209622541329' },
+      { priceMin: '99.90', priceMax: '99.90', priceDiscountRate: 33 },
+    );
+    expect(result).toMatchObject({
+      currentPrice: 99.90,
+      originalPrice: 149.90,
+      discount: 33,
+      verified: true,
+      reason: 'verified-live-api',
+    });
+  });
+
+  it('mantém bloqueio quando a taxa da API não fecha com o preço anterior do Feed', () => {
+    const result = verifyShopeeFeedPrices(
+      { price: '149.90', sale_price: '119.99', discount_percentage: 20 },
+      { priceMin: '99.90', priceMax: '99.90', priceDiscountRate: 25 },
+    );
+    expect(result).toMatchObject({ originalPrice: null, discount: 0, verified: false, reason: 'live-price-mismatch' });
+  });
+
+  it('mostra percentual validado pela API, mas oculta preço anterior com variações', () => {
+    const result = verifyShopeeFeedPrices(
+      { price: '149.90', sale_price: '119.99', discount_percentage: 20, model_ids: '1,2' },
+      { priceMin: '99.90', priceMax: '109.90', priceDiscountRate: 33 },
+    );
+    expect(result).toMatchObject({ originalPrice: null, discount: 33, verified: true, reason: 'verified-live-api' });
+  });
+
   it('aceita percentual da API em formato decimal', () => {
     const result = verifyShopeeFeedPrices(
       { price: '100', sale_price: '80', discount_percentage: 20 },
