@@ -66,4 +66,29 @@ describe('prévia automática pelo link do Mercado Livre', () => {
  it('não solicita segundo link após HTTP 403 do encurtador',async()=>{const calls:string[]=[];await expect(prepareMercadoLivreLinkPreview('https://meli.la/2VdgeQr',async(url:string)=>{calls.push(url);return new Response(null,{status:403});})).rejects.toThrow('usando somente esse link');expect(calls).toEqual(['https://meli.la/2VdgeQr']);});
  it('não gera prévia quando API retorna 403',async()=>{await expect(prepareMercadoLivreLinkPreview('https://meli.la/2VdgeQr',makeFetcher(null,403))).rejects.toThrow('HTTP 403');});
  it('exige título e preço atual da API',async()=>{await expect(prepareMercadoLivreLinkPreview('https://meli.la/2VdgeQr',makeFetcher({id:'MLB123456',price:52.9}))).rejects.toThrow('não trouxe os campos esperados do anúncio');await expect(prepareMercadoLivreLinkPreview('https://meli.la/2VdgeQr',makeFetcher({id:'MLB123456',title:'Sem preço'}))).rejects.toThrow('preço atual válido');});
+ it('gera prévia de página social sem ID MLB usando apenas HTML público e mantém o link afiliado',async()=>{
+   const link='https://meli.la/1S67PwD';
+   const html=`<meta property="og:title" content="Patinete Infantil 3 Rodas Com Led Dobrável"><meta property="product:price:amount" content="56.90"><meta property="og:image" content="https://http2.mlstatic.com/patinete.webp"><div>"original_price":78.99</div><div>"sold_quantity":50000</div><div>4.6</div>`;
+   const calls:string[]=[];
+   const fetcher=async(url:string,init?:RequestInit)=>{
+     calls.push(url);
+     expect(init?.method).toBe('GET');
+     expect(init?.redirect).toBe('manual');
+     if(url===link)return new Response(null,{status:301,headers:{location:'https://www.mercadolivre.com.br/social/gg20261217125951384'}});
+     if(url==='https://www.mercadolivre.com.br/social/gg20261217125951384')return new Response(html,{status:200,headers:{'content-type':'text/html; charset=utf-8'}});
+     throw new Error('URL inesperada: '+url);
+   };
+   const preview=await prepareMercadoLivreLinkPreview(link,fetcher);
+   expect(preview).toMatchObject({name:'Patinete Infantil 3 Rodas Com Led Dobrável',price:56.9,originalPrice:78.99,sales:50000,niche:'infantil',image:'https://http2.mlstatic.com/patinete.webp',affiliateUrl:link,buttonUrl:link});
+   expect(preview.caption).toContain(link);
+   expect(preview.diagnostics?.join(' ')).toContain('sem ID MLB');
+   expect(calls).toEqual([link,'https://meli.la/1S67PwD','https://www.mercadolivre.com.br/social/gg20261217125951384']);
+ });
+ it('recusa redirecionamento social para domínio externo',async()=>{
+   const link='https://meli.la/1S67PwD';
+   const fetcher=async(url:string)=>url===link
+     ?new Response(null,{status:301,headers:{location:'https://example.com/steal'}})
+     :new Response(null,{status:200});
+   await expect(prepareMercadoLivreLinkPreview(link,fetcher)).rejects.toThrow('domínios oficiais permitidos');
+ });
 });
