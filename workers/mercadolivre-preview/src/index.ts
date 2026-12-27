@@ -767,7 +767,7 @@ export default {
 
       // Diagnóstico estritamente de leitura: URL fixa, sem parâmetro controlado pelo visitante,
       // sem HTML, sem cookies, sem impersonação de navegador e sem chamadas ao Telegram/API OAuth.
-      let current = new URL('https://meli.la/2VdgeQr');
+      let current = new URL('https://meli.la/1S67PwD');
       const hops: Array<{ status: number; host: string }> = [];
       const allowedHost = (hostname: string) => {
         const host = hostname.toLowerCase();
@@ -846,7 +846,7 @@ export default {
 
       return Response.json({
         ok: true,
-        target: 'https://meli.la/2VdgeQr',
+        target: 'https://meli.la/1S67PwD',
         outcome,
         hops,
         final_host: current.hostname.toLowerCase(),
