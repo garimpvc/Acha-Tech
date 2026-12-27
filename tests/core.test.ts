@@ -729,9 +729,9 @@ describe('Validação de preço e desconto Shopee', () => {
     expect(result).toMatchObject({ originalPrice: null, discount: 0, verified: false, reason: 'discount-math-mismatch' });
   });
 
-  it('não valida preço anterior quando há múltiplas variações no Feed', () => {
+  it('mantém desconto confirmado e oculta preço anterior quando há múltiplas variações no Feed', () => {
     const result = verifyShopeeFeedPrices(feed(100, 80, 20, { model_ids: '[1,2]' }), live(80, 80, 20));
-    expect(result).toMatchObject({ originalPrice: null, discount: 0, verified: false, reason: 'multiple-models' });
+    expect(result).toMatchObject({ originalPrice: null, discount: 20, verified: true, reason: 'verified' });
   });
 
   it('sem linha correspondente no Feed oculta percentual isolado da API', () => {

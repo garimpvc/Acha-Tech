@@ -43,9 +43,11 @@ export function resolveShopeeDisplayPrices(_liveDiscount: number, feed: Verified
 export function verifyShopeeFeedPrices(feed:ShopeeFeedPriceInput,live:ShopeeLivePriceInput):VerifiedShopeePrices {
  const fc=amount(feed.sale_price),prev=amount(feed.price),fd=percentage(feed.discount_percentage),lm=amount(live.priceMin),lx=amount(live.priceMax),ld=percentage(live.priceDiscountRate),current=lm??fc??0;
  if(fc===null||prev===null||fd===null||lm===null||lx===null||ld===null)return {currentPrice:current,originalPrice:null,discount:0,verified:false,reason:'invalid-price'};
- if(fc<=0||lm<=0||lx<=0)return {currentPrice:lm,originalPrice:null,discount:0,verified:false,reason:'invalid-price'};
- if(!sameMoney(fc,lm)||!sameMoney(fc,lx))return {currentPrice:lm,originalPrice:null,discount:0,verified:false,reason:'live-price-mismatch'};
- if(Math.max(modelCount(feed.model_ids),modelCount(feed.model_names))>1)return {currentPrice:lm,originalPrice:null,discount:0,verified:false,reason:'multiple-models'};
+ if(fc<=0||lm<=0||lx<=0||lx<lm)return {currentPrice:lm,originalPrice:null,discount:0,verified:false,reason:'invalid-price'};
+ // A API retorna uma faixa quando há variações. O menor preço precisa coincidir
+ // com o sale_price do Feed; exigir que o maior preço também seja igual bloqueava
+ // descontos válidos de produtos com tamanhos/cores diferentes.
+ if(!sameMoney(fc,lm))return {currentPrice:lm,originalPrice:null,discount:0,verified:false,reason:'live-price-mismatch'};
  if(!sameRate(fd,ld))return {currentPrice:lm,originalPrice:null,discount:0,verified:false,reason:'discount-mismatch'};
  if(prev<=0)return {currentPrice:lm,originalPrice:null,discount:0,verified:false,reason:'invalid-price'};
  if(prev<=fc){
@@ -55,9 +57,11 @@ export function verifyShopeeFeedPrices(feed:ShopeeFeedPriceInput,live:ShopeeLive
  const calculated=((prev-fc)/prev)*100;
  if(!sameRate(calculated,fd)||!sameRate(calculated,ld))return {currentPrice:lm,originalPrice:null,discount:0,verified:false,reason:'discount-math-mismatch'};
  if(calculated<5||fd<5||ld<5)return {currentPrice:lm,originalPrice:null,discount:0,verified:true,reason:'no-discount'};
- return {currentPrice:lm,originalPrice:prev,discount:ld,verified:true,reason:'verified'};
+ // O percentual pode ser confiável para o menor preço mesmo com variações.
+ // O preço anterior individual, porém, fica oculto quando não há um único preço.
+ const hasVariants=modelCount(feed.model_ids)>1||modelCount(feed.model_names)>1||!sameMoney(lm,lx);
+ return {currentPrice:lm,originalPrice:hasVariants?null:prev,discount:Math.round(ld*10)/10,verified:true,reason:'verified'};
 }
-
 /** A validade só existe após uma varredura completa do Feed. */
 export function resolveShopeeFeedSavedAt(scanComplete: boolean, nowIso: string): string | null {
  return scanComplete ? nowIso : null;
