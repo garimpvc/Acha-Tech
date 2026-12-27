@@ -14,8 +14,9 @@ describe('extração pública do Mercado Livre', () => {
       <html><head>
         <meta property="og:title" content="Patinete Infantil 3 Rodas LED | Mercado Livre">
         <meta property="product:price:amount" content="52.90">
-        <meta property="og:image" content="https://http2.mlstatic.com/D_NQ_NP_123.webp">
+        <meta property="og:image" content="https://http2.mlstatic.com/meli-plus-campaign.webp">
       </head><body>
+        <img src="https://http2.mlstatic.com/D_NQ_NP_123.webp" alt="Patinete Infantil 3 Rodas LED">
         <script type="application/ld+json">
           {"@type":"Product","name":"Patinete Infantil","offers":{"price":"52.90"},"aggregateRating":{"ratingValue":"4.6"}}
         </script>
@@ -74,6 +75,25 @@ it('usa título da página e entende vendas compactas em milhares e milhões', (
       .toBe('https://http2.mlstatic.com/D_NQ_NP_123456-MLB.webp');
   });
 
+  it('ignora banner Meli+ em og:image e não o envia como foto do produto', () => {
+    const html = `
+      <meta property="og:title" content="Patinete Infantil 3 Rodas Com Led Dobrável">
+      <meta property="og:image" content="https://http2.mlstatic.com/meli-plus-campaign.webp">
+      <img src="https://http2.mlstatic.com/banner-campaign.webp" alt="Meli+ por apenas R$ 74,90 por mês">
+    `;
+    expect(parseMercadoLivreProductHtml(html).image).toBeNull();
+  });
+
+  it('seleciona somente imagem com texto acessível correspondente ao produto', () => {
+    const html = `
+      <meta property="og:title" content="Patinete Infantil 3 Rodas Com Led Dobrável">
+      <meta property="og:image" content="https://http2.mlstatic.com/meli-plus-campaign.webp">
+      <img src="https://http2.mlstatic.com/banner.webp" alt="Meli+ assinatura">
+      <img src="https://http2.mlstatic.com/patinete.webp" alt="Patinete Infantil 3 Rodas">
+    `;
+    expect(parseMercadoLivreProductHtml(html).image).toBe('https://http2.mlstatic.com/patinete.webp');
+  });
+
   it('não aceita logo do Mercado Livre como foto do produto', () => {
     const html = `
       <meta property="og:title" content="Patinete infantil">
@@ -83,13 +103,13 @@ it('usa título da página e entende vendas compactas em milhares e milhões', (
   });
 
   it('aceita imagens oficiais e normaliza URLs HTTP da infraestrutura do Mercado Livre', () => {
-    const safe = parseMercadoLivreProductHtml('<meta property="og:title" content="Patinete infantil"><meta property="og:image" content="https://http2.mlstatic.com/D_NQ_NP_123.webp">');
+    const safe = parseMercadoLivreProductHtml('<meta property="og:title" content="Patinete infantil"><img alt="Patinete infantil" src="https://http2.mlstatic.com/D_NQ_NP_123.webp">');
     expect(safe.image).toBe('https://http2.mlstatic.com/D_NQ_NP_123.webp');
 
-    const external = parseMercadoLivreProductHtml('<meta property="og:title" content="Patinete infantil"><meta property="og:image" content="https://example.com/image.jpg">');
+    const external = parseMercadoLivreProductHtml('<meta property="og:title" content="Patinete infantil"><img alt="Patinete infantil" src="https://example.com/image.jpg">');
     expect(external.image).toBeNull();
 
-    const insecure = parseMercadoLivreProductHtml('<meta property="og:title" content="Patinete infantil"><meta property="og:image" content="http://http2.mlstatic.com/image.jpg">');
+    const insecure = parseMercadoLivreProductHtml('<meta property="og:title" content="Patinete infantil"><img alt="Patinete infantil" src="http://http2.mlstatic.com/image.jpg">');
     expect(insecure.image).toBe('https://http2.mlstatic.com/image.jpg');
   });
 
@@ -264,8 +284,10 @@ it('usa título da página e entende vendas compactas em milhares e milhões', (
   it('recupera imagem de URL oficial embutida em script e rejeita domínio externo', () => {
     const html = `
       <html><head><meta property="og:title" content="Patinete Infantil LED"></head>
-      <script>window.__DATA__ = {"picture":"https:\\/\\/http2.mlstatic.com\\/D_NQ_NP_987654-MLB.webp"}</script>
-      <img data-src="https://images.example/foto.webp">
+      <script type="application/json">
+        {"item":{"id":"MLB123456","title":"Patinete Infantil LED","price":52.9,"image":"https://http2.mlstatic.com/D_NQ_NP_987654-MLB.webp"}}
+      </script>
+      <img data-src="https://images.example/foto.webp" alt="Patinete infantil LED">
       </html>`;
     expect(parseMercadoLivreProductHtml(html).image)
       .toBe('https://http2.mlstatic.com/D_NQ_NP_987654-MLB.webp');
