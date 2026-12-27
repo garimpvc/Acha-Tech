@@ -151,6 +151,16 @@ describe('Shopee', () => {
     expect(calls).toBe(0);
   });
 
+  it('mantém a consulta por itemId numérico válido', async () => {
+    let body = '';
+    const client = new ShopeeClient('1', '2', async (_url, init) => {
+      body = String(init!.body);
+      return new Response(JSON.stringify({ data: { productOfferV2: { nodes: [] } } }));
+    });
+    await client.productOffers({ itemId: '123456789' });
+    expect(body).toContain('itemId: 123456789');
+  });
+
   it('limpa subIds para o formato aceito', async () => {
     let body = '';
     const client = new ShopeeClient('1', '2', async (_u, init) => {
