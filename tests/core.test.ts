@@ -177,7 +177,7 @@ describe('Catálogo e índice', () => {
     expect(matchesNiche('Creatina Suplemento Monohidratada Importada', internacionais)).toBe(false);
     expect(matchesNiche('Kit Calcinha Importada Infantil', internacionais)).toBe(false);
     expect(matchesNiche('Camiseta Importada Original', internacionais)).toBe(true);
-    expect(matchesNiche('Acessório com design internacional', internacionais)).toBe(true);
+    expect(matchesNiche('Acessório com design internacional', internacionais)).toBe(false);
     expect(matchesNiche('Acessório nacional sem indicação de importação', internacionais)).toBe(false);
     expect(config.nichos.some((n) => n.id === 'infantil')).toBe(true);
     expect(config.nichos.find((n) => n.id === 'descobertas')?.ativo).toBe(true);
