@@ -317,7 +317,7 @@ async function postShopee(
       ) ? state.shopeeFeed?.cache ?? null : null;
       const audit = await auditCachedShopeeItemPrice(shopee, feedCache, p.itemId, p.shopId, now, config.catalogo.atualizarACadaHoras);
       let verified = audit.verification;
-      let verificationSource = verified?.verified ? 'feed+api' : 'nenhuma';
+      let verificationSource = verified?.reason === 'verified-live-api-rate' ? 'api-oferta-exata' : verified?.verified ? 'feed+api' : 'nenhuma';
 
       // Quando a linha não existe ou diverge, tenta a página oficial do produto.
       // O preço anterior só é aceito se a taxa da API fechar matematicamente.
