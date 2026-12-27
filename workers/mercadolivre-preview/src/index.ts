@@ -593,7 +593,7 @@ small{color:#64748b;display:block;margin-top:16px;line-height:1.45}
 <button class="secondary" id="check" type="button">Verificar webhook atual</button>
 <button class="secondary" id="diagnose" type="button">Diagnosticar configuração do Preview</button>
 <button class="secondary" id="shortlink" type="button">Testar redirecionamento meli.la</button>
-<button class="secondary" id="socialpage" type="button">Testar conteúdo público da página social</button>
+<button class="secondary" id="socialpage" type="button">Testar conteúdo público do destino do link</button>
 <button id="configure" type="button">Configurar webhook nesta versão</button>
 <div id="result" role="status" aria-live="polite">O segredo é enviado somente a este Worker, pelo cabeçalho HTTPS. Ele não é salvo nesta página nem colocado no endereço.</div>
 <small>Ao configurar, o bot passará a receber mensagens nesta versão de teste. Para voltar à produção, será necessário configurar novamente o webhook de produção.</small>
@@ -616,7 +616,7 @@ async function call(path,method){
   if(!response.ok||!data.ok)throw new Error(data.error||('Falha HTTP '+response.status));
   if(path==='/setup')result.textContent='Webhook configurado com sucesso para:\\n'+data.webhook+'\\n\\nAgora o bot está apontado para esta versão de prévia.';
    else if(path==='/diagnostics/config')result.textContent='Diagnóstico do Preview (nenhum segredo é exibido):\\nWEBHOOK_SECRET presente: '+data.webhook_secret.present+'\\nComprimento: '+data.webhook_secret.length+'\\nFormato válido: '+data.webhook_secret.format_valid+'\\nCaracteres fora do padrão: '+data.webhook_secret.invalid_character_count+'\\nCódigos dos caracteres inválidos: '+(data.webhook_secret.invalid_character_codepoints.length?data.webhook_secret.invalid_character_codepoints.join(', '):'nenhum')+'\\nEspaço no início/fim: '+data.webhook_secret.has_leading_or_trailing_whitespace+'\\nFormato válido após remover espaços externos: '+data.webhook_secret.trimmed_format_valid+'\\nToken do Telegram presente: '+data.telegram_bot_token_present+'\\n\\nOAuth: \\nClient ID presente: '+data.oauth.client_id_present+'\\nClient Secret presente: '+data.oauth.client_secret_present+'\\nRedirect URI presente: '+data.oauth.redirect_uri_present+'\\nRedirect URI válida: '+data.oauth.redirect_uri_valid+'\\nPKCE habilitado: '+data.oauth.pkce_enabled+'\\nKV disponível: '+data.oauth.kv_binding_present;
-  else if(path==='/diagnostics/shortlink')result.textContent='Diagnóstico do link curto (somente leitura):\\n'+JSON.stringify(data,null,2);\n  else if(path==='/diagnostics/social-page')result.textContent='Diagnóstico da página social (somente leitura):\\n'+JSON.stringify(data,null,2);\n  else result.textContent='Webhook atual:\\n'+(data.webhook||'(nenhum)')+'\\nAtualizações pendentes: '+data.pending_update_count+'\\nÚltimo erro: '+(data.last_error_message||'nenhum');
+  else if(path==='/diagnostics/shortlink')result.textContent='Diagnóstico do link curto (somente leitura):\\n'+JSON.stringify(data,null,2);\n  else if(path==='/diagnostics/social-page')result.textContent='Diagnóstico do destino público (somente leitura):\\n'+JSON.stringify(data,null,2);\n  else result.textContent='Webhook atual:\\n'+(data.webhook||'(nenhum)')+'\\nAtualizações pendentes: '+data.pending_update_count+'\\nÚltimo erro: '+(data.last_error_message||'nenhum');
  }catch(error){result.textContent='Não foi possível concluir: '+(error.message||'erro desconhecido')}
  finally{check.disabled=false;diagnose.disabled=false;shortlink.disabled=false;socialpage.disabled=false;configure.disabled=false;secret.value=''}
 }
@@ -869,65 +869,77 @@ export default {
         return Response.json({ ok: false, code: 'SETUP_SECRET_MISMATCH' }, { status: 401, headers });
       }
 
-      // Uma única leitura pública da página social exata já identificada no redirect.
-      // Sem cookies, sessão, impersonação de navegador, links arbitrários ou chamadas de publicação.
-      const pageUrl = 'https://www.mercadolivre.com.br/social/gg20261217125951384';
+      // Resolve o link curto correto e, se houver uma página final HTML do Mercado Livre,
+      // lê somente os metadados públicos. Sem cookies, sessão, impersonação ou publicação.
+      const allowedHost = (hostname: string) => {
+        const host = hostname.toLowerCase();
+        return host === 'meli.la' || host === 'mercadolivre.com.br' || host.endsWith('.mercadolivre.com.br');
+      };
+      let current = new URL('https://meli.la/1S67PwD');
+      const hops: Array<{ status: number; host: string }> = [];
       try {
-        const response = await fetch(pageUrl, {
-          method: 'GET',
-          redirect: 'manual',
-          headers: { accept: 'text/html' },
-          signal: AbortSignal.timeout(12000),
-        });
-        const location = response.headers.get('location');
-        if ([301, 302, 303, 307, 308].includes(response.status)) {
-          let redirectHost: string | null = null;
-          if (location) {
-            try {
-              const next = new URL(location, pageUrl);
-              if (next.protocol === 'https:' &&
-                  (next.hostname === 'mercadolivre.com.br' || next.hostname.endsWith('.mercadolivre.com.br')) &&
-                  (!next.port || next.port === '443') && !next.username && !next.password) {
-                redirectHost = next.hostname.toLowerCase();
-              }
-            } catch { /* não expor destino inválido */ }
+        let response: Response | null = null;
+        for (let hop = 0; hop <= 5; hop++) {
+          if (current.protocol !== 'https:' || !allowedHost(current.hostname) ||
+              (current.port && current.port !== '443') || current.username || current.password) {
+            return Response.json({ ok: true, outcome: 'unsafe_redirect', hops, final_host: current.hostname }, { headers });
           }
-          return Response.json({
-            ok: true, outcome: 'social_page_redirect',
-            status: response.status, redirect_host: redirectHost,
-            note: 'A página social redirecionou; nenhum destino externo foi seguido.',
-          }, { headers });
+          response = await fetch(current.toString(), {
+            method: 'GET',
+            redirect: 'manual',
+            headers: { accept: 'text/html' },
+            signal: AbortSignal.timeout(12000),
+          });
+          hops.push({ status: response.status, host: current.hostname.toLowerCase() });
+          if ([301, 302, 303, 307, 308].includes(response.status)) {
+            const location = response.headers.get('location');
+            if (!location) return Response.json({ ok: true, outcome: 'redirect_without_location', hops }, { headers });
+            if (hop === 5) return Response.json({ ok: true, outcome: 'max_redirects', hops }, { headers });
+            const next = new URL(location, current);
+            if (next.protocol !== 'https:' || !allowedHost(next.hostname) ||
+                (next.port && next.port !== '443') || next.username || next.password) {
+              return Response.json({ ok: true, outcome: 'unsafe_redirect', hops }, { headers });
+            }
+            current = next;
+            continue;
+          }
+          break;
         }
+
+        if (!response) return Response.json({ ok: true, outcome: 'network_error', hops }, { headers });
+        const itemMatch = (current.pathname + current.search).match(/\\bMLB-?(\\d{6,})\\b/i);
+        const itemId = itemMatch ? 'MLB' + itemMatch[1] : null;
         if (!response.ok) {
           return Response.json({
-            ok: true, outcome: 'social_page_http_error', status: response.status,
-            content_type: response.headers.get('content-type'),
+            ok: true, outcome: response.status === 403 ? 'http_403' : 'http_error',
+            status: response.status, final_host: current.hostname.toLowerCase(),
+            final_path: current.pathname, item_id: itemId, hops,
           }, { headers });
         }
         const contentType = response.headers.get('content-type') ?? '';
         if (!contentType.toLowerCase().includes('text/html')) {
-          return Response.json({ ok: true, outcome: 'unexpected_content_type', content_type: contentType }, { headers });
+          return Response.json({
+            ok: true, outcome: 'unexpected_content_type', status: response.status,
+            content_type: contentType, final_host: current.hostname.toLowerCase(),
+            final_path: current.pathname, item_id: itemId, hops,
+          }, { headers });
         }
         const declaredLength = Number(response.headers.get('content-length') ?? 0);
-        if (declaredLength > 2_000_000) {
-          return Response.json({ ok: true, outcome: 'page_too_large', content_length: declaredLength }, { headers });
-        }
+        if (declaredLength > 2_000_000) return Response.json({ ok: true, outcome: 'page_too_large', content_length: declaredLength, hops }, { headers });
         const html = await response.text();
-        if (new TextEncoder().encode(html).byteLength > 2_000_000) {
-          return Response.json({ ok: true, outcome: 'page_too_large' }, { headers });
-        }
-        const ids = [...new Set([...html.matchAll(/\bMLB-?(\d{6,})\b/gi)].map(match => 'MLB' + match[1]))].slice(0, 30);
+        const htmlBytes = new TextEncoder().encode(html).byteLength;
+        if (htmlBytes > 2_000_000) return Response.json({ ok: true, outcome: 'page_too_large', html_bytes: htmlBytes, hops }, { headers });
+        const ids = [...new Set([...html.matchAll(/\\bMLB-?(\\d{6,})\\b/gi)].map(match => 'MLB' + match[1]))].slice(0, 30);
         let parsedProduct: ReturnType<typeof parseMercadoLivreProductHtml> | null = null;
         let parserError: string | null = null;
         try { parsedProduct = parseMercadoLivreProductHtml(html); }
         catch (error) { parserError = error instanceof Error ? error.message : 'parser_error'; }
         return Response.json({
           ok: true,
-          outcome: ids.length ? 'item_ids_found_in_social_html' : parsedProduct ? 'product_metadata_found_without_item_id' : 'no_product_metadata_found',
-          status: response.status,
-          content_type: contentType,
-          html_bytes: new TextEncoder().encode(html).byteLength,
-          item_ids: ids,
+          outcome: itemId || ids.length ? 'item_ids_found_in_public_page' : parsedProduct ? 'product_metadata_found_without_item_id' : 'no_product_metadata_found',
+          status: response.status, content_type: contentType, html_bytes: htmlBytes,
+          final_host: current.hostname.toLowerCase(), final_path: current.pathname,
+          hops, item_ids: [...new Set([...(itemId ? [itemId] : []), ...ids])].slice(0, 30),
           parsed_product: parsedProduct ? {
             name: parsedProduct.name, price: parsedProduct.price,
             original_price: parsedProduct.originalPrice, rating: parsedProduct.rating,
@@ -935,14 +947,12 @@ export default {
             niche: parsedProduct.niche,
           } : null,
           parser_error: parserError,
-          note: 'Leitura única da página pública exata; HTML não é armazenado nem exibido. Nenhum cookie, sessão, API de afiliados, Telegram ou publicação foi usado.',
+          note: 'Link curto e destino público consultados com GET simples; HTML não é armazenado nem exibido. Nenhum cookie, sessão, API de afiliados, Telegram ou publicação foi usado.',
         }, { headers });
       } catch (error) {
         const timedOut = error instanceof Error && /timeout|abort/i.test(error.name + ' ' + error.message);
-        return Response.json({
-          ok: true, outcome: timedOut ? 'timeout' : 'network_error',
-          note: 'Não foi possível obter a página pública por uma requisição simples.',
-        }, { headers });
+        return Response.json({ ok: true, outcome: timedOut ? 'timeout' : 'network_error', hops,
+          note: 'Não foi possível obter o destino público por requisições simples.' }, { headers });
       }
     }
 
