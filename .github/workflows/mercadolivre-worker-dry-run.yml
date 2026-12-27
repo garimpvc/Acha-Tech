@@ -43,3 +43,34 @@ jobs:
         run: npm ci
       - name: Validar bundle Cloudflare (dry-run)
         run: npx --yes wrangler@4 deploy --dry-run --config workers/mercadolivre-preview/wrangler.toml
+
+      - name: Verificar se o endpoint protegido já chegou ao Preview
+        shell: bash
+        run: |
+          set -euo pipefail
+          url="https://feature-ml-oauth-integration-garimpei-ml-preview.marinagp2012.workers.dev/diagnostics/shortlink"
+          for attempt in $(seq 1 12); do
+            status="$(curl --silent --show-error --output /tmp/ml-preview-probe.txt --write-out '%{http_code}' --max-time 15 "$url" || true)"
+            case "$status" in
+              401)
+                echo "Preview atualizado: rota existe e SETUP_SECRET está vinculado; autenticação exigida."
+                exit 0
+                ;;
+              503)
+                echo "::warning::Rota encontrada, mas SETUP_SECRET não está vinculado a este Preview."
+                exit 0
+                ;;
+              403|302)
+                echo "::warning::Acesso ao Preview está protegido antes de chegar à rota (HTTP $status)."
+                exit 0
+                ;;
+              404)
+                echo "Tentativa $attempt/12: rota ainda não encontrada no Preview (HTTP 404)."
+                ;;
+              *)
+                echo "Tentativa $attempt/12: resposta HTTP $status."
+                ;;
+            esac
+            sleep 10
+          done
+          echo "::warning::Não foi possível confirmar a atualização do Worker Preview; nenhuma publicação foi realizada."
