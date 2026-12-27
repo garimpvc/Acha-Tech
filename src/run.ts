@@ -11,7 +11,7 @@ import { buildCaption, escapeHtml, pickHook } from './copy.ts';
 import { downloadImage, renderCard } from './card.ts';
 import { enrichShopee } from './shopeelink.ts';
 import { readShopeeFeedBatch, auditCachedShopeeItemPrice } from './shopee-feed-reader.ts';
-import { isShopeeFeedCacheFresh, resolveShopeeDisplayPrices, resolveShopeeFeedSavedAt, resetShopeeDisplayPrices, shopeeAuditLogLevel } from './shopee-feed-pricing.ts';
+import { isShopeeFeedCacheFresh, resolveShopeeDisplayPrices, resolveShopeeFeedSavedAt, resetShopeeDisplayPrices, shopeeAuditLogLevel, verifyShopeeProductPagePrice } from './shopee-feed-pricing.ts';
 import { makeShopeeCatalogKey } from './shopee-feed-scan.ts';
 import { APP_TAG, fetchReport } from './reports.ts';
 import { handleUpdates, ownerOf, reportText } from './bot.ts';
@@ -303,8 +303,9 @@ async function postShopee(
     return null;
   }
 
-  // Preserva o percentual normalizado da API ao vivo antes de zerar campos não verificados.
-  // Ele só pode ser exibido no fallback quando o Feed não tem uma linha correspondente.
+  // Preserva os valores da API ao vivo; nenhum percentual é exibido sem preço anterior confirmado.
+  const liveCurrentPrice = p.price;
+  const liveDiscountRate = p.discount;
   resetShopeeDisplayPrices(p);
   if (shopee && p.shopId) {
     try {
@@ -315,20 +316,36 @@ async function postShopee(
         config.catalogo.atualizarACadaHoras,
       ) ? state.shopeeFeed?.cache ?? null : null;
       const audit = await auditCachedShopeeItemPrice(shopee, feedCache, p.itemId, p.shopId, now, config.catalogo.atualizarACadaHoras);
-      const verified = audit.verification;
-      // Sem linha correspondente no Feed, ou sem confirmação completa, não anuncia desconto.
-      const displayPrices = audit.status === 'feed-not-found'
-        ? resolveShopeeDisplayPrices(0, null)
-        : verified
-          ? resolveShopeeDisplayPrices(p.discount, verified)
-          : { originalPrice: null, discount: 0 };
-      if (verified) p.price = verified.currentPrice;
+      let verified = audit.verification;
+      let verificationSource = verified?.verified ? 'feed+api' : 'nenhuma';
+
+      // Quando a linha não existe ou diverge, tenta a página oficial do produto.
+      // O preço anterior só é aceito se a taxa da API fechar matematicamente.
+      if (!verified?.verified && liveCurrentPrice !== null && liveDiscountRate >= 5) {
+        const page = await enrichShopee(p.productLink, fetcher, liveCurrentPrice, liveDiscountRate);
+        const hasVariants = p.priceMax !== null && Math.abs(p.priceMax - liveCurrentPrice) > 0.01;
+        const pageVerification = verifyShopeeProductPagePrice(
+          liveCurrentPrice,
+          page.originalPrice,
+          liveDiscountRate,
+          hasVariants,
+        );
+        if (pageVerification.verified) {
+          verified = pageVerification;
+          verificationSource = 'pagina-oficial+api';
+        }
+      }
+
+      const displayPrices = verified?.verified
+        ? resolveShopeeDisplayPrices(liveDiscountRate, verified)
+        : { originalPrice: null, discount: 0 };
+      if (verified?.verified) p.price = verified.currentPrice;
       p.originalPrice = displayPrices.originalPrice;
       p.discount = displayPrices.discount;
       log(
         state,
         shopeeAuditLogLevel(verified?.verified),
-        `Auditoria de preço Shopee ${p.itemId}/${p.shopId}: status=${audit.status}; API=${JSON.stringify(audit.live)}; Feed=${JSON.stringify(audit.feed)}; validação=${verified?.reason ?? 'not-verified'}; preço anterior exibido=${p.originalPrice ?? 'não'}; desconto exibido=${p.discount}%.`,
+        `Auditoria de preço Shopee ${p.itemId}/${p.shopId}: status=${audit.status}; fonte=${verificationSource}; API=${JSON.stringify(audit.live)}; Feed=${JSON.stringify(audit.feed)}; validação=${verified?.reason ?? 'not-verified'}; preço anterior exibido=${p.originalPrice ?? 'não'}; desconto exibido=${p.discount}%.`,
         now,
       );
     } catch (e) {
