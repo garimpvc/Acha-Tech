@@ -500,6 +500,19 @@ describe('Agendador', () => {
     expect(pickCandidates(s, config, now, 1, 'geral')).toHaveLength(0);
   });
 
+  it('só seleciona produtos automáticos que já têm linha correspondente no Feed', () => {
+    const s = ready();
+    const now = at('2026-11-08T15:00:00Z');
+    s.catalog.products = [
+      product({ id: 'shopee:sem-feed', itemId: '100', shopId: '900', niche: 'organizacao', index: 99 }),
+      product({ id: 'shopee:com-feed', itemId: '200', shopId: '901', niche: 'organizacao', index: 80 }),
+    ];
+    const eligible = new Set(['200:901']);
+    expect(pickCandidates(s, config, now, 1, 'geral', eligible).map((x) => x.kind === 'shopee' ? x.product.id : x.item.id))
+      .toEqual(['shopee:com-feed']);
+    expect(pickCandidates(s, config, now, 1, 'geral', new Set())).toHaveLength(0);
+  });
+
   it('mantém agendas e catálogo separados entre Geral e Infantil', () => {
     const s = ready();
     s.telegram.infantilChannelId = -200;
