@@ -296,8 +296,8 @@ function findProductObjects(html: string): Record<string, unknown>[] {
       // concretos de produto evita confundir recomendações/textos genéricos.
       const looksLikeProduct = type === 'Product' ||
         (Array.isArray(type) && type.includes('Product')) ||
-        ((id !== undefined || productUrl !== undefined) &&
-          typeof (item.title ?? item.name) === 'string' && hasProductData);
+        (typeof (item.title ?? item.name) === 'string' && hasProductData &&
+          (id !== undefined || productUrl !== undefined || item.price !== undefined));
       if (looksLikeProduct) candidates.push(item);
     }
   }
