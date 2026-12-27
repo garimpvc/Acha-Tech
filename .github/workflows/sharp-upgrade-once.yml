@@ -35,7 +35,7 @@ jobs:
         run: npm run test:ml-oauth-state
       - name: Smoke test da arte usada pela Shopee
         run: |
-          npx tsx -e 'import sharp from "sharp"; import { renderCard } from "./src/card.ts"; const image = await renderCard({brand:"Garimpei pra Você",brandColor:"#2563EB",name:"Produto de teste",price:29.9,image:null}); const metadata = await sharp(image).metadata(); if (metadata.format !== "jpeg" || metadata.width !== 1080 || metadata.height !== 1350) throw new Error(JSON.stringify(metadata)); console.log(JSON.stringify({format:metadata.format,width:metadata.width,height:metadata.height,bytes:image.length}));'
+          npx tsx -e 'import sharp from "sharp"; import { renderCard } from "./src/card.ts"; void (async () => { const image = await renderCard({brand:"Garimpei pra Você",brandColor:"#2563EB",name:"Produto de teste",price:29.9,image:null}); const metadata = await sharp(image).metadata(); if (metadata.format !== "jpeg" || metadata.width !== 1080 || metadata.height !== 1350) throw new Error(JSON.stringify(metadata)); console.log(JSON.stringify({format:metadata.format,width:metadata.width,height:metadata.height,bytes:image.length})); })();'
       - name: Auditoria sem vulnerabilidades altas
         run: npm audit --audit-level=high
       - name: Suíte completa (diagnóstico; falhas preexistentes não bloqueiam o ajuste)
