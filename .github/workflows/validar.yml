@@ -4,7 +4,7 @@ on:
   push:
     branches: [main, feature/ml-oauth-integration]
   pull_request:
-    branches: [main, feature/ml-preview-current-main]
+    branches: [main, feature/ml-preview-current-main, feature/ml-oauth-integration]
   workflow_dispatch:
 
 permissions:
@@ -13,7 +13,7 @@ permissions:
 jobs:
   validar:
     # A branch do Mercado Livre tem validação própria; não executar a suíte compartilhada da Shopee nela.
-    if: github.ref != 'refs/heads/feature/ml-oauth-integration' && (github.event_name != 'pull_request' || github.event.pull_request.head.ref != 'feature/ml-oauth-integration')
+    if: github.ref != 'refs/heads/feature/ml-oauth-integration' && (github.event_name != 'pull_request' || (github.event.pull_request.head.ref != 'feature/ml-oauth-integration' && github.event.pull_request.base.ref != 'feature/ml-oauth-integration'))
     runs-on: ubuntu-latest
     steps:
       - name: Baixar o código
