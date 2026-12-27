@@ -117,6 +117,38 @@ function firstNumber(html: string, patterns: RegExp[]): number | null {
   return null;
 }
 
+/** Lê valores associados a componentes visuais identificados por uma classe específica. */
+function moneyAmountFromClass(html: string, classPattern: RegExp): number | null {
+  for (const match of html.matchAll(/<[a-z][\\w:-]*\\b[^>]*>/gi)) {
+    const attrs = attributes(match[0]);
+    if (!classPattern.test(attrs.class ?? '')) continue;
+    const offset = match.index ?? 0;
+    const fragment = html.slice(offset, offset + 1600);
+    const fraction = fragment.match(/class=["'][^"']*andes-money-amount__fraction[^"']*["'][^>]*>([\\d.]+)<\\/span>/i)?.[1];
+    if (!fraction) continue;
+    const cents = fragment.match(/class=["'][^"']*andes-money-amount__cents[^"']*["'][^>]*>(\\d{1,2})<\\/span>/i)?.[1];
+    const amount = numeric(fraction + (cents ? ',' + cents : ''));
+    if (amount !== null) return amount;
+  }
+  return null;
+}
+
+/** Lê a nota somente de elementos de avaliação, evitando confundir contagem de reviews com estrelas. */
+function ratingFromHtmlClass(html: string): number | null {
+  const ratingClass = /(?:ui-pdp-reviews__rating__average|ui-pdp-review__rating|rating-average|ratingValue)/i;
+  for (const match of html.matchAll(/<[a-z][\\w:-]*\\b[^>]*>/gi)) {
+    const attrs = attributes(match[0]);
+    if (!ratingClass.test(attrs.class ?? '') && attrs.itemprop?.toLowerCase() !== 'ratingvalue') continue;
+    const offset = match.index ?? 0;
+    const fragment = decode(html.slice(offset, offset + 400).replace(/<[^>]*>/g, ' '));
+    const value = fragment.match(/(?:^|\\s)([0-5](?:[.,]\\d{1,2})?)(?=\\s|$)/)?.[1];
+    if (!value) continue;
+    const parsed = Number(value.replace(',', '.'));
+    if (Number.isFinite(parsed) && parsed >= 0 && parsed <= 5) return parsed;
+  }
+  return null;
+}
+
 function safeProductImage(value: unknown): string | null {
   const candidate = typeof value === 'string'
     ? value
@@ -321,10 +353,12 @@ export function parseMercadoLivreProductHtml(html: string): MercadoLivreProductD
       item.priceBeforeDiscount ?? item.price_without_discount ?? item.priceWithoutDiscount ??
       item.base_price ?? item.basePrice ?? item.old_price ?? item.oldPrice)
   ).find(value => value !== null) ?? null;
-  const originalRaw = originalState ?? firstNumber(html, [
-    /["'](?:original_price|originalPrice|price_before_discount|priceBeforeDiscount|price_without_discount|priceWithoutDiscount|base_price|basePrice|old_price|oldPrice)["']\s*:\s*["']?([\d.,]+)/i,
-    /(?:preço\s+original|preço\s+sem\s+desconto)[^\d]{0,50}(\d[\d.,]*[,\.]\d{2})/i,
-  ]);
+  const originalRaw = originalState ??
+    moneyAmountFromClass(html, /andes-money-amount--previous/i) ??
+    firstNumber(html, [
+      /["'](?:original_price|originalPrice|price_before_discount|priceBeforeDiscount|price_without_discount|priceWithoutDiscount|base_price|basePrice|old_price|oldPrice)["']\\s*:\\s*["']?([\\d.,]+)/i,
+      /(?:preço\\s+original|preço\\s+sem\\s+desconto)[^\\d]{0,50}(\\d[\\d.,]*[,\\.]\\d{2})/i,
+    ]);
   const originalPrice = price !== null && originalRaw !== null
     ? [originalRaw, originalRaw / 100, originalRaw / 1000, originalRaw / 100000]
         .map(value => Math.round(value * 100) / 100)
@@ -334,7 +368,8 @@ export function parseMercadoLivreProductHtml(html: string): MercadoLivreProductD
 
   const ratingState = stateProducts.map(item => nestedNumber(item.rating ?? item.rating_average ?? item.ratingAverage))
     .find(value => value !== null) ?? null;
-  const rating = numeric(meta(html, 'product:rating:average') ?? meta(html, 'rating') ?? aggregate?.ratingValue) ?? ratingState;
+  const rating = numeric(meta(html, 'product:rating:average') ?? meta(html, 'rating') ?? aggregate?.ratingValue) ??
+    ratingState ?? ratingFromHtmlClass(html);
   const soldRaw = html.match(/["'](?:sold_quantity|soldQuantity|sales|total_sold)["']\s*:\s*["']?(\d+)/i)?.[1];
   const soldLabel = html.match(/([\d.,]+)\s*(mil|milhão|milhões)?\s+vendidos/i);
   const salesLabelNumber = soldLabel
