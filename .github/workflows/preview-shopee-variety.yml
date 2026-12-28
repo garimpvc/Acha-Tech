@@ -8,15 +8,14 @@ on:
         required: true
         default: "feature/shopee-variety-discovery"
         type: string
-  pull_request:
-    branches:
-      - main
-    types:
-      - synchronize
-      - reopened
 
 permissions:
   contents: read
+
+# Evita chamadas reais concorrentes à API de afiliados durante atualizações de PR.
+concurrency:
+  group: shopee-live-api-preview
+  cancel-in-progress: false
 
 jobs:
   discover:
@@ -26,7 +25,7 @@ jobs:
       - name: Baixar código da branch informada
         uses: actions/checkout@v4
         with:
-          ref: ${{ inputs.target_branch || github.event.pull_request.head.ref }}
+          ref: ${{ inputs.target_branch || github.ref_name }}
       - name: Configurar Node.js
         uses: actions/setup-node@v4
         with:
