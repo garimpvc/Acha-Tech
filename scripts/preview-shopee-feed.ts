@@ -152,8 +152,16 @@ for (let index = 0; index < candidates.length; index++) {
       hidden++;
       console.log(`PREÇO ANTERIOR OCULTO: itemId ${item.itemId}; motivo: ${result.reason}; preço atual consultado: R$ ${result.currentPrice.toFixed(2)}.`);
     }
-  } catch {
+  } catch (error) {
     apiErrors++;
+    const errorCode = typeof error === 'object' && error !== null && 'code' in error
+      ? Number(error.code)
+      : null;
+    if (errorCode === 10030) {
+      hidden += candidates.length - index;
+      console.log(`LIMITE DA API SHOPEE ATINGIDO no candidato ${index + 1}; interrompendo as consultas restantes para preservar a cota. Preços não verificados permanecem ocultos.`);
+      break;
+    }
     hidden++;
     console.log(`CONSULTA INDISPONÍVEL: itemId ${item.itemId}; preço anterior e desconto permanecem ocultos.`);
   }
