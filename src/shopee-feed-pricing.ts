@@ -35,10 +35,15 @@ export function isShopeeFeedCacheFresh(savedAt: string | null | undefined, now: 
 export function shouldAttemptShopeeProductPagePriceFallback(input: {
   feedPresent: boolean;
   liveOfferPresent: boolean;
+  liveOfferVerified: boolean;
   auditStatus: string;
 }): boolean {
-  if (input.feedPresent || !input.liveOfferPresent) return false;
-  return ['verified-live-api-rate', 'feed-not-found', 'feed-row-stale'].includes(input.auditStatus);
+  // A página nunca pode "resgatar" uma oferta cuja própria API não foi validada.
+  // Sem Feed, o único status admissível é o da oferta exata validada ao vivo.
+  return !input.feedPresent
+    && input.liveOfferPresent
+    && input.liveOfferVerified
+    && input.auditStatus === 'verified-live-api-rate';
 }
 
 /**
