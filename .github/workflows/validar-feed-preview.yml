@@ -3,11 +3,14 @@ name: Validar prévia de preço Shopee (somente leitura)
 
 on:
   workflow_dispatch:
+  push:
+    branches:
+      - fix/shopee-original-price-fallback-20261228
 
 permissions:
   contents: read
 
-# Consultas reais à Shopee são manuais para não consumir cota em cada commit/PR.
+# Consultas reais à Shopee são serializadas para não concorrer pela cota.
 concurrency:
   group: shopee-live-api-preview
   cancel-in-progress: false
