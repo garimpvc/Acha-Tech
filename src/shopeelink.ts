@@ -140,7 +140,7 @@ export async function enrichShopee(link: string, fetcher: FetchLike = fetch, cur
     });
     const finalUrl = res.url || link;
     const html = res.ok ? (await res.text()).slice(0, 600_000) : '';
-    const og = meta(html, 'og:title')?.replace(/\\s*\\|\\s*Shopee Brasil.*$/i, '').trim() || null;
+    const og = meta(html, 'og:title')?.replace(/\s*\|\s*Shopee Brasil.*$/i, '').trim() || null;
     const title = og && !/^shopee/i.test(og) ? og : nameFromShopeeUrl(finalUrl);
     const itemId = itemIdFromShopee(finalUrl, html);
     const image = meta(html, 'og:image');
