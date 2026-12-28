@@ -28,6 +28,25 @@ export function isShopeeFeedCacheFresh(savedAt: string | null | undefined, now: 
 }
 
 /**
+ * O fallback HTML só pode preencher preço anterior quando não há linha de Feed
+ * para confrontar. Se existe uma linha, qualquer divergência explícita bloqueia
+ * a página como fonte alternativa. Também exigimos uma oferta exata ao vivo.
+ */
+export function shouldAttemptShopeeProductPagePriceFallback(input: {
+  feedPresent: boolean;
+  liveOfferPresent: boolean;
+  liveOfferVerified: boolean;
+  auditStatus: string;
+}): boolean {
+  // A página nunca pode "resgatar" uma oferta cuja própria API não foi validada.
+  // Sem Feed, o único status admissível é o da oferta exata validada ao vivo.
+  return !input.feedPresent
+    && input.liveOfferPresent
+    && input.liveOfferVerified
+    && input.auditStatus === 'verified-live-api-rate';
+}
+
+/**
  * Valida a taxa oficial da oferta exata retornada pela API de afiliados.
  * Sem Feed não há preço anterior confiável, então valida apenas preço atual/faixa
  * e a taxa oficial; nunca inventa nem exibe preço anterior.

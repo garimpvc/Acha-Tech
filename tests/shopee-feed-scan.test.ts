@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { makeShopeeCatalogKey, parseShopeeFeedRow, planShopeeFeedScan } from '../src/shopee-feed-scan.ts';
+import { extractShopeeShopId, makeShopeeCatalogKey, parseShopeeFeedRow, planShopeeFeedScan } from '../src/shopee-feed-scan.ts';
 
 describe('planShopeeFeedScan', () => {
   it('inicia um feed novo no offset zero em fatias limitadas', () => {
@@ -91,6 +91,31 @@ describe('parseShopeeFeedRow', () => {
       itemId: '46806113236', price: '39.99', sale_price: '22.99',
       discount_percentage: '43', model_ids: '[]', model_names: undefined, shopId: '313968882', shop_name: undefined, product_link: 'https://shopee.com.br/product/313968882/46806113236',
     });
+  });
+
+  it('reconhece a URL canônica com slug e IDs no formato -i.loja.item', () => {
+    const row = parseShopeeFeedRow({ columns: JSON.stringify({
+      itemid: '46806113236', price: '39.99', sale_price: '22.99', discount_percentage: 43,
+      product_link: 'https://shopee.com.br/produto-de-teste-i.313968882.46806113236',
+    }) });
+    expect(row).toMatchObject({ itemId: '46806113236', shopId: '313968882' });
+  });
+
+  it('reconhece IDs de loja e item em parâmetros da URL oficial', () => {
+    expect(extractShopeeShopId('https://shopee.com.br/product?shopid=313968882&itemid=46806113236')).toBe('313968882');
+  });
+
+  it('rejeita linha quando o itemId do Feed diverge do item codificado no link', () => {
+    const row = parseShopeeFeedRow({ columns: JSON.stringify({
+      itemid: '999', price: '39.99', sale_price: '22.99', discount_percentage: 43,
+      product_link: 'https://shopee.com.br/produto-de-teste-i.313968882.46806113236',
+    }) });
+    expect(row).toBeNull();
+  });
+
+  it('não extrai loja de URL externa ou não segura', () => {
+    expect(extractShopeeShopId('http://shopee.com.br/product/123/456')).toBeNull();
+    expect(extractShopeeShopId('https://example.com/product/123/456')).toBeNull();
   });
 
   it('aceita variações de nome do identificador', () => {
