@@ -30,7 +30,7 @@ function extractShopeeProductIdentity(value: unknown): ShopeeProductIdentity | n
     if(pathShopId) return {shopId:pathShopId,itemId:pathMatch?.[2]??null};
     const params=new Map([...url.searchParams.entries()].map(([key,val])=>[key.toLowerCase(),val]));
     const shopId=params.get('shopid')??params.get('shop_id');
-    const itemId=params.get('itemid')??params.get('item_id');
+    const itemId=params.get('itemid')??params.get('item_id')??null;
     if(shopId&&/^\d+$/.test(shopId)&&(!itemId||/^\d+$/.test(itemId))) return {shopId,itemId};
     return null;
   } catch { return null; }
