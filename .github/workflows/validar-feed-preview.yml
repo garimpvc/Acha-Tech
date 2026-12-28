@@ -3,26 +3,14 @@ name: Validar prévia de preço Shopee (somente leitura)
 
 on:
   workflow_dispatch:
-  pull_request:
-    branches: [main]
-    paths:
-      - 'scripts/preview-shopee-feed.ts'
-      - '.github/workflows/validar-feed-preview.yml'
-      - 'src/shopee.ts'
-      - 'src/card.ts'
-      - 'assets/fonts/**'
-      - 'config/acha-tech.json'
-      - 'src/shopee-feed-scan.ts'
-      - 'src/shopee-feed-pricing.ts'
-      - 'src/shopee-feed-reader.ts'
-      - 'src/run.ts'
-      - 'src/shopeelink.ts'
-      - 'scripts/verify-shopee-page-fallback.ts'
-      - 'tests/shopee-feed-reader.test.ts'
-      - 'package.json'
 
 permissions:
   contents: read
+
+# Consultas reais à Shopee são manuais para não consumir cota em cada commit/PR.
+concurrency:
+  group: shopee-live-api-preview
+  cancel-in-progress: false
 
 jobs:
   preview:
