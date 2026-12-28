@@ -61,7 +61,8 @@ export class ShopeeClient {
         return await this.once<T>(query, variables);
       } catch (e) {
         lastErr = e;
-        const retriable = !(e instanceof ShopeeError) || e.code === 10030 || e.code === 10000 || e.code === null;
+        // 10030 é rate limit: não repetir automaticamente, pois isso prolonga a pressão sobre a cota.
+        const retriable = !(e instanceof ShopeeError) || e.code === 10000 || e.code === null;
         if (!retriable || attempt === 2) break;
         await this.sleep(1500 * 2 ** attempt);
       }
