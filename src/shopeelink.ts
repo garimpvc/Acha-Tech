@@ -115,7 +115,7 @@ export function itemIdFromShopee(raw: string, html = ''): string | null {
 export function originalPriceFromShopeeHtml(html: string, currentPrice: number, discountRate?: number): number | null {
   // A página pode trazer JSON normal, escapado em scripts ou com entidades HTML.
   const searchable = decode(html).replace(/\\(["'])/g, '$1');
-  const pattern = /["']?(?:price_before_discount|priceBeforeDiscount|original_price|originalPrice)["']?\s*:\s*["']?(\d+(?:\.\d+)?)/gi;
+  const pattern = /["']?(?:price_before_discount|priceBeforeDiscount|original_price|originalPrice)["']?\s*:\s*(?:\{[^}]{0,160}?(?:single_value|value)["']?\s*:\s*)?["']?(\d+(?:\.\d+)?)/gi;
   const candidates = new Set<number>();
   for (const match of searchable.matchAll(pattern)) {
     const raw = Number(match[1]);
