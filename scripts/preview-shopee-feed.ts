@@ -18,6 +18,7 @@ const client = new ShopeeClient(
   process.env.SHOPEE_SECRET!,
 );
 
+// Execução de diagnóstico pontual após a correção do parser de identidade do Feed.
 console.log('1/4 Credenciais presentes (valores ocultos). Consultando a primeira página do feed...');
 const query = `query { sample: getItemFeedData(datafeedId: ${JSON.stringify(process.env.SHOPEE_FEED_ID)}, offset: 0, limit: 500) { rows { columns updateType } } }`;
 const data = await client.gql<{ sample?: { rows?: { columns: string }[] } }>(query);
