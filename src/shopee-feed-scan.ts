@@ -26,7 +26,8 @@ function extractShopeeProductIdentity(value: unknown): ShopeeProductIdentity | n
     if(url.protocol!=='https:'||!(url.hostname==='shopee.com.br'||url.hostname.endsWith('.shopee.com.br'))) return null;
     const pathMatch=url.pathname.match(/\/product\/(\d+)\/(\d+)(?:\/|$)/i)
       ??url.pathname.match(/-i\.(\d+)\.(\d+)(?:\/|$)/i);
-    if(pathMatch) return {shopId:pathMatch[1],itemId:pathMatch[2]};
+    const pathShopId=pathMatch?.[1];
+    if(pathShopId) return {shopId:pathShopId,itemId:pathMatch?.[2]??null};
     const params=new Map([...url.searchParams.entries()].map(([key,val])=>[key.toLowerCase(),val]));
     const shopId=params.get('shopid')??params.get('shop_id');
     const itemId=params.get('itemid')??params.get('item_id');
