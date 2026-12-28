@@ -329,8 +329,10 @@ async function postShopee(
           && audit.verification.reason === 'verified-live-api-rate',
         auditStatus: audit.status,
       });
+      let pageDiagnostic = mayUseProductPage ? 'fallback autorizado, mas não executado' : 'fallback não autorizado';
       if (mayUseProductPage && liveCurrentPrice !== null && liveDiscountRate >= 5) {
         const page = await enrichShopee(p.productLink, fetcher, liveCurrentPrice, liveDiscountRate);
+        pageDiagnostic = `HTTP=${page.pageStatus ?? 'sem resposta'}; HTML=${page.htmlLength} bytes; preço anterior=${page.originalPrice ?? 'não encontrado'}; erro=${page.pageError ?? 'nenhum'}`;
         const hasVariants = p.priceMax !== null && Math.abs(p.priceMax - liveCurrentPrice) > 0.01;
         const pageVerification = verifyShopeeProductPagePrice(
           liveCurrentPrice,
@@ -353,7 +355,7 @@ async function postShopee(
       log(
         state,
         shopeeAuditLogLevel(verified?.verified),
-        `Auditoria de preço Shopee ${p.itemId}/${p.shopId}: status=${audit.status}; fonte=${verificationSource}; API=${JSON.stringify(audit.live)}; Feed=${JSON.stringify(audit.feed)}; validação=${verified?.reason ?? 'not-verified'}; preço anterior exibido=${p.originalPrice ?? 'não'}; desconto exibido=${p.discount}%.`,
+        `Auditoria de preço Shopee ${p.itemId}/${p.shopId}: status=${audit.status}; fonte=${verificationSource}; página=${pageDiagnostic}; API=${JSON.stringify(audit.live)}; Feed=${JSON.stringify(audit.feed)}; validação=${verified?.reason ?? 'not-verified'}; preço anterior exibido=${p.originalPrice ?? 'não'}; desconto exibido=${p.discount}%.`,
         now,
       );
     } catch (e) {
