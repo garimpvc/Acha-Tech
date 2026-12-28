@@ -162,5 +162,8 @@ console.log('4/4 RESUMO DA PRÉVIA (somente leitura):');
 console.log(`Candidatos testados: ${candidates.length}; vendedores confirmados: ${matched}; prévias verificadas: ${verified}; preços anteriores ocultos: ${hidden}; controles de vendedor divergente aprovados: ${sellerMismatchChecks}; falhas de consulta: ${apiErrors}; fallback de página tentado: ${pageFallbackAttempted ? 'sim' : 'não'}; fallback de página validado: ${pageFallbackVerified ? 'sim' : 'não'}; arte gerada: ${cardGenerated ? 'sim' : 'não'}.`);
 console.log('Nenhuma mensagem foi publicada e nenhum estado do bot foi alterado.');
 if (!pageFallbackVerified) {
-  throw new Error('O fallback da página oficial não foi comprovado com uma oferta real. Consulte o log HTTP/HTML; nenhuma publicação foi feita.');
+  console.warn('AVISO: o fallback da página oficial não pôde ser comprovado nesta execução (a Shopee pode bloquear a consulta pública). Preços anteriores sem confirmação continuam ocultos; nenhuma publicação foi feita.');
+}
+if (verified === 0 && !pageFallbackVerified) {
+  throw new Error('Nenhuma prévia com preço anterior foi comprovada por Feed/API ou página oficial. Consulte o log; nenhuma publicação foi feita.');
 }
