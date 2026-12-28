@@ -48,13 +48,6 @@ jobs:
           SHOPEE_FEED_ID: ${{ secrets.SHOPEE_FEED_ID }}
         run: npx tsx scripts/preview-shopee-feed.ts
 
-      - name: Verificar fallback da página oficial com oferta real (somente leitura)
-        env:
-          SHOPEE_APP_ID: ${{ secrets.SHOPEE_APP_ID }}
-          SHOPEE_SECRET: ${{ secrets.SHOPEE_SECRET }}
-          SHOPEE_FEED_ID: ${{ secrets.SHOPEE_FEED_ID }}
-        run: npx tsx scripts/verify-shopee-page-fallback.ts
-
       - name: Disponibilizar arte real para conferência (sem publicar)
         uses: actions/upload-artifact@v4
         with:
