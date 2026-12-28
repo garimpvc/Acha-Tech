@@ -2,7 +2,8 @@ import { mkdir, writeFile } from 'node:fs/promises';
 import { ShopeeClient } from '../src/shopee.ts';
 import { downloadImage, renderCard } from '../src/card.ts';
 import { parseShopeeFeedRow } from '../src/shopee-feed-scan.ts';
-import { verifyShopeeFeedPrices } from '../src/shopee-feed-pricing.ts';
+import { enrichShopee } from '../src/shopeelink.ts';
+import { verifyShopeeFeedPrices, verifyShopeeLiveOfferDiscount, verifyShopeeProductPagePrice } from '../src/shopee-feed-pricing.ts';
 
 const required = ['SHOPEE_APP_ID', 'SHOPEE_SECRET', 'SHOPEE_FEED_ID'] as const;
 for (const name of required) {
@@ -48,6 +49,8 @@ let hidden = 0;
 let sellerMismatchChecks = 0;
 let apiErrors = 0;
 let cardGenerated = false;
+let pageFallbackAttempted = false;
+let pageFallbackVerified = false;
 
 const matchesFeedSeller = (
   offer: { itemId?: string | number; shopId?: string | number },
@@ -78,6 +81,32 @@ for (let index = 0; index < candidates.length; index++) {
       continue;
     }
     matched++;
+
+    // Reaproveita a mesma resposta da API exata: simula Feed ausente sem fazer
+    // uma segunda consulta GraphQL e verifica a recuperação do preço na página.
+    if (!pageFallbackAttempted) {
+      const liveVerification = verifyShopeeLiveOfferDiscount({
+        priceMin: live.priceMin,
+        priceMax: live.priceMax,
+        priceDiscountRate: live.priceDiscountRate,
+      });
+      const singlePrice = Number.isFinite(Number(live.priceMin))
+        && Number.isFinite(Number(live.priceMax))
+        && Math.abs(Number(live.priceMax) - Number(live.priceMin)) <= 0.01;
+      if (liveVerification.verified
+        && liveVerification.reason === 'verified-live-api-rate'
+        && liveVerification.discount >= 5
+        && singlePrice
+        && live.productLink) {
+        pageFallbackAttempted = true;
+        const page = await enrichShopee(live.productLink, fetch, liveVerification.currentPrice, liveVerification.discount);
+        const pageResult = verifyShopeeProductPagePrice(
+          liveVerification.currentPrice, page.originalPrice, liveVerification.discount, false,
+        );
+        pageFallbackVerified = pageResult.verified && pageResult.originalPrice !== null;
+        console.log(`FALLBACK PÁGINA OFICIAL: itemId ${item.itemId}; HTTP=${page.pageStatus ?? 'sem resposta'}; HTML=${page.htmlLength}; preço anterior extraído=${page.originalPrice ?? 'não'}; validação=${pageResult.reason}; resultado=${pageFallbackVerified ? 'APROVADO' : 'NÃO APROVADO'}; erro=${page.pageError ?? 'nenhum'}.`);
+      }
+    }
 
     const result = verifyShopeeFeedPrices(
       {
@@ -127,5 +156,8 @@ for (let index = 0; index < candidates.length; index++) {
 }
 
 console.log('4/4 RESUMO DA PRÉVIA (somente leitura):');
-console.log(`Candidatos testados: ${candidates.length}; vendedores confirmados: ${matched}; prévias verificadas: ${verified}; preços anteriores ocultos: ${hidden}; controles de vendedor divergente aprovados: ${sellerMismatchChecks}; falhas de consulta: ${apiErrors}; arte gerada: ${cardGenerated ? 'sim' : 'não'}.`);
+console.log(`Candidatos testados: ${candidates.length}; vendedores confirmados: ${matched}; prévias verificadas: ${verified}; preços anteriores ocultos: ${hidden}; controles de vendedor divergente aprovados: ${sellerMismatchChecks}; falhas de consulta: ${apiErrors}; fallback de página tentado: ${pageFallbackAttempted ? 'sim' : 'não'}; fallback de página validado: ${pageFallbackVerified ? 'sim' : 'não'}; arte gerada: ${cardGenerated ? 'sim' : 'não'}.`);
 console.log('Nenhuma mensagem foi publicada e nenhum estado do bot foi alterado.');
+if (!pageFallbackVerified) {
+  throw new Error('O fallback da página oficial não foi comprovado com uma oferta real. Consulte o log HTTP/HTML; nenhuma publicação foi feita.');
+}
