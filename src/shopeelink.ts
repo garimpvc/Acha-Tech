@@ -153,7 +153,7 @@ export async function enrichShopee(link: string, fetcher: FetchLike = fetch, cur
     const diagnosticHtml = decode(html);
     const priceKeySamples = [...diagnosticHtml.matchAll(/["']([^"']*(?:price|preço)[^"']*)["']\s*:\s*([^,}]{1,40})/gi)]
       .slice(0, 12).map(match => `${match[1]}=${match[2].trim()}`);
-    const currencySamples = [...diagnosticHtml.matchAll(/R\\$\\s*[\\d.]+,\\d{2}/gi)]
+    const currencySamples = [...diagnosticHtml.matchAll(/R\$\s*[\d.]+,\d{2}/gi)]
       .slice(0, 20).map(match => match[0]);
     const og = meta(html, 'og:title')?.replace(/\s*\|\s*Shopee Brasil.*$/i, '').trim() || null;
     const title = og && !/^shopee/i.test(og) ? og : nameFromShopeeUrl(finalUrl);
