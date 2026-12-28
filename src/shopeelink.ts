@@ -106,9 +106,6 @@ export function originalPriceFromShopeeHtml(html: string, currentPrice: number, 
   const searchable = decode(html).replace(/\\(["'])/g, '$1');
   const pattern = /["']?(?:price_before_discount|priceBeforeDiscount|original_price|originalPrice)["']?\s*:\s*["']?(\d+(?:\.\d+)?)/gi;
   const candidates = new Set<number>();
-  const priceKeySamples = [...searchable.matchAll(/[\"']([^\"']*(?:price|preço)[^\"']*)[\"']\\s*:\\s*([^,}]{1,40})/gi)]
-    .slice(0, 12).map(match => `${match[1]}=${match[2].trim()}`);
-
   for (const match of searchable.matchAll(pattern)) {
     const raw = Number(match[1]);
     if (!Number.isFinite(raw) || raw <= 0) continue;
@@ -142,6 +139,9 @@ export async function enrichShopee(link: string, fetcher: FetchLike = fetch, cur
     });
     const finalUrl = res.url || link;
     const html = res.ok ? (await res.text()).slice(0, 600_000) : '';
+    const diagnosticHtml = decode(html);
+    const priceKeySamples = [...diagnosticHtml.matchAll(/["']([^"']*(?:price|preço)[^"']*)["']\\s*:\\s*([^,}]{1,40})/gi)]
+      .slice(0, 12).map(match => `${match[1]}=${match[2].trim()}`);
     const og = meta(html, 'og:title')?.replace(/\s*\|\s*Shopee Brasil.*$/i, '').trim() || null;
     const title = og && !/^shopee/i.test(og) ? og : nameFromShopeeUrl(finalUrl);
     const itemId = itemIdFromShopee(finalUrl, html);
