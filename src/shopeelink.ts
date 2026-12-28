@@ -86,6 +86,17 @@ export function nameFromShopeeUrl(raw: string): string | null {
   }
 }
 
+export function shopIdFromShopee(raw: string): string | null {
+  try {
+    const url = new URL(raw);
+    const match = url.pathname.match(/-i\\.(\\d+)\\.\\d+/i)
+      ?? url.pathname.match(/\\/product\\/(\\d+)\\/\\d+/i);
+    return match?.[1] ?? null;
+  } catch {
+    return null;
+  }
+}
+
 export function itemIdFromShopee(raw: string, html = ''): string | null {
   for (const source of [raw, html]) {
     for (const pattern of [/-i\.\d+\.(\d+)/i, /\/product\/\d+\/(\d+)/i, /(?:item_id|itemId|itemid)\s*[=:]\s*["']?(\d{6,})/i]) {
@@ -128,7 +139,7 @@ export function originalPriceFromShopeeHtml(html: string, currentPrice: number, 
   return best.value;
 }
 
-export async function enrichShopee(link: string, fetcher: FetchLike = fetch, currentPrice?: number | null, discountRate?: number): Promise<{ title: string | null; image: string | null; price: number | null; originalPrice: number | null; itemId: string | null; pageStatus: number | null; htmlLength: number; pageError: string | null; priceKeySamples: string[] }> {
+export async function enrichShopee(link: string, fetcher: FetchLike = fetch, currentPrice?: number | null, discountRate?: number): Promise<{ title: string | null; image: string | null; price: number | null; originalPrice: number | null; itemId: string | null; pageStatus: number | null; htmlLength: number; pageError: string | null; priceKeySamples: string[]; detailApiStatus: number | null; detailApiError: string | null }> {
   try {
     const res = await fetcher(link, {
       redirect: 'follow',
@@ -149,16 +160,54 @@ export async function enrichShopee(link: string, fetcher: FetchLike = fetch, cur
     const priceRaw = meta(html, 'product:price:amount') ?? meta(html, 'price');
     const price = priceRaw && Number.isFinite(Number(priceRaw)) && Number(priceRaw) > 0 ? Number(priceRaw) : null;
     const basePrice = currentPrice ?? price;
-    const originalPrice = basePrice !== null ? originalPriceFromShopeeHtml(html, basePrice, discountRate) : null;
+    let originalPrice = basePrice !== null ? originalPriceFromShopeeHtml(html, basePrice, discountRate) : null;
+    let detailApiStatus: number | null = null;
+    let detailApiError: string | null = null;
+
+    // A página pública atual é uma shell de SPA e pode não conter os dados do produto.
+    // Nesse caso, consulta o endpoint JSON público oficial da própria página Shopee.
+    const shopId = shopIdFromShopee(finalUrl);
+    if (originalPrice === null && basePrice !== null && itemId && shopId) {
+      try {
+        const detailUrl = new URL('https://shopee.com.br/api/v4/pdp/get_pc');
+        detailUrl.searchParams.set('shop_id', shopId);
+        detailUrl.searchParams.set('item_id', itemId);
+        const detail = await fetcher(detailUrl.toString(), {
+          redirect: 'follow',
+          headers: {
+            'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/130 Safari/537.36',
+            'Accept': 'application/json, text/plain, */*',
+            'Accept-Language': 'pt-BR,pt;q=0.9',
+            'Referer': finalUrl,
+            'X-Requested-With': 'XMLHttpRequest',
+          },
+        });
+        detailApiStatus = detail.status;
+        if (!detail.ok) {
+          detailApiError = `HTTP ${detail.status}`;
+        } else {
+          const payload = await detail.text();
+          const detailJson = JSON.parse(payload) as { data?: unknown; error?: number; error_msg?: string };
+          if (detailJson.error && detailJson.error !== 0) {
+            detailApiError = detailJson.error_msg || `Shopee API error ${detailJson.error}`;
+          } else {
+            originalPrice = originalPriceFromShopeeHtml(payload, basePrice, discountRate);
+          }
+        }
+      } catch (error) {
+        detailApiError = error instanceof Error ? error.message : String(error);
+      }
+    }
     return {
       title, image, price, originalPrice, itemId,
       pageStatus: res.status, htmlLength: html.length, priceKeySamples,
       pageError: res.ok ? null : `HTTP ${res.status}`,
+      detailApiStatus, detailApiError,
     };
   } catch (error) {
     return {
       title: null, image: null, price: null, originalPrice: null,
-      itemId: itemIdFromShopee(link), pageStatus: null, htmlLength: 0, priceKeySamples: [],
+      itemId: itemIdFromShopee(link), pageStatus: null, htmlLength: 0, priceKeySamples: [], detailApiStatus: null, detailApiError: null,
       pageError: error instanceof Error ? error.message : String(error),
     };
   }
