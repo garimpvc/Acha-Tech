@@ -16,16 +16,41 @@ export function planShopeeFeedScan(previous: ShopeeFeedScanState | null, feedId:
 }
 export interface ShopeeFeedRow { columns:string; }
 export interface ShopeeFeedItem { itemId:string; price:unknown; sale_price:unknown; discount_percentage:unknown; model_ids?:unknown; model_names?:unknown; shopId?:string|null; shop_name?:unknown; product_link?:unknown; scannedAt?:string; }
-export function extractShopeeShopId(value:unknown):string|null {
+
+interface ShopeeProductIdentity { shopId: string; itemId: string | null; }
+
+function extractShopeeProductIdentity(value: unknown): ShopeeProductIdentity | null {
   if(typeof value!=='string'||!value.trim()) return null;
-  try { const url=new URL(value); const match=url.pathname.match(/\/product\/(\d+)\/(\d+)(?:\/|$)/); return match?match[1]:null; } catch { return null; }
+  try {
+    const url=new URL(value);
+    if(url.protocol!=='https:'||!(url.hostname==='shopee.com.br'||url.hostname.endsWith('.shopee.com.br'))) return null;
+    const pathMatch=url.pathname.match(/\\/product\\/(\\d+)\\/(\\d+)(?:\\/|$)/i)
+      ??url.pathname.match(/-i\\.(\\d+)\\.(\\d+)(?:\\/|$)/i);
+    if(pathMatch) return {shopId:pathMatch[1],itemId:pathMatch[2]};
+    const params=new Map([...url.searchParams.entries()].map(([key,val])=>[key.toLowerCase(),val]));
+    const shopId=params.get('shopid')??params.get('shop_id');
+    const itemId=params.get('itemid')??params.get('item_id');
+    if(shopId&&/^\\d+$/.test(shopId)&&(!itemId||/^\\d+$/.test(itemId))) return {shopId,itemId};
+    return null;
+  } catch { return null; }
 }
+
+export function extractShopeeShopId(value:unknown):string|null {
+  return extractShopeeProductIdentity(value)?.shopId??null;
+}
+
 export function parseShopeeFeedRow(row:ShopeeFeedRow):ShopeeFeedItem|null {
   if(typeof row.columns!=='string'||!row.columns.trim()) return null;
-  try { const value:unknown=JSON.parse(row.columns); if(!value||typeof value!=='object'||Array.isArray(value)) return null;
+  try {
+    const value:unknown=JSON.parse(row.columns);
+    if(!value||typeof value!=='object'||Array.isArray(value)) return null;
     const item=value as Record<string,unknown>, itemId=item.itemid??item.item_id??item.itemId;
     if(itemId===null||itemId===undefined||String(itemId).trim()==='') return null;
-    return {itemId:String(itemId),price:item.price,sale_price:item.sale_price,discount_percentage:item.discount_percentage,model_ids:item.model_ids,model_names:item.model_names,shopId:extractShopeeShopId(item.product_link),shop_name:item.shop_name,product_link:item.product_link};
+    const normalizedItemId=String(itemId).trim();
+    const identity=extractShopeeProductIdentity(item.product_link);
+    // Não associe preço do Feed a um item diferente daquele codificado no link.
+    if(identity?.itemId&&identity.itemId!==normalizedItemId) return null;
+    return {itemId:normalizedItemId,price:item.price,sale_price:item.sale_price,discount_percentage:item.discount_percentage,model_ids:item.model_ids,model_names:item.model_names,shopId:identity?.shopId??null,shop_name:item.shop_name,product_link:item.product_link};
   } catch { return null; }
 }
 export function makeShopeeCatalogKey(itemIds:Iterable<string>):string { return [...new Set([...itemIds].map(id=>String(id).trim()).filter(Boolean))].sort().join(','); }
