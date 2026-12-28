@@ -118,16 +118,16 @@ describe('Shopee', () => {
     expect(calls).toBe(1);
   });
 
-  it('tenta de novo em limite de requisições', async () => {
+  it('não repete automaticamente quando a Shopee informa limite de requisições', async () => {
     let calls = 0;
+    let sleeps = 0;
     const client = new ShopeeClient('1', '2', async () => {
       calls++;
-      if (calls < 3) return new Response(JSON.stringify({ errors: [{ message: 'rate', extensions: { code: 10030 } }] }));
-      return new Response(JSON.stringify({ data: { productOfferV2: { nodes: [{ itemId: 5 }] } } }));
-    }, Date.now, async () => {});
-    const nodes = await client.productOffers({ keyword: 'x' });
-    expect(calls).toBe(3);
-    expect(nodes).toHaveLength(1);
+      return new Response(JSON.stringify({ errors: [{ message: 'rate', extensions: { code: 10030 } }] }));
+    }, Date.now, async () => { sleeps++; });
+    await expect(client.productOffers({ keyword: 'x' })).rejects.toThrow(/limite de requisições atingido/);
+    expect(calls).toBe(1);
+    expect(sleeps).toBe(0);
   });
 
   it('limpa subIds para o formato aceito', async () => {
