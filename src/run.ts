@@ -325,6 +325,8 @@ async function postShopee(
       const mayUseProductPage = shouldAttemptShopeeProductPagePriceFallback({
         feedPresent: audit.feed !== null,
         liveOfferPresent: audit.live !== null,
+        liveOfferVerified: audit.verification?.verified === true
+          && audit.verification.reason === 'verified-live-api-rate',
         auditStatus: audit.status,
       });
       if (mayUseProductPage && liveCurrentPrice !== null && liveDiscountRate >= 5) {
