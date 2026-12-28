@@ -89,8 +89,8 @@ export function nameFromShopeeUrl(raw: string): string | null {
 export function shopIdFromShopee(raw: string): string | null {
   try {
     const url = new URL(raw);
-    const match = url.pathname.match(/-i\\.(\\d+)\\.\\d+/i)
-      ?? url.pathname.match(/\\/product\\/(\\d+)\\/\\d+/i);
+    const match = url.pathname.match(/-i\.(\d+)\.\d+/i)
+      ?? url.pathname.match(/\/product\/(\d+)\/\d+/i);
     return match?.[1] ?? null;
   } catch {
     return null;
