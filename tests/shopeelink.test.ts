@@ -12,6 +12,11 @@ describe('Leitura do preço anterior na página oficial Shopee', () => {
     expect(originalPriceFromShopeeHtml(html, 99.90, 33)).toBe(149.90);
   });
 
+  it('extrai preço anterior quando a Shopee o serializa em objeto single_value', () => {
+    const html = '<script>{"price_before_discount":{"single_value":69999000}}</script>';
+    expect(originalPriceFromShopeeHtml(html, 519.90, 26)).toBe(699.99);
+  });
+
   it('não aceita preço anterior cuja matemática não corresponde ao percentual da API', () => {
     const html = '<script>{"original_price":179.90}</script>';
     expect(originalPriceFromShopeeHtml(html, 99.90, 33)).toBeNull();
