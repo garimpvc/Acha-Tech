@@ -35,6 +35,8 @@ describe('Leitura do preço anterior na página oficial Shopee', () => {
       image: 'https://cdn.example/image.jpg',
       originalPrice: 149.90,
       itemId: '456',
+      pageStatus: 200,
+      pageError: null,
     });
   });
 
@@ -48,5 +50,7 @@ describe('Leitura do preço anterior na página oficial Shopee', () => {
     );
     expect(result.originalPrice).toBeNull();
     expect(result.itemId).toBe('456');
+    expect(result.pageStatus).toBe(403);
+    expect(result.pageError).toBe('HTTP 403');
   });
 });
