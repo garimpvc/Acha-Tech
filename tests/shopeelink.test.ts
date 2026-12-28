@@ -53,4 +53,34 @@ describe('Leitura do preço anterior na página oficial Shopee', () => {
     expect(result.pageStatus).toBe(403);
     expect(result.pageError).toBe('HTTP 403');
   });
+
+  it('consulta o endpoint JSON oficial quando a página é uma shell sem preço', async () => {
+    const responses = [
+      new Response('<html><head><meta property="og:title" content="Produto Shopee"></head><body>app shell</body></html>', { status: 200 }),
+      new Response(JSON.stringify({
+        data: {
+          item: { item_id: 456, shop_id: 123, price: 51990000, price_before_discount: 69999000 },
+          product_price: { price: { single_value: 51990000 }, price_before_discount: { single_value: 69999000 }, discount: 26 },
+        },
+      }), { status: 200 }),
+    ];
+    const requested: string[] = [];
+    const fetcher = async (input: RequestInfo | URL) => {
+      requested.push(String(input));
+      const response = responses.shift();
+      if (!response) throw new Error('unexpected request');
+      return response;
+    };
+    const result = await enrichShopee(
+      'https://shopee.com.br/produto-de-teste-i.123.456',
+      fetcher,
+      519.90,
+      26,
+    );
+    expect(requested).toHaveLength(2);
+    expect(requested[1]).toContain('/api/v4/pdp/get_pc?shop_id=123&item_id=456');
+    expect(result.originalPrice).toBe(699.99);
+    expect(result.detailApiStatus).toBe(200);
+    expect(result.detailApiError).toBeNull();
+  });
 });
