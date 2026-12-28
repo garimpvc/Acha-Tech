@@ -11,7 +11,7 @@ import { buildCaption, escapeHtml, pickHook } from './copy.ts';
 import { downloadImage, renderCard } from './card.ts';
 import { enrichShopee } from './shopeelink.ts';
 import { readShopeeFeedBatch, auditCachedShopeeItemPrice } from './shopee-feed-reader.ts';
-import { isShopeeFeedCacheFresh, resolveShopeeDisplayPrices, resolveShopeeFeedSavedAt, resetShopeeDisplayPrices, shopeeAuditLogLevel, verifyShopeeProductPagePrice } from './shopee-feed-pricing.ts';
+import { isShopeeFeedCacheFresh, resolveShopeeDisplayPrices, resolveShopeeFeedSavedAt, resetShopeeDisplayPrices, shopeeAuditLogLevel, shouldAttemptShopeeProductPagePriceFallback, verifyShopeeProductPagePrice } from './shopee-feed-pricing.ts';
 import { makeShopeeCatalogKey } from './shopee-feed-scan.ts';
 import { APP_TAG, fetchReport } from './reports.ts';
 import { handleUpdates, ownerOf, reportText } from './bot.ts';
@@ -319,9 +319,15 @@ async function postShopee(
       let verified = audit.verification;
       let verificationSource = verified?.reason === 'verified-live-api-rate' ? 'api-oferta-exata' : verified?.verified ? 'feed+api' : 'nenhuma';
 
-      // Quando a linha não existe ou diverge, tenta a página oficial do produto.
-      // O preço anterior só é aceito se a taxa da API fechar matematicamente.
-      if (!verified?.verified && liveCurrentPrice !== null && liveDiscountRate >= 5) {
+      // A página só complementa auditorias sem linha de Feed. Uma divergência
+      // explícita em uma linha existente nunca pode ser contornada pelo HTML.
+      // A oferta exata também precisa continuar presente na API ao vivo.
+      const mayUseProductPage = shouldAttemptShopeeProductPagePriceFallback({
+        feedPresent: audit.feed !== null,
+        liveOfferPresent: audit.live !== null,
+        auditStatus: audit.status,
+      });
+      if (mayUseProductPage && liveCurrentPrice !== null && liveDiscountRate >= 5) {
         const page = await enrichShopee(p.productLink, fetcher, liveCurrentPrice, liveDiscountRate);
         const hasVariants = p.priceMax !== null && Math.abs(p.priceMax - liveCurrentPrice) > 0.01;
         const pageVerification = verifyShopeeProductPagePrice(
