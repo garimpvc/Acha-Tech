@@ -139,7 +139,7 @@ export function originalPriceFromShopeeHtml(html: string, currentPrice: number, 
   return best.value;
 }
 
-export async function enrichShopee(link: string, fetcher: FetchLike = fetch, currentPrice?: number | null, discountRate?: number): Promise<{ title: string | null; image: string | null; price: number | null; originalPrice: number | null; itemId: string | null; pageStatus: number | null; htmlLength: number; pageError: string | null; priceKeySamples: string[]; detailApiStatus: number | null; detailApiError: string | null }> {
+export async function enrichShopee(link: string, fetcher: FetchLike = fetch, currentPrice?: number | null, discountRate?: number): Promise<{ title: string | null; image: string | null; price: number | null; originalPrice: number | null; itemId: string | null; pageStatus: number | null; htmlLength: number; pageError: string | null; priceKeySamples: string[]; currencySamples: string[]; detailApiStatus: number | null; detailApiError: string | null }> {
   try {
     const res = await fetcher(link, {
       redirect: 'follow',
@@ -153,6 +153,8 @@ export async function enrichShopee(link: string, fetcher: FetchLike = fetch, cur
     const diagnosticHtml = decode(html);
     const priceKeySamples = [...diagnosticHtml.matchAll(/["']([^"']*(?:price|preço)[^"']*)["']\s*:\s*([^,}]{1,40})/gi)]
       .slice(0, 12).map(match => `${match[1]}=${match[2].trim()}`);
+    const currencySamples = [...diagnosticHtml.matchAll(/R\\$\\s*[\\d.]+,\\d{2}/gi)]
+      .slice(0, 20).map(match => match[0]);
     const og = meta(html, 'og:title')?.replace(/\s*\|\s*Shopee Brasil.*$/i, '').trim() || null;
     const title = og && !/^shopee/i.test(og) ? og : nameFromShopeeUrl(finalUrl);
     const itemId = itemIdFromShopee(finalUrl, html);
@@ -200,14 +202,14 @@ export async function enrichShopee(link: string, fetcher: FetchLike = fetch, cur
     }
     return {
       title, image, price, originalPrice, itemId,
-      pageStatus: res.status, htmlLength: html.length, priceKeySamples,
+      pageStatus: res.status, htmlLength: html.length, priceKeySamples, currencySamples,
       pageError: res.ok ? null : `HTTP ${res.status}`,
       detailApiStatus, detailApiError,
     };
   } catch (error) {
     return {
       title: null, image: null, price: null, originalPrice: null,
-      itemId: itemIdFromShopee(link), pageStatus: null, htmlLength: 0, priceKeySamples: [], detailApiStatus: null, detailApiError: null,
+      itemId: itemIdFromShopee(link), pageStatus: null, htmlLength: 0, priceKeySamples: [], currencySamples: [], detailApiStatus: null, detailApiError: null,
       pageError: error instanceof Error ? error.message : String(error),
     };
   }
