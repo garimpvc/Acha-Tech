@@ -106,6 +106,8 @@ export function originalPriceFromShopeeHtml(html: string, currentPrice: number, 
   const searchable = decode(html).replace(/\\(["'])/g, '$1');
   const pattern = /["']?(?:price_before_discount|priceBeforeDiscount|original_price|originalPrice)["']?\s*:\s*["']?(\d+(?:\.\d+)?)/gi;
   const candidates = new Set<number>();
+  const priceKeySamples = [...searchable.matchAll(/[\"']([^\"']*(?:price|preço)[^\"']*)[\"']\\s*:\\s*([^,}]{1,40})/gi)]
+    .slice(0, 12).map(match => `${match[1]}=${match[2].trim()}`);
 
   for (const match of searchable.matchAll(pattern)) {
     const raw = Number(match[1]);
@@ -129,7 +131,7 @@ export function originalPriceFromShopeeHtml(html: string, currentPrice: number, 
   return best.value;
 }
 
-export async function enrichShopee(link: string, fetcher: FetchLike = fetch, currentPrice?: number | null, discountRate?: number): Promise<{ title: string | null; image: string | null; price: number | null; originalPrice: number | null; itemId: string | null; pageStatus: number | null; htmlLength: number; pageError: string | null }> {
+export async function enrichShopee(link: string, fetcher: FetchLike = fetch, currentPrice?: number | null, discountRate?: number): Promise<{ title: string | null; image: string | null; price: number | null; originalPrice: number | null; itemId: string | null; pageStatus: number | null; htmlLength: number; pageError: string | null; priceKeySamples: string[] }> {
   try {
     const res = await fetcher(link, {
       redirect: 'follow',
@@ -150,13 +152,13 @@ export async function enrichShopee(link: string, fetcher: FetchLike = fetch, cur
     const originalPrice = basePrice !== null ? originalPriceFromShopeeHtml(html, basePrice, discountRate) : null;
     return {
       title, image, price, originalPrice, itemId,
-      pageStatus: res.status, htmlLength: html.length,
+      pageStatus: res.status, htmlLength: html.length, priceKeySamples,
       pageError: res.ok ? null : `HTTP ${res.status}`,
     };
   } catch (error) {
     return {
       title: null, image: null, price: null, originalPrice: null,
-      itemId: itemIdFromShopee(link), pageStatus: null, htmlLength: 0,
+      itemId: itemIdFromShopee(link), pageStatus: null, htmlLength: 0, priceKeySamples: [],
       pageError: error instanceof Error ? error.message : String(error),
     };
   }
