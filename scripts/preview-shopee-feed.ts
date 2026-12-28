@@ -106,6 +106,7 @@ for (let index = 0; index < candidates.length; index++) {
         pageFallbackVerified = pageResult.verified && pageResult.originalPrice !== null;
         console.log(`FALLBACK PÁGINA OFICIAL: itemId ${item.itemId}; HTTP=${page.pageStatus ?? 'sem resposta'}; HTML=${page.htmlLength}; preço anterior extraído=${page.originalPrice ?? 'não'}; validação=${pageResult.reason}; resultado=${pageFallbackVerified ? 'APROVADO' : 'NÃO APROVADO'}; erro=${page.pageError ?? 'nenhum'}.`);
         if (page.priceKeySamples.length) console.log(`CAMPOS DE PREÇO NA PÁGINA: ${page.priceKeySamples.join(' | ')}`);
+        console.log(`API OFICIAL DO PRODUTO: HTTP=${page.detailApiStatus ?? 'não chamada'}; erro=${page.detailApiError ?? 'nenhum'}.`);
       }
     }
 
