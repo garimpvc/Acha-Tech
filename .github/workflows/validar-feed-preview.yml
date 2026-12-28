@@ -3,19 +3,14 @@ name: Validar prévia de preço Shopee (somente leitura)
 
 on:
   workflow_dispatch:
-  push:
-    branches:
-      - fix/shopee-original-price-fallback-20261228
-    paths:
-      - scripts/preview-shopee-feed.ts
 
 permissions:
   contents: read
 
-# Execução pontual: a nova prévia substitui execuções antigas pendentes do mesmo grupo.
+# Consultas reais à Shopee são manuais para não consumir cota em cada commit/PR.
 concurrency:
   group: shopee-live-api-preview
-  cancel-in-progress: true
+  cancel-in-progress: false
 
 jobs:
   preview:
