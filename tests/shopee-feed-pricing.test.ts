@@ -282,30 +282,29 @@ describe('Data de validade do cache durante a varredura do Feed', () => {
 describe('Fallback do preço anterior pela página oficial', () => {
   it('tenta a página quando a API exata está disponível e não existe linha no Feed', () => {
     expect(shouldAttemptShopeeProductPagePriceFallback({
-      feedPresent: false, liveOfferPresent: true, auditStatus: 'verified-live-api-rate',
+      feedPresent: false, liveOfferPresent: true, liveOfferVerified: true, auditStatus: 'verified-live-api-rate',
     })).toBe(true);
   });
 
-  it('permite fallback para Feed ausente ou vencido, desde que a oferta exata esteja ao vivo', () => {
-    expect(shouldAttemptShopeeProductPagePriceFallback({
-      feedPresent: false, liveOfferPresent: true, auditStatus: 'feed-not-found',
-    })).toBe(true);
-    expect(shouldAttemptShopeeProductPagePriceFallback({
-      feedPresent: false, liveOfferPresent: true, auditStatus: 'feed-row-stale',
-    })).toBe(true);
+  it('bloqueia fallback quando a oferta exata existe, mas a validação da API falhou', () => {
+    for (const auditStatus of ['feed-not-found', 'feed-row-stale']) {
+      expect(shouldAttemptShopeeProductPagePriceFallback({
+        feedPresent: false, liveOfferPresent: true, liveOfferVerified: false, auditStatus,
+      })).toBe(false);
+    }
   });
 
   it('bloqueia fallback quando existe linha de Feed, inclusive em divergência explícita', () => {
     for (const auditStatus of ['live-price-mismatch', 'discount-mismatch', 'discount-math-mismatch']) {
       expect(shouldAttemptShopeeProductPagePriceFallback({
-        feedPresent: true, liveOfferPresent: true, auditStatus,
+        feedPresent: true, liveOfferPresent: true, liveOfferVerified: true, auditStatus,
       })).toBe(false);
     }
   });
 
   it('não tenta fallback sem confirmação da oferta exata ao vivo', () => {
     expect(shouldAttemptShopeeProductPagePriceFallback({
-      feedPresent: false, liveOfferPresent: false, auditStatus: 'feed-not-found',
+      feedPresent: false, liveOfferPresent: false, liveOfferVerified: false, auditStatus: 'feed-not-found',
     })).toBe(false);
   });
 
