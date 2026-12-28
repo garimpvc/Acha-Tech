@@ -16,6 +16,8 @@ on:
       - 'src/shopee-feed-pricing.ts'
       - 'src/shopee-feed-reader.ts'
       - 'src/run.ts'
+      - 'src/shopeelink.ts'
+      - 'scripts/verify-shopee-page-fallback.ts'
       - 'tests/shopee-feed-reader.test.ts'
       - 'package.json'
 
@@ -46,10 +48,17 @@ jobs:
           SHOPEE_FEED_ID: ${{ secrets.SHOPEE_FEED_ID }}
         run: npx tsx scripts/preview-shopee-feed.ts
 
+      - name: Verificar fallback da página oficial com oferta real (somente leitura)
+        env:
+          SHOPEE_APP_ID: ${{ secrets.SHOPEE_APP_ID }}
+          SHOPEE_SECRET: ${{ secrets.SHOPEE_SECRET }}
+          SHOPEE_FEED_ID: ${{ secrets.SHOPEE_FEED_ID }}
+        run: npx tsx scripts/verify-shopee-page-fallback.ts
+
       - name: Disponibilizar arte real para conferência (sem publicar)
         uses: actions/upload-artifact@v4
         with:
           name: previa-visual-shopee
-          path: artifacts/preview-shopee-card.jpg
+          path: artifacts/
           if-no-files-found: warn
           retention-days: 3
