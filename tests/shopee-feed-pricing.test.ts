@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { isShopeeFeedCacheFresh, resolveShopeeDisplayPrices, resolveShopeeFeedSavedAt, verifyShopeeFeedPrices, verifyShopeeLiveOfferDiscount, verifyShopeeProductPagePrice } from '../src/shopee-feed-pricing.ts';
+import { isShopeeFeedCacheFresh, resolveShopeeDisplayPrices, resolveShopeeFeedSavedAt, shouldAttemptShopeeProductPagePriceFallback, verifyShopeeFeedPrices, verifyShopeeLiveOfferDiscount, verifyShopeeProductPagePrice } from '../src/shopee-feed-pricing.ts';
 
 describe('Validação isolada de preços e descontos do Feed FULL Shopee', () => {
   it('preserva um desconto real mesmo com arredondamento da Shopee', () => {
@@ -275,5 +275,52 @@ describe('Data de validade do cache durante a varredura do Feed', () => {
 
   it('não cria validade com timestamp inválido, mesmo após uma leitura', () => {
     expect(resolveShopeeFeedSavedAt(false, 'data-inválida')).toBeNull();
+  });
+});
+
+
+describe('Fallback do preço anterior pela página oficial', () => {
+  it('tenta a página quando a API exata está disponível e não existe linha no Feed', () => {
+    expect(shouldAttemptShopeeProductPagePriceFallback({
+      feedPresent: false, liveOfferPresent: true, auditStatus: 'verified-live-api-rate',
+    })).toBe(true);
+  });
+
+  it('permite fallback para Feed ausente ou vencido, desde que a oferta exata esteja ao vivo', () => {
+    expect(shouldAttemptShopeeProductPagePriceFallback({
+      feedPresent: false, liveOfferPresent: true, auditStatus: 'feed-not-found',
+    })).toBe(true);
+    expect(shouldAttemptShopeeProductPagePriceFallback({
+      feedPresent: false, liveOfferPresent: true, auditStatus: 'feed-row-stale',
+    })).toBe(true);
+  });
+
+  it('bloqueia fallback quando existe linha de Feed, inclusive em divergência explícita', () => {
+    for (const auditStatus of ['live-price-mismatch', 'discount-mismatch', 'discount-math-mismatch']) {
+      expect(shouldAttemptShopeeProductPagePriceFallback({
+        feedPresent: true, liveOfferPresent: true, auditStatus,
+      })).toBe(false);
+    }
+  });
+
+  it('não tenta fallback sem confirmação da oferta exata ao vivo', () => {
+    expect(shouldAttemptShopeeProductPagePriceFallback({
+      feedPresent: false, liveOfferPresent: false, auditStatus: 'feed-not-found',
+    })).toBe(false);
+  });
+
+  it('mantém preço anterior oculto quando a faixa da oferta indica variações', () => {
+    expect(verifyShopeeProductPagePrice('79.90', '100', 20, true)).toMatchObject({
+      currentPrice: 79.90, originalPrice: null, discount: 20, verified: true,
+    });
+  });
+
+  it('só libera o De/por quando o preço extraído da página fecha com a taxa oficial', () => {
+    expect(verifyShopeeProductPagePrice('79.90', '100', 20)).toMatchObject({
+      currentPrice: 79.90, originalPrice: 100, discount: 20, verified: true,
+    });
+    expect(verifyShopeeProductPagePrice('79.90', '120', 20)).toMatchObject({
+      originalPrice: null, discount: 0, verified: false, reason: 'discount-math-mismatch',
+    });
   });
 });
