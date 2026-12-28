@@ -129,7 +129,7 @@ export function originalPriceFromShopeeHtml(html: string, currentPrice: number, 
   return best.value;
 }
 
-export async function enrichShopee(link: string, fetcher: FetchLike = fetch, currentPrice?: number | null, discountRate?: number): Promise<{ title: string | null; image: string | null; price: number | null; originalPrice: number | null; itemId: string | null }> {
+export async function enrichShopee(link: string, fetcher: FetchLike = fetch, currentPrice?: number | null, discountRate?: number): Promise<{ title: string | null; image: string | null; price: number | null; originalPrice: number | null; itemId: string | null; pageStatus: number | null; htmlLength: number; pageError: string | null }> {
   try {
     const res = await fetcher(link, {
       redirect: 'follow',
@@ -140,7 +140,7 @@ export async function enrichShopee(link: string, fetcher: FetchLike = fetch, cur
     });
     const finalUrl = res.url || link;
     const html = res.ok ? (await res.text()).slice(0, 600_000) : '';
-    const og = meta(html, 'og:title')?.replace(/\s*\|\s*Shopee Brasil.*$/i, '').trim() || null;
+    const og = meta(html, 'og:title')?.replace(/\\s*\\|\\s*Shopee Brasil.*$/i, '').trim() || null;
     const title = og && !/^shopee/i.test(og) ? og : nameFromShopeeUrl(finalUrl);
     const itemId = itemIdFromShopee(finalUrl, html);
     const image = meta(html, 'og:image');
@@ -148,8 +148,16 @@ export async function enrichShopee(link: string, fetcher: FetchLike = fetch, cur
     const price = priceRaw && Number.isFinite(Number(priceRaw)) && Number(priceRaw) > 0 ? Number(priceRaw) : null;
     const basePrice = currentPrice ?? price;
     const originalPrice = basePrice !== null ? originalPriceFromShopeeHtml(html, basePrice, discountRate) : null;
-    return { title, image, price, originalPrice, itemId };
-  } catch {
-    return { title: null, image: null, price: null, originalPrice: null, itemId: itemIdFromShopee(link) };
+    return {
+      title, image, price, originalPrice, itemId,
+      pageStatus: res.status, htmlLength: html.length,
+      pageError: res.ok ? null : `HTTP ${res.status}`,
+    };
+  } catch (error) {
+    return {
+      title: null, image: null, price: null, originalPrice: null,
+      itemId: itemIdFromShopee(link), pageStatus: null, htmlLength: 0,
+      pageError: error instanceof Error ? error.message : String(error),
+    };
   }
 }
