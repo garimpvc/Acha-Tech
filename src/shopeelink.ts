@@ -149,6 +149,10 @@ export async function enrichShopee(link: string, fetcher: FetchLike = fetch, cur
       },
     });
     const finalUrl = res.url || link;
+    const setCookie = res.headers.get('set-cookie');
+    const pageCookies = setCookie
+      ? setCookie.split(/,(?=\\s*[^;,\\s]+=)/).map(part => part.split(';', 1)[0].trim()).filter(Boolean).join('; ')
+      : '';
     const html = res.ok ? (await res.text()).slice(0, 600_000) : '';
     const diagnosticHtml = decode(html);
     const priceKeySamples = [...diagnosticHtml.matchAll(/["']([^"']*(?:price|preço)[^"']*)["']\s*:\s*([^,}]{1,40})/gi)]
@@ -182,6 +186,7 @@ export async function enrichShopee(link: string, fetcher: FetchLike = fetch, cur
             'Accept-Language': 'pt-BR,pt;q=0.9',
             'Referer': finalUrl,
             'X-Requested-With': 'XMLHttpRequest',
+            ...(pageCookies ? { Cookie: pageCookies } : {}),
           },
         });
         detailApiStatus = detail.status;
