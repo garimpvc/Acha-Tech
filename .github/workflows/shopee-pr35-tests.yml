@@ -7,8 +7,11 @@ on:
       - main
     paths:
       - "src/shopee-feed-pricing.ts"
+      - "src/run.ts"
+      - "src/shopeelink.ts"
       - "tests/shopee-discount.test.ts"
       - "tests/shopee-feed-pricing.test.ts"
+      - "tests/shopeelink.test.ts"
       - "package.json"
       - "package-lock.json"
       - ".github/workflows/shopee-pr35-tests.yml"
