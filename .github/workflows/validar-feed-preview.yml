@@ -6,14 +6,16 @@ on:
   push:
     branches:
       - fix/shopee-original-price-fallback-20261228
+    paths:
+      - scripts/preview-shopee-feed.ts
 
 permissions:
   contents: read
 
-# Consultas reais à Shopee são serializadas para não concorrer pela cota.
+# Execução pontual: a nova prévia substitui execuções antigas pendentes do mesmo grupo.
 concurrency:
   group: shopee-live-api-preview
-  cancel-in-progress: false
+  cancel-in-progress: true
 
 jobs:
   preview:
