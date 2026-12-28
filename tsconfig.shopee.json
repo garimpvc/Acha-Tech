@@ -1,5 +1,5 @@
 {
   "extends": "./tsconfig.json",
-  "include": ["src", "tests/core.test.ts"],
+  "include": ["src", "tests/core.test.ts", "scripts/verify-shopee-page-fallback.ts"],
   "exclude": ["tests/mercadolivre-product.test.ts"]
 }
