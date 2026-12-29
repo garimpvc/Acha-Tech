@@ -58,7 +58,8 @@
         "organizador de armario suspenso",
         "prateleira extensivel",
         "organizador de pia banheiro",
-        "sapateira vertical compacta"
+        "sapateira vertical compacta",
+        "caixa organizadora"
       ]
     },
     {
@@ -134,7 +135,8 @@
         "almofada decorativa diferente",
         "relogio parede decorativo",
         "adesivo parede decorativo",
-        "luminaria sensor movimento"
+        "luminaria sensor movimento",
+        "luminaria de mesa decorativa"
       ]
     },
     {
@@ -153,7 +155,8 @@
         "lanterna recarregavel compacta",
         "suporte notebook ajustavel",
         "mini seladora portatil",
-        "acessorio viagem compacto"
+        "acessorio viagem compacto",
+        "suporte celular ajustavel"
       ]
     },
     {
@@ -166,7 +169,13 @@
         "papelaria importada criativa",
         "beleza importada acessorio",
         "produto coreano importado beleza",
-        "produto japones importado papelaria"
+        "produto japones importado papelaria",
+        "acessorio importado",
+        "produto importado",
+        "loja internacional",
+        "envio internacional",
+        "eletronico importado",
+        "importada original"
       ]
     },
     {
@@ -181,7 +190,11 @@
         "acessorio inteligente cozinha",
         "solucao criativa organizacao",
         "gadget tecnologia util",
-        "produto design criativo"
+        "produto design criativo",
+        "inovador",
+        "presente criativo",
+        "aesthetic",
+        "viral multifuncional"
       ]
     }
   ]
