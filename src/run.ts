@@ -318,12 +318,18 @@ async function postShopee(
         config.catalogo.atualizarACadaHoras,
       ) ? state.shopeeFeed?.cache ?? null : null;
       const audit = await auditCachedShopeeItemPrice(shopee, feedCache, p.itemId, p.shopId, now, config.catalogo.atualizarACadaHoras);
-      // Feed e taxa da API podem concordar entre si sem refletir o preço que o comprador
-      // realmente vê na página. Para evitar "de/por" ou percentual enganoso, só exibimos
-      // desconto quando o preço anterior também foi lido da página oficial e fecha a conta
-      // com o preço atual e a taxa da oferta exata da API.
-      let verified = null;
-      let verificationSource = 'nenhuma';
+      // A taxa de desconto da oferta exata vem da API oficial ao vivo. Ela pode ser
+      // exibida mesmo quando a página não fornece um preço anterior legível; nesse caso,
+      // nunca publicamos "De R$ X". O preço anterior exige confirmação adicional na página.
+      const liveRateVerification = liveCurrentPrice !== null
+        ? verifyShopeeLiveOfferDiscount({
+            priceMin: liveCurrentPrice,
+            priceMax: p.priceMax ?? liveCurrentPrice,
+            priceDiscountRate: liveDiscountRate,
+          })
+        : null;
+      let verified = liveRateVerification?.verified ? liveRateVerification : null;
+      let verificationSource = verified ? 'api-oficial-oferta-exata' : 'nenhuma';
       if (liveCurrentPrice !== null && liveDiscountRate >= 5) {
         const page = await enrichShopee(p.productLink, fetcher, liveCurrentPrice, liveDiscountRate);
         const hasVariants = p.priceMax !== null && Math.abs(p.priceMax - liveCurrentPrice) > 0.01;
@@ -339,8 +345,8 @@ async function postShopee(
         }
       }
 
-      // O Feed permanece no log para auditoria, mas não autoriza sozinho o preço anterior
-      // nem o percentual exibido ao público.
+      // Feed e API continuam auditados. A API pode liberar somente o percentual;
+      // "De R$ X por R$ Y" só aparece quando a página confirma o preço anterior.
       const displayPrices = verified
         ? resolveShopeeDisplayPrices(liveDiscountRate, verified)
         : { originalPrice: null, discount: 0 };
