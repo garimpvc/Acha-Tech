@@ -56,7 +56,6 @@ export function productFamily(name: string): string | null {
   if (/\bporta detergente\b|\bdispenser de detergente\b/.test(title)) return 'dispenser-detergente';
   if (/\borganizador de maquiagem\b/.test(title)) return 'organizador-maquiagem';
   if (/\borganizador de geladeira\b/.test(title)) return 'organizador-geladeira';
-  if (/\bescorredor retratil\b|\bescorredor de louca\b/.test(title)) return 'escorredor-louca';
   if (/\bescorredor\b/.test(title) || /\bporta pratos\b/.test(title)) return 'escorredor-de-louca';
   return null;
 }
