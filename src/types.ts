@@ -129,7 +129,7 @@ export interface State {
   };
   paused: { telegram: boolean; reason: string | null };
   consecutiveFailures: number;
-  catalog: { updatedAt: string | null; products: Product[]; infantLimit?: number };
+  catalog: { updatedAt: string | null; products: Product[]; infantLimit?: number; queryFingerprint?: string };
   shopeeFeed?: { cache: import('./shopee-feed-cache.ts').ShopeeFeedCache | null; checkpoint: import('./shopee-feed-scan.ts').ShopeeFeedScanState | null; savedAt: string | null };
   queue: QueueItem[];
   posts: PostRecord[];
