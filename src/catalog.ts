@@ -4,7 +4,7 @@ import type { RawOffer, ShopeeClient } from './shopee.ts';
 
 const normalizeText = (s: string) => s.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
 
-const NON_TARGET_RE = /\b(chave de fenda|chave phillips|chave allen|chave inglesa|parafusadeira|furadeira|broca|soquete|catraca|alicate|serra|serrote|martelo|marreta|torquimetro|esmerilhadeira|lixadeira|solda|soldador|compressor|ferramenta|kit ferramentas|jogo de ferramentas|porca sextavada|parafuso|arruela|bits|bit phillips)\b/i;
+const NON_TARGET_RE = /\b(enfeite natalino|arvore de natal|arvore natal|guirlanda natalina|papai noel|presépio|presépio|pisca pisca natal|luz de natal|decoracao natalina|decoracao de natal|chave de fenda|chave phillips|chave allen|chave inglesa|parafusadeira|furadeira|broca|soquete|catraca|alicate|serra|serrote|martelo|marreta|torquimetro|esmerilhadeira|lixadeira|solda|soldador|compressor|ferramenta|kit ferramentas|jogo de ferramentas|porca sextavada|parafuso|arruela|bits|bit phillips)\b/i;
 
 export type InfantCategory =
   | 'fraldas' | 'higiene' | 'roupas_bebe' | 'alimentacao_bebe' | 'passeio_bebe'
@@ -127,7 +127,7 @@ export function scoreProduct(p: Product, weights: Config['pesosDoIndice']): numb
   const total = weights.comissao + weights.vendas + weights.nota + weights.desconto;
   if (total <= 0) return 0;
   const v = (weights.comissao * c + weights.vendas * s + weights.nota * r + weights.desconto * d) / total;
-  return Math.round(v * 100);
+  const priorityBoost = p.niche === 'infantil'\n    ? (/\\b(fralda|lenco umedecido|pomada|shampoo|sabonete|higiene|escova dental|kit banho|aspirador nasal|termometro)\\b/i.test(normalizeText(p.name)) ? 12\n      : /\\b(pedagogico|educativo|montessori|sensorial|quebra cabeca|encaixe|coordenacao motora|alfabetizacao|memoria|stem|formas)\\b/i.test(normalizeText(p.name)) ? 10 : 0)\n    : 0;\n  return Math.min(100, Math.round(v * 100) + priorityBoost);
 }
 
 export function passesFilters(p: Product, f: Config['filtros']): boolean {
