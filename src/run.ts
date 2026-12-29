@@ -77,11 +77,13 @@ export async function runOnce(deps: RunDeps): Promise<State> {
   if (shopee) {
     const infantCatalogLimit = catalogLimitForNiche('infantil', config);
     const infantCatalogLimitChanged = (state.catalog.infantLimit ?? 0) < infantCatalogLimit;
-    if (hoursSince(state.catalog.updatedAt, now) >= config.catalogo.atualizarACadaHoras || state.catalog.products.length === 0 || infantCatalogLimitChanged) {
+    const queryFingerprint = config.nichos.map((n) => `${n.id}:${n.palavrasChave.join('|')}`).join('||');
+    const catalogQueriesChanged = state.catalog.queryFingerprint !== queryFingerprint;
+    if (hoursSince(state.catalog.updatedAt, now) >= config.catalogo.atualizarACadaHoras || state.catalog.products.length === 0 || infantCatalogLimitChanged || catalogQueriesChanged) {
       const r = await refreshCatalog(shopee, config, now, sleep);
 
       if (r.products.length > 0 || r.errors.length === 0) {
-        state.catalog = { updatedAt: now.toISOString(), products: r.products, infantLimit: infantCatalogLimit };
+        state.catalog = { updatedAt: now.toISOString(), products: r.products, infantLimit: infantCatalogLimit, queryFingerprint };
       }
 
       const msg = `Catálogo: ${r.products.length} produtos aprovados de ${r.found} encontrados em ${r.queries} buscas`;
