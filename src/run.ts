@@ -318,12 +318,13 @@ async function postShopee(
         config.catalogo.atualizarACadaHoras,
       ) ? state.shopeeFeed?.cache ?? null : null;
       const audit = await auditCachedShopeeItemPrice(shopee, feedCache, p.itemId, p.shopId, now, config.catalogo.atualizarACadaHoras);
-      let verified = audit.verification;
-      let verificationSource = verified?.reason === 'verified-live-api-rate' ? 'api-oferta-exata' : verified?.verified ? 'feed+api' : 'nenhuma';
-
-      // Quando a linha não existe ou diverge, tenta a página oficial do produto.
-      // O preço anterior só é aceito se a taxa da API fechar matematicamente.
-      if (!verified?.verified && liveCurrentPrice !== null && liveDiscountRate >= 5) {
+      // Feed e taxa da API podem concordar entre si sem refletir o preço que o comprador
+      // realmente vê na página. Para evitar "de/por" ou percentual enganoso, só exibimos
+      // desconto quando o preço anterior também foi lido da página oficial e fecha a conta
+      // com o preço atual e a taxa da oferta exata da API.
+      let verified = null;
+      let verificationSource = 'nenhuma';
+      if (liveCurrentPrice !== null && liveDiscountRate >= 5) {
         const page = await enrichShopee(p.productLink, fetcher, liveCurrentPrice, liveDiscountRate);
         const hasVariants = p.priceMax !== null && Math.abs(p.priceMax - liveCurrentPrice) > 0.01;
         const pageVerification = verifyShopeeProductPagePrice(
@@ -332,15 +333,17 @@ async function postShopee(
           liveDiscountRate,
           hasVariants,
         );
-        if (pageVerification.verified) {
+        if (pageVerification.verified && pageVerification.originalPrice !== null) {
           verified = pageVerification;
           verificationSource = 'pagina-oficial+api';
         }
       }
 
-      // Sem linha do Feed, usa somente o percentual oficial da oferta exata já revalidada
-      // por item e vendedor; o preço anterior continua oculto. Divergência explícita no Feed bloqueia.
-      const displayPrices = resolveShopeeDisplayPrices(liveDiscountRate, verified);
+      // O Feed permanece no log para auditoria, mas não autoriza sozinho o preço anterior
+      // nem o percentual exibido ao público.
+      const displayPrices = verified
+        ? resolveShopeeDisplayPrices(liveDiscountRate, verified)
+        : { originalPrice: null, discount: 0 };
       if (verified?.verified) p.price = verified.currentPrice;
       p.originalPrice = displayPrices.originalPrice;
       p.discount = displayPrices.discount;
