@@ -51,6 +51,12 @@ function compatibleNumbers(a: string, b: string): boolean {
 export function productFamily(name: string): string | null {
   const title = normalize(name);
   if (/\bcolmeia\b/.test(title)) return 'colmeia-organizadora';
+  if (/\bsapateira\b/.test(title)) return 'sapateira';
+  if (/\bporta temperos?\b|\bporta condimentos?\b/.test(title)) return 'porta-temperos';
+  if (/\bporta detergente\b|\bdispenser de detergente\b/.test(title)) return 'dispenser-detergente';
+  if (/\borganizador de maquiagem\b/.test(title)) return 'organizador-maquiagem';
+  if (/\borganizador de geladeira\b/.test(title)) return 'organizador-geladeira';
+  if (/\bescorredor retratil\b|\bescorredor de louca\b/.test(title)) return 'escorredor-louca';
   if (/\bescorredor\b/.test(title) || /\bporta pratos\b/.test(title)) return 'escorredor-de-louca';
   return null;
 }
