@@ -352,7 +352,9 @@ async function postShopee(
         : { originalPrice: null, discount: 0 };
       if (verified?.verified) p.price = verified.currentPrice;
       p.originalPrice = displayPrices.originalPrice;
-      p.discount = displayPrices.discount;
+      // Preserva integralmente o percentual que já veio da oferta da API; esta correção
+      // não recalcula, valida, arredonda nem substitui o campo discount.
+      p.discount = liveDiscountRate;
       log(
         state,
         shopeeAuditLogLevel(verified?.verified),
