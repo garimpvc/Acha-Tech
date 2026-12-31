@@ -50,7 +50,7 @@ function compatibleNumbers(a: string, b: string): boolean {
 /** Família de produto usada para impedir saturação de itens que dominam o catálogo. */
 export function productFamily(name: string): string | null {
   const title = normalize(name);
-  if (/\\baspirador(?:es)? nasal\\b/.test(title)) return 'aspirador-nasal-bebe';
+  if (/\baspirador(?:es)? nasal\b/.test(title)) return 'aspirador-nasal-bebe';
   if (/\bcolmeia\b/.test(title)) return 'colmeia-organizadora';
   if (/\bsapateira\b/.test(title)) return 'sapateira';
   if (/\bporta temperos?\b|\bporta condimentos?\b/.test(title)) return 'porta-temperos';
