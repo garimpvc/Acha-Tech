@@ -5,7 +5,7 @@ import { loadConfig, loadEnv } from './config.ts';
 import type { Config, Env, QueueItem, PostRecord, Product, State } from './types.ts';
 import { ShopeeClient, type FetchLike } from './shopee.ts';
 import { TelegramClient } from './telegram.ts';
-import { refreshCatalog, normalizeOffer, scoreProduct, passesFilters, matchesNiche, reclassifyCachedCatalog, catalogLimitForNiche } from './catalog.ts';
+import { refreshCatalog, normalizeOffer, scoreProduct, passesFilters, matchesNiche, reclassifyCachedCatalog, catalogLimitForNiche, passesDiaperPromotionRule } from './catalog.ts';
 import { shouldPost, pickCandidates, registerPost } from './scheduler.ts';
 import { buildCaption, escapeHtml, pickHook } from './copy.ts';
 import { downloadImage, renderCard } from './card.ts';
@@ -308,6 +308,7 @@ async function postShopee(
   // Preserva os valores da API ao vivo; nenhum percentual é exibido sem preço anterior confirmado.
   const liveCurrentPrice = p.price;
   const liveDiscountRate = p.discount;
+  let confirmedDiscount = 0;
   resetShopeeDisplayPrices(p);
   if (shopee && p.shopId) {
     try {
@@ -350,6 +351,7 @@ async function postShopee(
       const displayPrices = verified
         ? resolveShopeeDisplayPrices(liveDiscountRate, verified)
         : { originalPrice: null, discount: 0 };
+      confirmedDiscount = verified?.verified ? verified.discount : 0;
       if (verified?.verified) p.price = verified.currentPrice;
       p.originalPrice = displayPrices.originalPrice;
       // Preserva integralmente o percentual que já veio da oferta da API; esta correção
@@ -364,6 +366,13 @@ async function postShopee(
     } catch (e) {
       log(state, 'aviso', `Auditoria de preço Shopee falhou para ${p.itemId}/${p.shopId}; preço anterior oculto: ${(e as Error).message}`, now);
     }
+  }
+
+  // Fraldas só seguem para publicação quando a API/Feed ou a página oficial
+  // confirmou um desconto real; ausência de auditoria nunca libera a oferta.
+  if (!passesDiaperPromotionRule(p.name, confirmedDiscount)) {
+    log(state, 'info', `Fralda descartada: desconto oficial não confirmado ou inferior a 5% (${p.name}).`, now);
+    return null;
   }
 
   const postId = `p${now.getTime().toString(36)}${state.posts.length}`;
