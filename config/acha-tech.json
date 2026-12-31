@@ -121,7 +121,7 @@
     {
       "id": "descobertas",
       "nome": "Descobertas",
-      "ativo": true,
+      "ativo": false,
       "palavrasChave": [
         "produto inovador utilidade",
         "gadget criativo casa",
