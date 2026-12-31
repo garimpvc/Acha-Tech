@@ -76,7 +76,7 @@ const lines = [
   '## Resumo por nicho', '', '| Nicho | Termos | Recebidos | Passam filtros | Regra atual | Falhas |', '|---|---:|---:|---:|---:|---:|',
   ...nicheSummary.map((n) => `| ${n.id} | ${n.terms} | ${n.returned} | ${n.filter} | ${n.strict} | ${n.errors} |`),
   '', '## Resultado por palavra-chave e ordenação', '', '| Nicho | Palavra-chave | Ordenação | Recebidos | Passam filtros | Regra atual | Erro |', '|---|---|---|---:|---:|---:|---|',
-  ...rows.map((r) => `| ${r.niche} | ${r.keyword.replace(/\\|/g, ' ')} | ${r.sortType === 2 ? 'Mais vendidos' : 'Maior comissão'} | ${r.returned} | ${r.filterPass} | ${r.strictMatch} | ${(r.error ?? '').replace(/\\|/g, '/')} |`),
+  ...rows.map((r) => `| ${r.niche} | ${r.keyword.replace(/\|/g, ' ')} | ${r.sortType === 2 ? 'Mais vendidos' : 'Maior comissão'} | ${r.returned} | ${r.filterPass} | ${r.strictMatch} | ${(r.error ?? '').replace(/\|/g, '/')} |`),
   '', '## Exemplos que passam a regra atual', '',
   ...rows.filter((r) => r.samples.length).flatMap((r) => [`### ${r.niche} — ${r.keyword} (${r.sortType === 2 ? 'mais vendidos' : 'maior comissão'})`, ...r.samples.map((s) => `- ${s}`), '']),
   '## Repetição entre termos', '', ...repeated.slice(0, 150).map(([key, sources]) => `- ${key}: ${[...sources].join('; ')}`),
