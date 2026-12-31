@@ -33,6 +33,11 @@ export function classifyInfantProduct(name: string): InfantCategory | null {
   return null;
 }
 
+/** Fraldas só podem ser publicadas com desconto oficial confirmado de pelo menos 5%. */
+export function passesDiaperPromotionRule(name: string, confirmedDiscount: number): boolean {
+  return classifyInfantProduct(name) !== 'fraldas' || (Number.isFinite(confirmedDiscount) && confirmedDiscount >= 5);
+}
+
 /** Mantém itens de bebê/criança/maternidade fora dos demais nichos. */
 /** Só classifica como internacional quando o próprio anúncio declara origem/loja/envio internacional de forma explícita. */
 function isInternationalListing(title: string): boolean {
