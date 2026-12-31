@@ -643,6 +643,18 @@ describe('Diversidade de produtos e famílias saturadas', () => {
       .toEqual(['shopee:other']);
   });
 
+  it('não publica outro aspirador nasal de bebê quando um já saiu nos últimos cinco dias', () => {
+    const s = emptyState(new Date());
+    s.telegram.infantilChannelId = -200;
+    const now = new Date('2026-11-08T15:00:00Z');
+    s.posts = [{ id: 'nasal-old', at: new Date('2026-11-07T15:00:00Z').toISOString(), channel: 'telegram', marketplace: 'shopee', productId: 'shopee:nasal-old', name: 'Aspirador Nasal Elétrico para Bebê Recarregável', price: 59, link: '', niche: 'infantil', index: 90, ok: true }];
+    s.catalog.products = [
+      product({ id: 'shopee:nasal-new', name: 'Aspirador Nasal Manual Infantil', niche: 'infantil', index: 99 }),
+      product({ id: 'shopee:fralda', name: 'Fralda Descartável Bebê Tamanho G', niche: 'infantil', index: 80 }),
+    ];
+    expect(pickCandidates(s, config, now, 1, 'infantil').map((x) => x.kind === 'shopee' ? x.product.id : x.item.id)).toEqual(['shopee:fralda']);
+  });
+
   it('não publica outra colmeia quando uma colmeia saiu nos últimos cinco dias', () => {
     const s = emptyState(new Date());
     s.telegram.channelId = -100;
