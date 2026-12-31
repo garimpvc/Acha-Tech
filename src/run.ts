@@ -371,7 +371,8 @@ async function postShopee(
   // Fraldas só seguem para publicação quando a API/Feed ou a página oficial
   // confirmou um desconto real; ausência de auditoria nunca libera a oferta.
   if (!passesDiaperPromotionRule(p.name, confirmedDiscount)) {
-    log(state, 'info', `Fralda descartada: desconto oficial não confirmado ou inferior a 5% (${p.name}).`, now);
+    state.catalog.products = state.catalog.products.filter((item) => item.id !== product.id);
+    log(state, 'info', `Fralda descartada: desconto oficial não confirmado ou inferior a 5% (${p.name}); removida do catálogo até a próxima atualização.`, now);
     return null;
   }
 
