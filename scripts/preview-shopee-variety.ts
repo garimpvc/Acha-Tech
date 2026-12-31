@@ -1,91 +1,80 @@
 import { readFile, mkdir, writeFile } from 'node:fs/promises';
-import type { Config } from '../src/types.ts';
-import { ShopeeClient } from '../src/shopee.ts';
-import { refreshCatalog } from '../src/catalog.ts';
+import type { Config, Niche } from '../src/types.ts';
+import { matchesNiche, normalizeOffer, passesFilters } from '../src/catalog.ts';
+import { ShopeeClient, type RawOffer } from '../src/shopee.ts';
 
-const required = ['SHOPEE_APP_ID', 'SHOPEE_SECRET'] as const;
-for (const name of required) {
-  if (!process.env[name]?.trim()) throw new Error(`Configuração ausente: ${name}. Nenhuma publicação foi feita.`);
+for (const name of ['SHOPEE_APP_ID', 'SHOPEE_SECRET'] as const) {
+  if (!process.env[name]?.trim()) throw new Error(\`Configuração ausente: \${name}. Nenhuma publicação foi feita.\`);
 }
-
-const raw = await readFile('config/acha-tech.json', 'utf8');
-const config = JSON.parse(raw) as Config;
-// A prévia é exclusiva do canal Geral; Infantil não participa desta consulta.
-config.nichos = config.nichos.filter((n) => n.id !== 'infantil');
-
-// Algumas buscas pontuais da API podem responder "System Error" mesmo após
-// os retries do cliente. A prévia tenta termos equivalentes, sem alterar
-// o filtro/classificador do nicho nem os dados usados pelo bot em produção.
-const FALLBACKS: Record<string, string[]> = {
-  'porta objetos': ['porta organizador', 'organizador multiuso'],
-  'pote hermetico': ['potes hermeticos cozinha', 'pote hermetico organizador'],
-  'acessorio gamer': ['acessorios para setup gamer', 'suporte gamer'],
-  'importacao direta': ['produto importado', 'importado da china'],
-  'loja internacional': ['produto importado', 'acessorio importado'],
-  'envio internacional': ['eletronico importado', 'utilidade importada'],
-  'global store': ['moda importada', 'papelaria importada'],
-  'importado': ['produto importado original', 'acessorio importado'],
-  'importada': ['beleza importada', 'decoracao importada'],
-};
-let fallbackAttempts = 0;
-const fallbackFailures: string[] = [];
-
-class PreviewShopeeClient extends ShopeeClient {
-  override async productOffers(opts: Parameters<ShopeeClient['productOffers']>[0]) {
+const config = JSON.parse(await readFile('config/acha-tech.json', 'utf8')) as Config;
+const client = new ShopeeClient(process.env.SHOPEE_APP_ID!, process.env.SHOPEE_SECRET!);
+const now = new Date().toISOString();
+const tasks: Array<{ niche: Niche; keyword: string }> = [];
+for (const niche of config.nichos.filter((n) => n.ativo)) {
+  for (const keyword of niche.palavrasChave) tasks.push({ niche, keyword });
+}
+type Row = { niche: string; keyword: string; sortType: number; returned: number; valid: number; filterPass: number; strictMatch: number; samples: string[]; error?: string };
+const rows: Row[] = [];
+const seen = new Set<string>();
+const origins = new Map<string, Set<string>>();
+let returnedTotal = 0, filterTotal = 0, strictTotal = 0, errors = 0;
+console.log(\`Auditoria somente leitura: \${tasks.length} termos, incluindo Geral e Infantil.\`);
+for (const { niche, keyword } of tasks) {
+  for (const sortType of [2, 5]) {
+    const row: Row = { niche: niche.id, keyword, sortType, returned: 0, valid: 0, filterPass: 0, strictMatch: 0, samples: [] };
     try {
-      return await super.productOffers(opts);
-    } catch (primaryError) {
-      const alternatives = opts.keyword ? FALLBACKS[opts.keyword] ?? [] : [];
-      if (!alternatives.length) throw primaryError;
-      const failures: string[] = [];
-      for (const keyword of alternatives) {
-        fallbackAttempts++;
-        try {
-          const offers = await super.productOffers({ ...opts, keyword });
-          console.log(`Busca alternativa: "${opts.keyword}" → "${keyword}" / ordenação ${opts.sortType ?? 'padrão'} / ${offers.length} oferta(s).`);
-          return offers;
-        } catch (error) {
-          failures.push(`"${keyword}": ${(error as Error).message}`);
-        }
+      const offers: RawOffer[] = await client.productOffers({ keyword, sortType, limit: Math.min(50, config.catalogo.produtosPorBusca), page: 1 });
+      row.returned = offers.length;
+      returnedTotal += offers.length;
+      for (const offer of offers) {
+        const p = normalizeOffer(offer, niche.id, now);
+        if (!p) continue;
+        row.valid++;
+        const key = \`\${p.itemId}:\${p.shopId ?? 'unknown'}\`;
+        seen.add(key);
+        const sourceSet = origins.get(key) ?? new Set<string>();
+        sourceSet.add(\`\${niche.id} / \${keyword}\`);
+        origins.set(key, sourceSet);
+        const filters = niche.id === 'infantil'
+          ? { ...config.filtros, precoMinimo: config.filtros.precoMinimoInfantil, precoMaximo: config.filtros.precoMaximoInfantil }
+          : config.filtros;
+        if (!passesFilters(p, filters)) continue;
+        row.filterPass++;
+        filterTotal++;
+        if (!matchesNiche(p.name, niche)) continue;
+        row.strictMatch++;
+        strictTotal++;
+        if (row.samples.length < 3) row.samples.push(\`\${p.name} | R$ \${p.price?.toFixed(2)} | nota \${p.rating} | vendas \${p.sales}\`);
       }
-      fallbackFailures.push(`"${opts.keyword}" falhou (${(primaryError as Error).message}); alternativas: ${failures.join('; ')}`);
-      throw primaryError;
+    } catch (error) {
+      row.error = (error as Error).message;
+      errors++;
     }
+    rows.push(row);
+    console.log(\`[\${niche.id}] \${keyword} | sortType=\${sortType} | recebidos=\${row.returned} | filtros=\${row.filterPass} | regra atual=\${row.strictMatch}\${row.error ? \` | erro=\${row.error}\` : ''}\`);
+    await new Promise((resolve) => setTimeout(resolve, 450));
   }
 }
-
-const client = new PreviewShopeeClient(process.env.SHOPEE_APP_ID!, process.env.SHOPEE_SECRET!);
-
-console.log('Iniciando descoberta Shopee somente leitura. Telegram não é utilizado.');
-console.log(`Nichos: ${config.nichos.map((n) => n.id).join(', ')}`);
-const result = await refreshCatalog(client, config, new Date());
-const lines: string[] = [
-  '# Prévia de variedade Shopee — somente leitura',
-  '',
-  `Consultas realizadas: ${result.queries + fallbackAttempts}`,
-  `Consultas alternativas: ${fallbackAttempts}`,
-  `Ofertas recebidas antes dos filtros: ${result.found}`,
-  `Produtos únicos aprovados nos filtros: ${result.products.length}`,
-  `Falhas de consulta: ${result.errors.length}`,
-  '',
+const repeated = [...origins.entries()].filter(([, sources]) => sources.size > 1);
+const nicheSummary = tasks.map((t) => t.niche).filter((n, i, a) => a.findIndex((x) => x.id === n.id) === i).map((n) => {
+  const list = rows.filter((r) => r.niche === n.id);
+  return { id: n.id, terms: list.length / 2, returned: list.reduce((s, r) => s + r.returned, 0), filter: list.reduce((s, r) => s + r.filterPass, 0), strict: list.reduce((s, r) => s + r.strictMatch, 0), errors: list.filter((r) => r.error).length };
+});
+const lines = [
+  '# Auditoria de descoberta Shopee — somente leitura', '',
+  \`Data UTC: \${now}\`, \`Termos auditados: \${tasks.length}\`, \`Consultas executadas: \${rows.length}\`,
+  \`Ofertas recebidas (inclui repetições): \${returnedTotal}\`, \`Produtos únicos por itemId+shopId: \${seen.size}\`,
+  \`Ocorrências que passam filtros atuais: \${filterTotal}\`, \`Ocorrências que também correspondem à regra atual do nicho: \${strictTotal}\`,
+  \`Produtos que apareceram em mais de um termo/nicho: \${repeated.length}\`, \`Falhas de consulta: \${errors}\`, '',
+  '## Resumo por nicho', '', '| Nicho | Termos | Recebidos | Passam filtros | Regra atual | Falhas |', '|---|---:|---:|---:|---:|---:|',
+  ...nicheSummary.map((n) => \`| \${n.id} | \${n.terms} | \${n.returned} | \${n.filter} | \${n.strict} | \${n.errors} |\`),
+  '', '## Resultado por palavra-chave e ordenação', '', '| Nicho | Palavra-chave | Ordenação | Recebidos | Passam filtros | Regra atual | Erro |', '|---|---|---|---:|---:|---:|---|',
+  ...rows.map((r) => \`| \${r.niche} | \${r.keyword.replace(/\\|/g, ' ')} | \${r.sortType === 2 ? 'Mais vendidos' : 'Maior comissão'} | \${r.returned} | \${r.filterPass} | \${r.strictMatch} | \${(r.error ?? '').replace(/\\|/g, '/')} |\`),
+  '', '## Exemplos que passam a regra atual', '',
+  ...rows.filter((r) => r.samples.length).flatMap((r) => [\`### \${r.niche} — \${r.keyword} (\${r.sortType === 2 ? 'mais vendidos' : 'maior comissão'})\`, ...r.samples.map((s) => \`- \${s}\`), '']),
+  '## Repetição entre termos', '', ...repeated.slice(0, 150).map(([key, sources]) => \`- \${key}: \${[...sources].join('; ')}\`),
+  '', 'Nenhuma mensagem foi enviada ao Telegram. Nenhum estado de produção, preço ou desconto foi alterado.'
 ];
-
-for (const niche of config.nichos) {
-  const products = result.products.filter((p) => p.niche === niche.id);
-  lines.push(`## ${niche.nome} (${products.length} produtos)`);
-  for (const p of products.slice(0, 20)) {
-    lines.push(`- ${p.name} | R$ ${p.price?.toFixed(2) ?? 'sem preço'} | nota ${p.rating ?? 'n/d'} | vendas ${p.sales} | comissão ${(p.commissionRate * 100).toFixed(1)}% | item ${p.itemId}`);
-  }
-  if (!products.length) lines.push('- Nenhum produto aprovado nesta rodada.');
-  lines.push('');
-}
-if (result.errors.length) {
-  lines.push('## Consultas com falha');
-  for (const error of result.errors) lines.push(`- ${error}`);
-  for (const error of fallbackFailures) lines.push(`- Detalhe das alternativas: ${error}`);
-}
-lines.push('', 'Nenhuma mensagem foi enviada ao Telegram; nenhum estado do bot foi alterado.');
 await mkdir('artifacts', { recursive: true });
-await writeFile('artifacts/preview-shopee-variety.md', lines.join('\n'), 'utf8');
-console.log(lines.join('\n'));
-console.log('Relatório salvo em artifacts/preview-shopee-variety.md.');
+await writeFile('artifacts/preview-shopee-variety.md', lines.join('\\n'), 'utf8');
+console.log(\`Auditoria concluída: \${returnedTotal} ofertas, \${seen.size} itens únicos, \${errors} falhas.\`);
