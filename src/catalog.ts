@@ -40,11 +40,11 @@ function isInternationalListing(title: string): boolean {
 }
 
 const NICHE_TITLE_PATTERNS: Record<string, RegExp> = {
-  organizacao: /\\b(organizad\\w*|organizar|organizacao|porta[- ]?(ovos|frios|temperos)|sapateira|cestos?|caixas? (organizadoras?|de armazenamento)|colmeias?|divisorias?|prateleiras?|ganchos? adesivos?|dispenser|suporte de vassouras?)\\b/,
-  cozinha: /\\b(mixers?|batedores?|misturadores?|frigideiras?|panelas?|utensilios? (de )?cozinha|espatulas?|colheres? de silicone|formas? (de )?(pao|bolo|gelo)|cafeteiras?|liquidificadores?|air fryer|fatiadores?|trituradores?|escorredores?|peneiras?|seladoras?|borrifadores?|balancas? (digitais? )?cozinha|termometros? culinarios?|confeitaria|porta temperos)\\b/,
-  decoracao: /\\b(mesas? de cabeceira|cortinas?|luminarias?|abajures?|quadros? decorativos?|espelhos?|vasos? decorativos?|almofadas?|relogios? de parede|adesivos? de parede|tapetes?|objetos? decorativos?|enfeites?|arranjos?|luz de fada|fio de fada|led decorativo)\\b/,
-  achadinhos: /\\b(arranhadores?|mordedores?|bolinhas? interativas?|brinquedos? interativos?|suportes? (de )?(celular|notebook)|localizadores? bluetooth|lanternas? recarregaveis?|mini (impressoras?|seladoras?|compressores?)|sensor(es)? de movimento|luz(es)? noturna(s)?|acessorios? pet|pet interativo|gadgets?|bluetooth|usb)\\b/,
-  descobertas: /\\b(multifuncional|viral|inovador[oa]s?|aesthetic|gadgets?|produto diferente|design criativo|solucao inteligente|aparelho compacto)\\b/,
+  organizacao: /\b(organizad\w*|organizar|organizacao|porta[- ]?(ovos|frios|temperos)|sapateira|cestos?|caixas? (organizadoras?|de armazenamento)|colmeias?|divisorias?|prateleiras?|ganchos? adesivos?|dispenser|suporte de vassouras?)\b/,
+  cozinha: /\b(mixers?|batedores?|misturadores?|frigideiras?|panelas?|utensilios? (de )?cozinha|espatulas?|colheres? de silicone|formas? (de )?(pao|bolo|gelo)|cafeteiras?|liquidificadores?|air fryer|fatiadores?|trituradores?|escorredores?|peneiras?|seladoras?|borrifadores?|balancas? (digitais? )?cozinha|termometros? culinarios?|confeitaria|porta temperos)\b/,
+  decoracao: /\b(mesas? de cabeceira|cortinas?|luminarias?|abajures?|quadros? decorativos?|espelhos?|vasos? decorativos?|almofadas?|relogios? de parede|adesivos? de parede|tapetes?|objetos? decorativos?|enfeites?|arranjos?|luz de fada|fio de fada|led decorativo)\b/,
+  achadinhos: /\b(arranhadores?|mordedores?|bolinhas? interativas?|brinquedos? interativos?|suportes? (de )?(celular|notebook)|localizadores? bluetooth|lanternas? recarregaveis?|mini (impressoras?|seladoras?|compressores?)|sensor(es)? de movimento|luz(es)? noturna(s)?|acessorios? pet|pet interativo|gadgets?|bluetooth|usb)\b/,
+  descobertas: /\b(multifuncional|viral|inovador[oa]s?|aesthetic|gadgets?|produto diferente|design criativo|solucao inteligente|aparelho compacto)\b/,
 };
 
 export function matchesNiche(name: string, niche: Niche): boolean {
