@@ -206,6 +206,8 @@ describe('Catálogo e índice', () => {
     const infantil = config.nichos.find(n => n.id === 'infantil')!;
     expect(classifyInfantProduct('Lenço umedecido pacote econômico')).toBe('higiene');
     expect(classifyInfantProduct('Fralda descartável tamanho G')).toBe('fraldas');
+    expect(classifyInfantProduct('Fralda Geriátrica Descartável Unissex Pants')).toBeNull();
+    expect(matchesNiche('Fralda Geriátrica Descartável Unissex Pants', infantil)).toBe(false);
     expect(classifyInfantProduct('Bolsa maternidade grande')).toBe('maternidade');
     expect(classifyInfantProduct('Organizador de brinquedos infantil')).toBe('brinquedos');
     expect(classifyInfantProduct('Capa de celular infantil')).toBeNull();
