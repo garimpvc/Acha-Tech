@@ -41,10 +41,10 @@ for (const { niche, keyword } of tasks) {
         if (!passesFilters(p, filters)) continue;
         row.filterPass++;
         filterTotal++;
+        if (row.samples.length < 3) row.samples.push(`${p.name} | R$ ${p.price?.toFixed(2)} | nota ${p.rating} | vendas ${p.sales}`);
         if (!matchesNiche(p.name, niche)) continue;
         row.strictMatch++;
         strictTotal++;
-        if (row.samples.length < 3) row.samples.push(`${p.name} | R$ ${p.price?.toFixed(2)} | nota ${p.rating} | vendas ${p.sales}`);
       }
     } catch (error) {
       row.error = (error as Error).message;
