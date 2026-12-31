@@ -76,5 +76,5 @@ const lines = [
   '', 'Nenhuma mensagem foi enviada ao Telegram. Nenhum estado de produção, preço ou desconto foi alterado.'
 ];
 await mkdir('artifacts', { recursive: true });
-await writeFile('artifacts/preview-shopee-variety.md', lines.join('\\n'), 'utf8');
+await writeFile('artifacts/preview-shopee-variety.md', lines.join('\n'), 'utf8');
 console.log(`Auditoria concluída: ${returnedTotal} ofertas, ${seen.size} itens únicos, ${errors} falhas.`);
