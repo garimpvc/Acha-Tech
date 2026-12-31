@@ -27,6 +27,8 @@ const INFANT_PATTERNS: Array<[InfantCategory, RegExp]> = [
 /** Classifica produtos de bebê, criança e maternidade; exige contexto infantil para evitar falsos positivos. */
 export function classifyInfantProduct(name: string): InfantCategory | null {
   const title = normalizeText(name);
+  // Fraldas geriátricas e itens para incontinência não pertencem ao canal Infantil.
+  if (/\\b(geriatrica|adulto|incontinencia|idoso)\\b/.test(title)) return null;
   for (const [category, pattern] of INFANT_PATTERNS) if (pattern.test(title)) return category;
   return null;
 }
