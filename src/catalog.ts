@@ -27,8 +27,15 @@ const INFANT_PATTERNS: Array<[InfantCategory, RegExp]> = [
 /** Classifica produtos de bebê, criança e maternidade; exige contexto infantil para evitar falsos positivos. */
 export function classifyInfantProduct(name: string): InfantCategory | null {
   const title = normalizeText(name);
+  // Fraldas geriátricas e itens para incontinência não pertencem ao canal Infantil.
+  if (/\b(geriatrica|adulto|incontinencia|idoso)\b/.test(title)) return null;
   for (const [category, pattern] of INFANT_PATTERNS) if (pattern.test(title)) return category;
   return null;
+}
+
+/** Fraldas só podem ser publicadas com desconto oficial confirmado de pelo menos 5%. */
+export function passesDiaperPromotionRule(name: string, confirmedDiscount: number): boolean {
+  return classifyInfantProduct(name) !== 'fraldas' || (Number.isFinite(confirmedDiscount) && confirmedDiscount >= 5);
 }
 
 /** Mantém itens de bebê/criança/maternidade fora dos demais nichos. */
@@ -39,15 +46,28 @@ function isInternationalListing(title: string): boolean {
   return /\b(importad[oa]s?|loja internacional|envio internacional|global store|loja global|envio do exterior|produto da china|importacao direta)\b/.test(title);
 }
 
+const NICHE_TITLE_PATTERNS: Record<string, RegExp> = {
+  organizacao: /\b(organizad\w*|organizar|organizacao|porta[- ]?(ovos|frios|temperos)|sapateira|cestos?|caixas? (organizadoras?|de armazenamento)|colmeias?|divisorias?|prateleiras?|ganchos? adesivos?|dispenser|suporte de vassouras?)\b/,
+  cozinha: /\b(mixers?|batedor(es)?|misturador(es)?|frigideiras?|panelas?|utensilios? (de )?cozinha|espatulas?|colheres? de silicone|formas? (de )?(pao|bolo|gelo|ravioli|pastel)|cafeteiras?|liquidificador(es)?|air fryer|fatiador(es)?|triturador(es)?|escorredor(es)?|peneiras?|seladoras?|borrifador(es)?|balancas? (digitais? )?cozinha|termometros? culinarios?|confeitaria|porta temperos|tapioqueiras?|cortadores? de (legumes|verduras)|cozinha|fogao|cooktop|geladeira|bandeja coletora de agua do degelo|lampada .* forno|botoes? .* (fogao|cooktop))\b/,
+  decoracao: /\b(mesas? de cabeceira|cortinas?|luminarias?|abajur(es)?|quadros? decorativos?|espelhos?|vasos? decorativos?|almofadas?|relogios? de parede|adesivos? de parede|tapetes?|objetos? decorativos?|enfeites?|arranjos?|luz de fada|fio de fada|led decorativo)\b/,
+  achadinhos: /\b(arranhador(es)?|mordedor(es)?|bolinhas? interativas?|brinquedos? interativos?|suportes? (de )?(celular|notebook)|suporte(s)? .* (celular|tablet|notebook)|localizador(es)? bluetooth|lanternas? recarregaveis?|mini (impressoras?|seladoras?|compressores?)|sensor(es)? de movimento|luz(es)? noturna(s)?|acessorios? pet|pet interativo|gadgets?|power bank|carregador(es)? portatil|capa(s)? (de )?celular|capinhas?|criativ[oa]s?|bluetooth|usb)\b/,
+  descobertas: /\b(multifuncional|viral|inovador[oa]s?|aesthetic|gadgets?|produto diferente|design criativo|solucao inteligente|aparelho compacto)\b/,
+};
+
 export function matchesNiche(name: string, niche: Niche): boolean {
   const title = normalizeText(name);
   if (NON_TARGET_RE.test(title)) return false;
   const infantCategory = classifyInfantProduct(name);
   if (niche.id === 'infantil') return infantCategory !== null;
   if (infantCategory !== null) return false;
-  if (niche.id === 'internacionais' && !isInternationalListing(title)) return false;
+  if (niche.id === 'internacionais') return isInternationalListing(title);
+
+  // Evita que um mesmo item de categoria clara caia também em "Achadinhos" ou "Descobertas".
+  if (niche.id === 'achadinhos' && ['organizacao', 'cozinha', 'decoracao'].some((id) => NICHE_TITLE_PATTERNS[id].test(title))) return false;
+  if (niche.id === 'descobertas' && ['organizacao', 'cozinha', 'decoracao', 'achadinhos'].some((id) => NICHE_TITLE_PATTERNS[id].test(title))) return false;
+
   const keys = niche.palavrasChave.map(normalizeText).filter((k) => k.length >= 4);
-  return keys.some((keyword) => title.includes(keyword));
+  return keys.some((keyword) => title.includes(keyword)) || (NICHE_TITLE_PATTERNS[niche.id]?.test(title) ?? false);
 }
 
 const num = (v: unknown): number | null => {

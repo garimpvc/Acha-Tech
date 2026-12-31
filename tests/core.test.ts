@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { createHash } from 'node:crypto';
 import { signShopee, ShopeeClient } from '../src/shopee.ts';
 import { verifyShopeeFeedPrices, resolveShopeeDisplayPrices } from '../src/shopee-feed-pricing.ts';
-import { normalizeOffer, passesFilters, scoreProduct, matchesNiche, classifyInfantProduct, reclassifyCachedCatalog } from '../src/catalog.ts';
+import { normalizeOffer, passesFilters, scoreProduct, matchesNiche, classifyInfantProduct, reclassifyCachedCatalog, passesDiaperPromotionRule } from '../src/catalog.ts';
 import { inWindow, localDay } from '../src/time.ts';
 import { open, seal } from '../src/crypto.ts';
 import { buildCaption, pickHook } from '../src/copy.ts';
@@ -147,7 +147,8 @@ describe('Nicho Descobertas', () => {
 
   it('reconhece termos de descoberta sem depender de acentos', () => {
     expect(matchesNiche('Produto Diferente e Inovador', discoveries)).toBe(true);
-    expect(matchesNiche('Presente Criativo com Design', discoveries)).toBe(true);
+    expect(matchesNiche('Presente Criativo com Design', discoveries)).toBe(false);
+    expect(matchesNiche('Presente Criativo com Design', config.nichos.find((n) => n.id === 'achadinhos')!)).toBe(true);
     expect(matchesNiche('Decoração Aesthetic Estilo Vintage', discoveries)).toBe(true);
     expect(matchesNiche('Produto Viral Multifuncional', discoveries)).toBe(true);
   });
@@ -160,6 +161,24 @@ describe('Nicho Descobertas', () => {
 
   it('mantém produtos infantis fora do canal Geral', () => {
     expect(matchesNiche('Brinquedo educativo para bebê — produto inovador', discoveries)).toBe(false);
+  });
+});
+
+describe('Regra promocional exclusiva para fraldas', () => {
+  it('bloqueia fraldas sem desconto ou com desconto não confirmado', () => {
+    expect(passesDiaperPromotionRule('Fralda descartável tamanho G', 0)).toBe(false);
+    expect(passesDiaperPromotionRule('Fralda descartável tamanho G', 4.9)).toBe(false);
+    expect(passesDiaperPromotionRule('Fralda Geriátrica Descartável', 25)).toBe(true);
+  });
+
+  it('libera fraldas com desconto oficial confirmado de pelo menos 5%', () => {
+    expect(passesDiaperPromotionRule('Fralda descartável tamanho G', 5)).toBe(true);
+    expect(passesDiaperPromotionRule('Fralda descartável tamanho G', 25)).toBe(true);
+  });
+
+  it('não exige desconto dos demais produtos infantis', () => {
+    expect(passesDiaperPromotionRule('Lenços umedecidos para bebê', 0)).toBe(true);
+    expect(passesDiaperPromotionRule('Brinquedo educativo infantil', 0)).toBe(true);
   });
 });
 
@@ -180,7 +199,7 @@ describe('Catálogo e índice', () => {
     expect(matchesNiche('Acessório com design internacional', internacionais)).toBe(false);
     expect(matchesNiche('Acessório nacional sem indicação de importação', internacionais)).toBe(false);
     expect(config.nichos.some((n) => n.id === 'infantil')).toBe(true);
-    expect(config.nichos.find((n) => n.id === 'descobertas')?.ativo).toBe(true);
+    expect(config.nichos.find((n) => n.id === 'descobertas')?.ativo).toBe(false);
   });
   it('aceita apenas produtos compatíveis com o nicho e bloqueia ferramentas', () => {
     const org = config.nichos.find(n => n.id === 'organizacao')!;
@@ -189,9 +208,29 @@ describe('Catálogo e índice', () => {
     expect(matchesNiche('Chave de fenda kit profissional', dec)).toBe(false);
     expect(matchesNiche('Ferramenta para casa', dec)).toBe(false);
     expect(matchesNiche('Luminária de mesa decorativa', dec)).toBe(true);
+
+    const cozinha = config.nichos.find(n => n.id === 'cozinha')!;
+    const achadinhos = config.nichos.find(n => n.id === 'achadinhos')!;
+    const descobertas = config.nichos.find(n => n.id === 'descobertas')!;
+    const internacionais = config.nichos.find(n => n.id === 'internacionais')!;
+    expect(matchesNiche('Porta Frios Duplo Preto para Organizar a Geladeira', org)).toBe(true);
+    expect(matchesNiche('Batedor Misturador Mixer Elétrico para Bebidas', cozinha)).toBe(true);
+    expect(matchesNiche('Fatiador Cortador de Legumes e Verduras Prático Inovador', cozinha)).toBe(true);
+    expect(matchesNiche('Bandeja Coletora de Água do Degelo para Geladeira', cozinha)).toBe(true);
+    expect(matchesNiche('Mesa de Cabeceira Retrô Compacta com Nicho', dec)).toBe(true);
+    expect(matchesNiche('Cortina de Luz LED Branco Quente para Decoração', dec)).toBe(true);
+    expect(matchesNiche('Arranhador Para Gatos Poste Brinquedo Bolinha Interativo', achadinhos)).toBe(true);
+    expect(matchesNiche('Suporte Coelhinho Para Celular Tablet Kawaii Fofo Cute Criativo', achadinhos)).toBe(true);
+    expect(matchesNiche('Mini Power Bank Cápsula Criativa Portátil Recarregável', achadinhos)).toBe(true);
+    expect(matchesNiche('Mochila Multifuncional 30L Impermeável para Viagem', descobertas)).toBe(true);
+    expect(matchesNiche('Batedor Misturador Mixer Elétrico para Bebidas', descobertas)).toBe(false);
+    expect(matchesNiche('Calcinhas Canelada Poliamida Premium IMPORTADA', internacionais)).toBe(true);
+
     const infantil = config.nichos.find(n => n.id === 'infantil')!;
     expect(classifyInfantProduct('Lenço umedecido pacote econômico')).toBe('higiene');
     expect(classifyInfantProduct('Fralda descartável tamanho G')).toBe('fraldas');
+    expect(classifyInfantProduct('Fralda Geriátrica Descartável Unissex Pants')).toBeNull();
+    expect(matchesNiche('Fralda Geriátrica Descartável Unissex Pants', infantil)).toBe(false);
     expect(classifyInfantProduct('Bolsa maternidade grande')).toBe('maternidade');
     expect(classifyInfantProduct('Organizador de brinquedos infantil')).toBe('brinquedos');
     expect(classifyInfantProduct('Capa de celular infantil')).toBeNull();
