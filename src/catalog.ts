@@ -129,8 +129,9 @@ export function scoreProduct(p: Product, weights: Config['pesosDoIndice']): numb
   const v = (weights.comissao * c + weights.vendas * s + weights.nota * r + weights.desconto * d) / total;
   const normalizedName = normalizeText(p.name);
   const priorityBoost = p.niche === 'infantil'
-    ? (/\b(fralda|lenco umedecido|pomada|shampoo|sabonete|higiene|escova dental|kit banho|aspirador nasal|termometro)\b/i.test(normalizedName) ? 12
-      : /\b(pedagogico|educativo|montessori|sensorial|quebra cabeca|encaixe|coordenacao motora|alfabetizacao|memoria|stem|formas)\b/i.test(normalizedName) ? 10 : 0)
+    ? (/\b(fralda|fraldas)\b/i.test(normalizedName) ? 22
+      : /\b(lenco umedecido|pomada|shampoo|sabonete|higiene|escova dental|kit banho|aspirador nasal|termometro)\b/i.test(normalizedName) ? 12
+        : /\b(pedagogico|educativo|montessori|sensorial|quebra cabeca|encaixe|coordenacao motora|alfabetizacao|memoria|stem|formas)\b/i.test(normalizedName) ? 10 : 0)
     : 0;
   return Math.min(100, Math.round(v * 100) + priorityBoost);
 }
