@@ -180,7 +180,7 @@ describe('Catálogo e índice', () => {
     expect(matchesNiche('Acessório com design internacional', internacionais)).toBe(false);
     expect(matchesNiche('Acessório nacional sem indicação de importação', internacionais)).toBe(false);
     expect(config.nichos.some((n) => n.id === 'infantil')).toBe(true);
-    expect(config.nichos.find((n) => n.id === 'descobertas')?.ativo).toBe(true);
+    expect(config.nichos.find((n) => n.id === 'descobertas')?.ativo).toBe(false);
   });
   it('aceita apenas produtos compatíveis com o nicho e bloqueia ferramentas', () => {
     const org = config.nichos.find(n => n.id === 'organizacao')!;
@@ -199,6 +199,8 @@ describe('Catálogo e índice', () => {
     expect(matchesNiche('Mesa de Cabeceira Retrô Compacta com Nicho', dec)).toBe(true);
     expect(matchesNiche('Cortina de Luz LED Branco Quente para Decoração', dec)).toBe(true);
     expect(matchesNiche('Arranhador Para Gatos Poste Brinquedo Bolinha Interativo', achadinhos)).toBe(true);
+    expect(matchesNiche('Suporte Coelhinho Para Celular Tablet Kawaii Fofo Cute Criativo', achadinhos)).toBe(true);
+    expect(matchesNiche('Mini Power Bank Cápsula Criativa Portátil Recarregável', achadinhos)).toBe(true);
     expect(matchesNiche('Mochila Multifuncional 30L Impermeável para Viagem', descobertas)).toBe(true);
     expect(matchesNiche('Batedor Misturador Mixer Elétrico para Bebidas', descobertas)).toBe(false);
     expect(matchesNiche('Calcinhas Canelada Poliamida Premium IMPORTADA', internacionais)).toBe(true);
