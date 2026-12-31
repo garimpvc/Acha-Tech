@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { createHash } from 'node:crypto';
 import { signShopee, ShopeeClient } from '../src/shopee.ts';
 import { verifyShopeeFeedPrices, resolveShopeeDisplayPrices } from '../src/shopee-feed-pricing.ts';
-import { normalizeOffer, passesFilters, scoreProduct, matchesNiche, classifyInfantProduct, reclassifyCachedCatalog } from '../src/catalog.ts';
+import { normalizeOffer, passesFilters, scoreProduct, matchesNiche, classifyInfantProduct, reclassifyCachedCatalog, passesDiaperPromotionRule } from '../src/catalog.ts';
 import { inWindow, localDay } from '../src/time.ts';
 import { open, seal } from '../src/crypto.ts';
 import { buildCaption, pickHook } from '../src/copy.ts';
@@ -160,6 +160,23 @@ describe('Nicho Descobertas', () => {
 
   it('mantém produtos infantis fora do canal Geral', () => {
     expect(matchesNiche('Brinquedo educativo para bebê — produto inovador', discoveries)).toBe(false);
+  });
+});
+
+describe('Regra promocional exclusiva para fraldas', () => {
+  it('bloqueia fraldas sem desconto ou com desconto não confirmado', () => {
+    expect(passesDiaperPromotionRule('Fralda descartável tamanho G', 0)).toBe(false);
+    expect(passesDiaperPromotionRule('Fralda descartável tamanho G', 4.9)).toBe(false);
+  });
+
+  it('libera fraldas com desconto oficial confirmado de pelo menos 5%', () => {
+    expect(passesDiaperPromotionRule('Fralda descartável tamanho G', 5)).toBe(true);
+    expect(passesDiaperPromotionRule('Fralda descartável tamanho G', 25)).toBe(true);
+  });
+
+  it('não exige desconto dos demais produtos infantis', () => {
+    expect(passesDiaperPromotionRule('Lenços umedecidos para bebê', 0)).toBe(true);
+    expect(passesDiaperPromotionRule('Brinquedo educativo infantil', 0)).toBe(true);
   });
 });
 
