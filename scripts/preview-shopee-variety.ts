@@ -12,12 +12,15 @@ const now = new Date().toISOString();
 const activeNiches = config.nichos.filter((n) => n.ativo);
 const configuredTermCount = activeNiches.reduce((sum, niche) => sum + niche.palavrasChave.length, 0);
 // Amostra estratificada para validar a API sem exceder o tempo do GitHub Actions.
-// Três termos por nicho geral e cinco no Infantil, distribuídos ao longo da lista.
+// Três termos por nicho geral e cinco no Infantil, com amostra direcionada para brinquedos, fraldas e descobertas.
 const tasks: Array<{ niche: Niche; keyword: string }> = [];
 for (const niche of activeNiches) {
-  const sampleSize = niche.id === 'infantil' ? 5 : 3;
-  const indexes = new Set(Array.from({ length: Math.min(sampleSize, niche.palavrasChave.length) }, (_, i) =>
-    Math.round(i * (niche.palavrasChave.length - 1) / (Math.min(sampleSize, niche.palavrasChave.length) - 1))));
+  const sampleIndexes = niche.id === 'infantil'
+    ? [0, 3, 7, 8, 9]
+    : niche.id === 'descobertas'
+      ? [0, 1, 2]
+      : [0, Math.floor((niche.palavrasChave.length - 1) / 2), niche.palavrasChave.length - 1];
+  const indexes = new Set(sampleIndexes.filter((index) => index < niche.palavrasChave.length));
   for (const index of indexes) tasks.push({ niche, keyword: niche.palavrasChave[index] });
 }
 type Row = { niche: string; keyword: string; sortType: number; returned: number; valid: number; filterPass: number; strictMatch: number; samples: string[]; error?: string };
