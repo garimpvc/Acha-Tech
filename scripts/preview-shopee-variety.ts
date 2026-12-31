@@ -4,7 +4,7 @@ import { matchesNiche, normalizeOffer, passesFilters } from '../src/catalog.ts';
 import { ShopeeClient, type RawOffer } from '../src/shopee.ts';
 
 for (const name of ['SHOPEE_APP_ID', 'SHOPEE_SECRET'] as const) {
-  if (!process.env[name]?.trim()) throw new Error(\`Configuração ausente: \${name}. Nenhuma publicação foi feita.\`);
+  if (!process.env[name]?.trim()) throw new Error(`Configuração ausente: ${name}. Nenhuma publicação foi feita.`);
 }
 const config = JSON.parse(await readFile('config/acha-tech.json', 'utf8')) as Config;
 const client = new ShopeeClient(process.env.SHOPEE_APP_ID!, process.env.SHOPEE_SECRET!);
@@ -18,7 +18,7 @@ const rows: Row[] = [];
 const seen = new Set<string>();
 const origins = new Map<string, Set<string>>();
 let returnedTotal = 0, filterTotal = 0, strictTotal = 0, errors = 0;
-console.log(\`Auditoria somente leitura: \${tasks.length} termos, incluindo Geral e Infantil.\`);
+console.log(`Auditoria somente leitura: ${tasks.length} termos, incluindo Geral e Infantil.`);
 for (const { niche, keyword } of tasks) {
   for (const sortType of [2, 5]) {
     const row: Row = { niche: niche.id, keyword, sortType, returned: 0, valid: 0, filterPass: 0, strictMatch: 0, samples: [] };
@@ -30,10 +30,10 @@ for (const { niche, keyword } of tasks) {
         const p = normalizeOffer(offer, niche.id, now);
         if (!p) continue;
         row.valid++;
-        const key = \`\${p.itemId}:\${p.shopId ?? 'unknown'}\`;
+        const key = `${p.itemId}:${p.shopId ?? 'unknown'}`;
         seen.add(key);
         const sourceSet = origins.get(key) ?? new Set<string>();
-        sourceSet.add(\`\${niche.id} / \${keyword}\`);
+        sourceSet.add(`${niche.id} / ${keyword}`);
         origins.set(key, sourceSet);
         const filters = niche.id === 'infantil'
           ? { ...config.filtros, precoMinimo: config.filtros.precoMinimoInfantil, precoMaximo: config.filtros.precoMaximoInfantil }
@@ -44,14 +44,14 @@ for (const { niche, keyword } of tasks) {
         if (!matchesNiche(p.name, niche)) continue;
         row.strictMatch++;
         strictTotal++;
-        if (row.samples.length < 3) row.samples.push(\`\${p.name} | R$ \${p.price?.toFixed(2)} | nota \${p.rating} | vendas \${p.sales}\`);
+        if (row.samples.length < 3) row.samples.push(`${p.name} | R$ ${p.price?.toFixed(2)} | nota ${p.rating} | vendas ${p.sales}`);
       }
     } catch (error) {
       row.error = (error as Error).message;
       errors++;
     }
     rows.push(row);
-    console.log(\`[\${niche.id}] \${keyword} | sortType=\${sortType} | recebidos=\${row.returned} | filtros=\${row.filterPass} | regra atual=\${row.strictMatch}\${row.error ? \` | erro=\${row.error}\` : ''}\`);
+    console.log(`[${niche.id}] ${keyword} | sortType=${sortType} | recebidos=${row.returned} | filtros=${row.filterPass} | regra atual=${row.strictMatch}${row.error ? ` | erro=${row.error}` : ''}`);
     await new Promise((resolve) => setTimeout(resolve, 450));
   }
 }
@@ -62,19 +62,19 @@ const nicheSummary = tasks.map((t) => t.niche).filter((n, i, a) => a.findIndex((
 });
 const lines = [
   '# Auditoria de descoberta Shopee — somente leitura', '',
-  \`Data UTC: \${now}\`, \`Termos auditados: \${tasks.length}\`, \`Consultas executadas: \${rows.length}\`,
-  \`Ofertas recebidas (inclui repetições): \${returnedTotal}\`, \`Produtos únicos por itemId+shopId: \${seen.size}\`,
-  \`Ocorrências que passam filtros atuais: \${filterTotal}\`, \`Ocorrências que também correspondem à regra atual do nicho: \${strictTotal}\`,
-  \`Produtos que apareceram em mais de um termo/nicho: \${repeated.length}\`, \`Falhas de consulta: \${errors}\`, '',
+  `Data UTC: ${now}`, `Termos auditados: ${tasks.length}`, `Consultas executadas: ${rows.length}`,
+  `Ofertas recebidas (inclui repetições): ${returnedTotal}`, `Produtos únicos por itemId+shopId: ${seen.size}`,
+  `Ocorrências que passam filtros atuais: ${filterTotal}`, `Ocorrências que também correspondem à regra atual do nicho: ${strictTotal}`,
+  `Produtos que apareceram em mais de um termo/nicho: ${repeated.length}`, `Falhas de consulta: ${errors}`, '',
   '## Resumo por nicho', '', '| Nicho | Termos | Recebidos | Passam filtros | Regra atual | Falhas |', '|---|---:|---:|---:|---:|---:|',
-  ...nicheSummary.map((n) => \`| \${n.id} | \${n.terms} | \${n.returned} | \${n.filter} | \${n.strict} | \${n.errors} |\`),
+  ...nicheSummary.map((n) => `| ${n.id} | ${n.terms} | ${n.returned} | ${n.filter} | ${n.strict} | ${n.errors} |`),
   '', '## Resultado por palavra-chave e ordenação', '', '| Nicho | Palavra-chave | Ordenação | Recebidos | Passam filtros | Regra atual | Erro |', '|---|---|---|---:|---:|---:|---|',
-  ...rows.map((r) => \`| \${r.niche} | \${r.keyword.replace(/\\|/g, ' ')} | \${r.sortType === 2 ? 'Mais vendidos' : 'Maior comissão'} | \${r.returned} | \${r.filterPass} | \${r.strictMatch} | \${(r.error ?? '').replace(/\\|/g, '/')} |\`),
+  ...rows.map((r) => `| ${r.niche} | ${r.keyword.replace(/\\|/g, ' ')} | ${r.sortType === 2 ? 'Mais vendidos' : 'Maior comissão'} | ${r.returned} | ${r.filterPass} | ${r.strictMatch} | ${(r.error ?? '').replace(/\\|/g, '/')} |`),
   '', '## Exemplos que passam a regra atual', '',
-  ...rows.filter((r) => r.samples.length).flatMap((r) => [\`### \${r.niche} — \${r.keyword} (\${r.sortType === 2 ? 'mais vendidos' : 'maior comissão'})\`, ...r.samples.map((s) => \`- \${s}\`), '']),
-  '## Repetição entre termos', '', ...repeated.slice(0, 150).map(([key, sources]) => \`- \${key}: \${[...sources].join('; ')}\`),
+  ...rows.filter((r) => r.samples.length).flatMap((r) => [`### ${r.niche} — ${r.keyword} (${r.sortType === 2 ? 'mais vendidos' : 'maior comissão'})`, ...r.samples.map((s) => `- ${s}`), '']),
+  '## Repetição entre termos', '', ...repeated.slice(0, 150).map(([key, sources]) => `- ${key}: ${[...sources].join('; ')}`),
   '', 'Nenhuma mensagem foi enviada ao Telegram. Nenhum estado de produção, preço ou desconto foi alterado.'
 ];
 await mkdir('artifacts', { recursive: true });
 await writeFile('artifacts/preview-shopee-variety.md', lines.join('\\n'), 'utf8');
-console.log(\`Auditoria concluída: \${returnedTotal} ofertas, \${seen.size} itens únicos, \${errors} falhas.\`);
+console.log(`Auditoria concluída: ${returnedTotal} ofertas, ${seen.size} itens únicos, ${errors} falhas.`);
