@@ -58,8 +58,15 @@
         "organizador de armario suspenso",
         "prateleira extensivel",
         "organizador de pia banheiro",
-        "sapateira vertical compacta",
-        "caixa organizadora"
+        "caixa organizadora",
+        "organizador multifuncional",
+        "organizador acrilico",
+        "prateleira adesiva",
+        "caixa dobravel",
+        "suporte empilhavel",
+        "organizador de banheiro",
+        "cesto organizador",
+        "organizador de lavanderia"
       ]
     },
     {
@@ -82,7 +89,15 @@
         "triturador manual alimentos",
         "descascador legumes",
         "suporte organizador panelas",
-        "peneira dobravel cozinha"
+        "peneira dobravel cozinha",
+        "mini processador alimentos",
+        "dispenser automatico cozinha",
+        "dosador automatico",
+        "escorredor dobravel",
+        "suporte de tampas panelas",
+        "porta temperos giratorio",
+        "cortador legumes multifuncional",
+        "forma silicone cozinha"
       ]
     },
     {
@@ -121,7 +136,17 @@
         "brinquedo STEM infantil",
         "jogo educativo alfabetizacao",
         "brinquedo matematica infantil",
-        "kit atividades pedagogicas"
+        "kit atividades pedagogicas",
+        "babador de silicone",
+        "copo de transicao bebe",
+        "kit alimentacao infantil",
+        "tapete atividades bebe",
+        "organizador de brinquedos infantil",
+        "bolsa maternidade",
+        "almofada amamentacao",
+        "body bebe",
+        "carrinho de bebe",
+        "luminaria infantil"
       ]
     },
     {
@@ -141,7 +166,15 @@
         "relogio parede decorativo",
         "adesivo parede decorativo",
         "luminaria sensor movimento",
-        "luminaria de mesa decorativa"
+        "luminaria de mesa decorativa",
+        "fita led decorativa",
+        "projetor de estrelas",
+        "luminaria recarregavel",
+        "vaso decorativo moderno",
+        "espelho decorativo",
+        "luminaria led mesa",
+        "abajur de cabeceira",
+        "luminaria criativa"
       ]
     },
     {
@@ -161,7 +194,15 @@
         "suporte notebook ajustavel",
         "mini seladora portatil",
         "acessorio viagem compacto",
-        "suporte celular ajustavel"
+        "suporte celular ajustavel",
+        "mini ventilador portatil",
+        "suporte magnetico celular",
+        "escova eletrica limpeza",
+        "umidificador portatil",
+        "difusor aromatizador",
+        "projetor de estrelas",
+        "luminaria recarregavel",
+        "dispenser automatico"
       ]
     },
     {
@@ -169,18 +210,15 @@
       "nome": "Internacionais",
       "ativo": true,
       "palavrasChave": [
-        "produto importado utilidade domestica",
-        "acessorio importado tecnologia",
-        "papelaria importada criativa",
-        "beleza importada acessorio",
-        "produto coreano importado beleza",
-        "produto japones importado papelaria",
-        "acessorio importado",
         "produto importado",
+        "acessorio importado",
+        "eletronico importado",
+        "papelaria importada",
+        "beleza importada",
         "loja internacional",
         "envio internacional",
-        "eletronico importado",
-        "importada original"
+        "loja global",
+        "envio do exterior"
       ]
     },
     {
@@ -188,18 +226,15 @@
       "nome": "Descobertas",
       "ativo": true,
       "palavrasChave": [
-        "produto inovador utilidade",
-        "gadget criativo casa",
-        "produto multifuncional diferente",
-        "achadinho criativo viral",
-        "acessorio inteligente cozinha",
-        "solucao criativa organizacao",
-        "gadget tecnologia util",
-        "produto design criativo",
-        "inovador",
-        "presente criativo",
-        "aesthetic",
-        "viral multifuncional"
+        "mini ventilador",
+        "mini impressora termica",
+        "suporte magnetico",
+        "escova eletrica limpeza",
+        "dispenser automatico",
+        "umidificador portatil",
+        "projetor de estrelas",
+        "luminaria recarregavel",
+        "acessorio multifuncional"
       ]
     }
   ]
