@@ -189,6 +189,20 @@ describe('Catálogo e índice', () => {
     expect(matchesNiche('Chave de fenda kit profissional', dec)).toBe(false);
     expect(matchesNiche('Ferramenta para casa', dec)).toBe(false);
     expect(matchesNiche('Luminária de mesa decorativa', dec)).toBe(true);
+
+    const cozinha = config.nichos.find(n => n.id === 'cozinha')!;
+    const achadinhos = config.nichos.find(n => n.id === 'achadinhos')!;
+    const descobertas = config.nichos.find(n => n.id === 'descobertas')!;
+    const internacionais = config.nichos.find(n => n.id === 'internacionais')!;
+    expect(matchesNiche('Porta Frios Duplo Preto para Organizar a Geladeira', org)).toBe(true);
+    expect(matchesNiche('Batedor Misturador Mixer Elétrico para Bebidas', cozinha)).toBe(true);
+    expect(matchesNiche('Mesa de Cabeceira Retrô Compacta com Nicho', dec)).toBe(true);
+    expect(matchesNiche('Cortina de Luz LED Branco Quente para Decoração', dec)).toBe(true);
+    expect(matchesNiche('Arranhador Para Gatos Poste Brinquedo Bolinha Interativo', achadinhos)).toBe(true);
+    expect(matchesNiche('Mochila Multifuncional 30L Impermeável para Viagem', descobertas)).toBe(true);
+    expect(matchesNiche('Batedor Misturador Mixer Elétrico para Bebidas', descobertas)).toBe(false);
+    expect(matchesNiche('Calcinhas Canelada Poliamida Premium IMPORTADA', internacionais)).toBe(true);
+
     const infantil = config.nichos.find(n => n.id === 'infantil')!;
     expect(classifyInfantProduct('Lenço umedecido pacote econômico')).toBe('higiene');
     expect(classifyInfantProduct('Fralda descartável tamanho G')).toBe('fraldas');
