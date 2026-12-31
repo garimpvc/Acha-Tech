@@ -197,6 +197,8 @@ describe('Catálogo e índice', () => {
     const internacionais = config.nichos.find(n => n.id === 'internacionais')!;
     expect(matchesNiche('Porta Frios Duplo Preto para Organizar a Geladeira', org)).toBe(true);
     expect(matchesNiche('Batedor Misturador Mixer Elétrico para Bebidas', cozinha)).toBe(true);
+    expect(matchesNiche('Fatiador Cortador de Legumes e Verduras Prático Inovador', cozinha)).toBe(true);
+    expect(matchesNiche('Bandeja Coletora de Água do Degelo para Geladeira', cozinha)).toBe(true);
     expect(matchesNiche('Mesa de Cabeceira Retrô Compacta com Nicho', dec)).toBe(true);
     expect(matchesNiche('Cortina de Luz LED Branco Quente para Decoração', dec)).toBe(true);
     expect(matchesNiche('Arranhador Para Gatos Poste Brinquedo Bolinha Interativo', achadinhos)).toBe(true);
