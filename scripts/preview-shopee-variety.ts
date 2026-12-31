@@ -9,16 +9,23 @@ for (const name of ['SHOPEE_APP_ID', 'SHOPEE_SECRET'] as const) {
 const config = JSON.parse(await readFile('config/acha-tech.json', 'utf8')) as Config;
 const client = new ShopeeClient(process.env.SHOPEE_APP_ID!, process.env.SHOPEE_SECRET!);
 const now = new Date().toISOString();
+const activeNiches = config.nichos.filter((n) => n.ativo);
+const configuredTermCount = activeNiches.reduce((sum, niche) => sum + niche.palavrasChave.length, 0);
+// Amostra estratificada para validar a API sem exceder o tempo do GitHub Actions.
+// Três termos por nicho geral e cinco no Infantil, distribuídos ao longo da lista.
 const tasks: Array<{ niche: Niche; keyword: string }> = [];
-for (const niche of config.nichos.filter((n) => n.ativo)) {
-  for (const keyword of niche.palavrasChave) tasks.push({ niche, keyword });
+for (const niche of activeNiches) {
+  const sampleSize = niche.id === 'infantil' ? 5 : 3;
+  const indexes = new Set(Array.from({ length: Math.min(sampleSize, niche.palavrasChave.length) }, (_, i) =>
+    Math.round(i * (niche.palavrasChave.length - 1) / (Math.min(sampleSize, niche.palavrasChave.length) - 1))));
+  for (const index of indexes) tasks.push({ niche, keyword: niche.palavrasChave[index] });
 }
 type Row = { niche: string; keyword: string; sortType: number; returned: number; valid: number; filterPass: number; strictMatch: number; samples: string[]; error?: string };
 const rows: Row[] = [];
 const seen = new Set<string>();
 const origins = new Map<string, Set<string>>();
 let returnedTotal = 0, filterTotal = 0, strictTotal = 0, errors = 0;
-console.log(`Auditoria somente leitura: ${tasks.length} termos, incluindo Geral e Infantil.`);
+console.log(`Auditoria somente leitura: amostra de ${tasks.length} termos dentre ${configuredTermCount} configurados, incluindo Geral e Infantil.`);
 for (const { niche, keyword } of tasks) {
   for (const sortType of [2, 5]) {
     const row: Row = { niche: niche.id, keyword, sortType, returned: 0, valid: 0, filterPass: 0, strictMatch: 0, samples: [] };
@@ -62,7 +69,7 @@ const nicheSummary = tasks.map((t) => t.niche).filter((n, i, a) => a.findIndex((
 });
 const lines = [
   '# Auditoria de descoberta Shopee — somente leitura', '',
-  `Data UTC: ${now}`, `Termos auditados: ${tasks.length}`, `Consultas executadas: ${rows.length}`,
+  `Data UTC: ${now}`, `Termos configurados: ${configuredTermCount}`, `Termos auditados na amostra: ${tasks.length}`, `Termos não consultados nesta amostra: ${configuredTermCount - tasks.length}`, `Consultas executadas: ${rows.length}`,
   `Ofertas recebidas (inclui repetições): ${returnedTotal}`, `Produtos únicos por itemId+shopId: ${seen.size}`,
   `Ocorrências que passam filtros atuais: ${filterTotal}`, `Ocorrências que também correspondem à regra atual do nicho: ${strictTotal}`,
   `Produtos que apareceram em mais de um termo/nicho: ${repeated.length}`, `Falhas de consulta: ${errors}`, '',
