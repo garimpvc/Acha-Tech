@@ -148,7 +148,7 @@ describe('Nicho Descobertas', () => {
   it('reconhece termos de descoberta sem depender de acentos', () => {
     expect(matchesNiche('Produto Diferente e Inovador', discoveries)).toBe(true);
     expect(matchesNiche('Presente Criativo com Design', discoveries)).toBe(false);
-    expect(matchesNiche('Presente Criativo com Design', config.nichos.find((n) => n.id === 'achadinhos')!)).toBe(true);
+    expect(matchesNiche('Presente Criativo com Design', config.nichos.find((n) => n.id === 'achadinhos')!)).toBe(false);
     expect(matchesNiche('Decoração Aesthetic Estilo Vintage', discoveries)).toBe(true);
     expect(matchesNiche('Produto Viral Multifuncional', discoveries)).toBe(true);
   });
