@@ -246,6 +246,14 @@ describe('Catálogo e índice', () => {
     expect(matchesNiche('Fatiador Cortador de Legumes e Verduras Prático Inovador', cozinha)).toBe(true);
     expect(matchesNiche('Bandeja Coletora de Água do Degelo para Geladeira', cozinha)).toBe(false);
     expect(matchesNiche('Mesa de Cabeceira Retrô Compacta com Nicho', dec)).toBe(true);
+    expect(matchesNiche('Espelho Decorativo Simples', dec)).toBe(false);
+    expect(matchesNiche('Vaso Decorativo de Cerâmica', dec)).toBe(false);
+    expect(matchesNiche('Almofada Decorativa Lisa', dec)).toBe(false);
+    expect(matchesNiche('Quadro Decorativo Simples', dec)).toBe(false);
+    expect(matchesNiche('Abajur Simples de Mesa', dec)).toBe(false);
+    expect(matchesNiche('Espelho Orgânico Assimétrico', dec)).toBe(true);
+    expect(matchesNiche('Vaso Escultural Orgânico', dec)).toBe(true);
+    expect(matchesNiche('Quadro Abstrato 3D Geométrico', dec)).toBe(true);
     expect(matchesNiche('Cortina de Luz LED Branco Quente para Decoração', dec)).toBe(true);
     expect(matchesNiche('Cortina para Sala Blackout', dec)).toBe(false);
     expect(matchesNiche('Cortina Lisa Simples', dec)).toBe(false);
