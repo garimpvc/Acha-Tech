@@ -227,6 +227,9 @@ describe('Catálogo e índice', () => {
     expect(matchesNiche('Chave de fenda kit profissional', dec)).toBe(false);
     expect(matchesNiche('Ferramenta para casa', dec)).toBe(false);
     expect(matchesNiche('Luminária de mesa decorativa', dec)).toBe(true);
+    expect(matchesNiche('Spot de Embutir 3W e 5W Redondo e Quadrado Iluminação Decorativa', dec)).toBe(false);
+    expect(matchesNiche('Luminária Cogumelo Decorativa', dec)).toBe(true);
+    expect(matchesNiche('Fio de Fada LED para Decoração', dec)).toBe(true);
 
     const cozinha = config.nichos.find(n => n.id === 'cozinha')!;
     const achadinhos = config.nichos.find(n => n.id === 'achadinhos')!;
