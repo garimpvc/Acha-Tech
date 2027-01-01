@@ -183,7 +183,7 @@ describe('Regra promocional exclusiva para fraldas', () => {
 });
 
 describe('Catálogo e índice', () => {
-  it('inclui achadinhos e produtos anunciados como internacionais no canal Geral', () => {
+  it('classifica achadinhos e identifica anúncios internacionais sem liberá-los automaticamente para o Geral', () => {
     const achadinhos = config.nichos.find((n) => n.id === 'achadinhos')!;
     const internacionais = config.nichos.find((n) => n.id === 'internacionais')!;
     expect(matchesNiche('Suporte Celular Ajustável', achadinhos)).toBe(true);
@@ -219,6 +219,8 @@ describe('Catálogo e índice', () => {
     expect(matchesNiche('Bandeja Coletora de Água do Degelo para Geladeira', cozinha)).toBe(true);
     expect(matchesNiche('Mesa de Cabeceira Retrô Compacta com Nicho', dec)).toBe(true);
     expect(matchesNiche('Cortina de Luz LED Branco Quente para Decoração', dec)).toBe(true);
+    expect(matchesNiche('Cortina para Sala Blackout', dec)).toBe(true);
+    expect(matchesNiche('Cortina Lisa Simples', dec)).toBe(false);
     expect(matchesNiche('Arranhador Para Gatos Poste Brinquedo Bolinha Interativo', achadinhos)).toBe(true);
     expect(matchesNiche('Suporte Coelhinho Para Celular Tablet Kawaii Fofo Cute Criativo', achadinhos)).toBe(true);
     expect(matchesNiche('Mini Power Bank Cápsula Criativa Portátil Recarregável', achadinhos)).toBe(true);
@@ -479,6 +481,21 @@ describe('Agendador', () => {
     s.telegram.channelId = -100;
     return s;
   };
+
+  it('não envia anúncios classificados apenas como internacionais nem descobertas amplas ao Geral', () => {
+    const s = ready();
+    const now = at('2026-11-08T15:00:00Z');
+    s.catalog.products = [
+      product({ id: 'boné-importado', name: 'Boné NY New York Aba Curva Premium Importado', niche: 'internacionais', index: 99 }),
+      product({ id: 'oculos-importado', name: 'Armação de Óculos Transparente Masculino Retro Importado', niche: 'internacionais', index: 98 }),
+      product({ id: 'mochila-diferente', name: 'Mochila Multifuncional 30L Impermeável para Viagem', niche: 'descobertas', index: 97 }),
+      product({ id: 'cortina-generica', name: 'Cortina Lisa Simples', niche: 'decoracao', index: 96 }),
+      product({ id: 'cortina-blackout', name: 'Cortina Blackout para Quarto', niche: 'decoracao', index: 80 }),
+      product({ id: 'gadget-util', name: 'Mini Power Bank Cápsula Criativa Portátil Recarregável', niche: 'achadinhos', index: 70 }),
+    ];
+    expect(pickCandidates(s, config, now, 5).map((x) => x.kind === 'shopee' ? x.product.id : x.item.id))
+      .toEqual(['cortina-blackout', 'gadget-util']);
+  });
 
   it('respeita pausa, canal, janela, intervalo e teto', () => {
     const noon = at('2026-11-08T15:00:00Z'); // 12:00 Brasília
