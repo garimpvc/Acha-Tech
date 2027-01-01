@@ -4,7 +4,7 @@ import type { RawOffer, ShopeeClient } from './shopee.ts';
 
 const normalizeText = (s: string) => s.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
 
-const NON_TARGET_RE = /\b(enfeite natalino|arvore de natal|arvore natal|guirlanda natalina|papai noel|presepio|pisca pisca natal|luz de natal|decoracao natalina|decoracao de natal|natal|chave de fenda|chave phillips|chave allen|chave inglesa|parafusadeira|furadeira|broca|soquete|catraca|alicate|serra|serrote|martelo|marreta|torquimetro|esmerilhadeira|lixadeira|solda|soldador|compressor|ferramenta|kit ferramentas|jogo de ferramentas|porca sextavada|parafuso|arruela|bits|bit phillips)\b/i;
+const NON_TARGET_RE = /\b(pecas? de reposicao|pecas? para reposicao|reparo(s)? de eletrodomestico|componentes? de reposicao|lampadas? (g9 )?[0-9]*w? ?[0-9]*v? para (forno|fogao)|lampadas? .* (forno|fogao)|resistencia(s)? .* (forno|fogao)|botoes? .* (forno|fogao)|termostato(s)? .* (forno|fogao)|enfeite natalino|arvore de natal|arvore natal|guirlanda natalina|papai noel|presepio|pisca pisca natal|luz de natal|decoracao natalina|decoracao de natal|natal|chave de fenda|chave phillips|chave allen|chave inglesa|parafusadeira|furadeira|broca|soquete|catraca|alicate|serra|serrote|martelo|marreta|torquimetro|esmerilhadeira|lixadeira|solda|soldador|compressor|ferramenta|kit ferramentas|jogo de ferramentas|porca sextavada|parafuso|arruela|bits|bit phillips)\b/i;
 
 export type InfantCategory =
   | 'fraldas' | 'higiene' | 'roupas_bebe' | 'alimentacao_bebe' | 'passeio_bebe'
