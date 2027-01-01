@@ -117,7 +117,7 @@ export function pickCandidates(state: State, config: Config, now: Date, slots: n
     !alreadyPosted(state, target, cutoff, { id: p.id, name: p.name }) &&
     !familyAlreadyPosted(state, target, cutoff, p.name) &&
     !chosen.some((c) => sameProductIdentity(c, { id: p.id, name: p.name }) ||
-      (productFamily(c.name) && productFamily(c.name) === productFamily(p.name))));
+      (productFamily(c.name) && productFamily(c.name) === productFamily(p.name)));
   });
   const feedBackedPool = eligibleShopeeItemKeys
     ? catalogPool.filter((p) => p.shopId && eligibleShopeeItemKeys.has(`${p.itemId}:${p.shopId}`))
