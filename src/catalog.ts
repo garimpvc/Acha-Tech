@@ -48,22 +48,22 @@ function isInternationalListing(title: string): boolean {
 
 const NICHE_TITLE_PATTERNS: Record<string, RegExp> = {
   // Organização doméstica: exige contexto de casa/ambiente ou função concreta. Evita sapateiras e porta-temperos comuns.
-  organizacao: /\\b((organizad\\w*|organizar|organizacao).{0,45}\\b(casa|cozinha|geladeira|armario|gaveta|banheiro|lavanderia|pia|despensa|roupas|espacos pequenos|multiuso|multifuncional|compact[oa]|funcional)\\b|caixas? organizadoras? (multiuso|multifuncionais|para (casa|armario|gaveta))|cestos? organizadores? (para (casa|roupas|lavanderia|banheiro))|colmeias? organizadoras?|divisorias? (de )?(gaveta|armario)|porta[- ]?(frios|ovos|mantimentos)|suporte de vassouras?|ganchos? adesivos? multiuso|prateleiras? (para|de) (banheiro|cozinha|lavanderia|armario))\\b/,
+  organizacao: /\b((organizad\w*|organizar|organizacao).{0,45}\b(casa|cozinha|geladeira|armario|gaveta|banheiro|lavanderia|pia|despensa|roupas|espacos pequenos|multiuso|multifuncional|compact[oa]|funcional)\b|caixas? organizadoras? (multiuso|multifuncionais|para (casa|armario|gaveta))|cestos? organizadores? (para (casa|roupas|lavanderia|banheiro))|colmeias? organizadoras?|divisorias? (de )?(gaveta|armario)|porta[- ]?(frios|ovos|mantimentos)|suporte de vassouras?|ganchos? adesivos? multiuso|prateleiras? (para|de) (banheiro|cozinha|lavanderia|armario))\b/,
   // Utensílios e pequenos aparelhos; não aceita "cozinha", fogão, cooktop ou geladeira isoladamente.
-  cozinha: /\\b(mixers?|batedor(es)?( eletrico(s)?)?|misturador(es)?( eletrico(s)?)?|frigideiras? (multifuncionais?|diferentes?|com [a-z]+)|panelas? (multifuncionais?|de pressao eletrica|eletricas?)|utensilios? (de )?cozinha|espatulas?|colheres? de silicone|formas? (de )?(pao|bolo|gelo|ravioli|pastel)|cafeteiras?|liquidificador(es)?|air fryer(s)?|fatiador(es)?|triturador(es)?|escorredor(es)?|peneiras?|seladoras? (a vacuo|portatil|de alimentos)|borrifador(es)? (de azeite|para oleo)|balancas? (digitais? )?cozinha|termometros? culinarios?|confeitaria|tapioqueiras?|cortadores? de (legumes|verduras)|maquina(s)? de (waffle|crepe|pao)|mini processador(es)?|ralador(es)? multifuncional(is)?)\\b/,
+  cozinha: /\b(mixers?|batedor(es)?( eletrico(s)?)?|misturador(es)?( eletrico(s)?)?|frigideiras? (multifuncionais?|diferentes?|com [a-z]+)|panelas? (multifuncionais?|de pressao eletrica|eletricas?)|utensilios? (de )?cozinha|espatulas?|colheres? de silicone|formas? (de )?(pao|bolo|gelo|ravioli|pastel)|cafeteiras?|liquidificador(es)?|air fryer(s)?|fatiador(es)?|triturador(es)?|escorredor(es)?|peneiras?|seladoras? (a vacuo|portatil|de alimentos)|borrifador(es)? (de azeite|para oleo)|balancas? (digitais? )?cozinha|termometros? culinarios?|confeitaria|tapioqueiras?|cortadores? de (legumes|verduras)|maquina(s)? de (waffle|crepe|pao)|mini processador(es)?|ralador(es)? multifuncional(is)?)\b/,
   // Decoração com linguagem visual, estilo ou efeito; itens básicos isolados não bastam.
-  decoracao: /\\b(mesas? de cabeceira (retro|vintage|minimalista|organica|escultural)|luminarias? (de mesa )?(decorativa|criativa|diferente|cogumelo|lua|astronauta|projetor|escultural|organica)|abajur(es)? (decorativ[oa]s?|vintage|retro|escultural|de design)|quadros? decorativos?|espelhos? (organicos?|decorativos?|assimetrico(s)?)|vasos? decorativos?|almofadas? (decorativas?|de design)|relogios? de parede (decorativos?|diferentes?)|tapetes? (geometricos?|organicos?|decorativos?|de design)|objetos? decorativos? (diferentes?|de design|criativos?)|enfeites? decorativos?|arranjos? decorativos?|luz de fada|fio de fada|led decorativo|projetor(es)? (de )?(galaxia|estrelas)|neon decorativo)\\b/,
+  decoracao: /\b(mesas? de cabeceira (retro|vintage|minimalista|organica|escultural)|luminarias? (de mesa )?(decorativa|criativa|diferente|cogumelo|lua|astronauta|projetor|escultural|organica)|abajur(es)? (decorativ[oa]s?|vintage|retro|escultural|de design)|quadros? decorativos?|espelhos? (organicos?|decorativos?|assimetrico(s)?)|vasos? decorativos?|almofadas? (decorativas?|de design)|relogios? de parede (decorativos?|diferentes?)|tapetes? (geometricos?|organicos?|decorativos?|de design)|objetos? decorativos? (diferentes?|de design|criativos?)|enfeites? decorativos?|arranjos? decorativos?|luz de fada|fio de fada|led decorativo|projetor(es)? (de )?(galaxia|estrelas)|neon decorativo)\b/,
   // Achadinhos: exige produto identificável + diferencial; não basta "USB", Bluetooth, gadget, capa ou suporte comum.
-  achadinhos: /\\b(arranhador(es)? .* (interativo|bolinha|girat[oó]rio)|bolinhas? interativas?|brinquedos? interativos?|suportes? .{0,35}(celular|tablet|notebook).{0,35}(articulad[oa]s?|dobraveis?|magneticos?|kawaii|criativ[oa]s?)|suportes? .{0,35}(articulad[oa]s?|dobraveis?|magneticos?|kawaii|criativ[oa]s?).{0,35}(celular|tablet|notebook)|localizador(es)? bluetooth|mini impressoras? termicas?|mini seladoras? (portateis?|a vacuo)|sensores? de movimento|luzes? noturnas? .* (sensor|projetor|lua|galaxia)|acessorios? pet .* interativ[oa]s?|brinquedos? pet interativos?|power bank .* (mini|capsula|magnetico|solar|criativ[oa])|carregadores? (portateis? )?.* (wireless|magneticos?|retrateis?|dobraveis?)|carregadores? por inducao|localizador(es)? de objetos)\\b/,
-  descobertas: /\\b(multifuncional|viral|inovador[oa]s?|aesthetic|gadgets?|produto diferente|design criativo|solucao inteligente|aparelho compacto)\\b/,
+  achadinhos: /\b(arranhador(es)? .* (interativo|bolinha|girat[oó]rio)|bolinhas? interativas?|brinquedos? interativos?|suportes? .{0,35}(celular|tablet|notebook).{0,35}(articulad[oa]s?|dobraveis?|magneticos?|kawaii|criativ[oa]s?)|suportes? .{0,35}(articulad[oa]s?|dobraveis?|magneticos?|kawaii|criativ[oa]s?).{0,35}(celular|tablet|notebook)|localizador(es)? bluetooth|mini impressoras? termicas?|mini seladoras? (portateis?|a vacuo)|sensores? de movimento|luzes? noturnas? .* (sensor|projetor|lua|galaxia)|acessorios? pet interativ[oa]s?|acessorios? pet .* interativ[oa]s?|brinquedos? pet interativos?|power bank .* (mini|capsula|magnetico|solar|criativ[oa])|carregadores? (portateis? )?.* (wireless|magneticos?|retrateis?|dobraveis?)|carregadores? por inducao|localizador(es)? de objetos)\b/,
+  descobertas: /\b(multifuncional|viral|inovador[oa]s?|aesthetic|gadgets?|produto diferente|design criativo|solucao inteligente|aparelho compacto)\b/,
 };
 
-const GENERAL_NON_TARGET_RE = /\\b(sapateiras?|porta[- ]?temperos?|porta tempero|bandeja coletora de agua do degelo|pecas? para (fogao|cooktop|geladeira|microondas)|acessorios? para (fogao|cooktop|geladeira|microondas)|organizadores? (de )?(maquiagem|cosmeticos|ferramentas|escritorio|carro)|suportes? (para|de) (tv|monitor|notebook sem fio)|capas? (de )?celular|capinhas?|peliculas? (de )?celular)\\b/i;
+const GENERAL_NON_TARGET_RE = /\b(sapateiras?|porta[- ]?temperos?|porta tempero|bandeja coletora de agua do degelo|pecas? para (fogao|cooktop|geladeira|microondas)|acessorios? para (fogao|cooktop|geladeira|microondas)|organizadores? (de )?(maquiagem|cosmeticos|ferramentas|escritorio|carro)|capas? (de )?celular|capinhas?|peliculas? (de )?celular)\b/i;
 
 function matchesGeneralNicheTitle(title: string, nicheId: string): boolean {
   if (GENERAL_NON_TARGET_RE.test(title)) return false;
-  if (nicheId === 'decoracao' && /\\bcortinas?\\b/.test(title)) {
-    return /\\b(blackout|voil|sala|quarto|janela|decoracao|decorativ[oa]|tecido|varao|ilhos|luz|led)\\b/.test(title);
+  if (nicheId === 'decoracao' && /\bcortinas?\b/.test(title)) {
+    return /\b(cortina de luz|cortina led|decoracao|decorativ[oa]|luz de fada|pinterest|design criativo)\b/.test(title);
   }
   return NICHE_TITLE_PATTERNS[nicheId]?.test(title) ?? false;
 }
@@ -82,9 +82,9 @@ export function matchesNiche(name: string, niche: Niche): boolean {
   }
 
   if (GENERAL_NON_TARGET_RE.test(title)) return false;
-  // Cortina só entra em Decoração quando traz contexto de ambiente ou acabamento.
-  if (niche.id === 'decoracao' && /\\bcortinas?\\b/.test(title)) {
-    return /\\b(blackout|voil|sala|quarto|janela|decoracao|decorativ[oa]|tecido|varao|ilhos|luz|led)\\b/.test(title);
+  // Cortina só entra em Decoração quando traz contexto visual realmente diferenciado.
+  if (niche.id === 'decoracao' && /\bcortinas?\b/.test(title)) {
+    return /\b(cortina de luz|cortina led|decoracao|decorativ[oa]|luz de fada|pinterest|design criativo)\b/.test(title);
   }
 
   // Evita que um item de categoria clara caia também em Achadinhos ou Descobertas.
