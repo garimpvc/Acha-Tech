@@ -183,6 +183,25 @@ describe('Regra promocional exclusiva para fraldas', () => {
 });
 
 describe('Catálogo e índice', () => {
+  it('prioriza achadinhos com sinais concretos de criatividade sem mexer nos filtros comerciais', () => {
+    const standard = scoreProduct(product({
+      name: 'Utensílio simples para cozinha', niche: 'cozinha',
+    }), config.pesosDoIndice);
+    const discovery = scoreProduct(product({
+      name: 'Mini Power Bank Cápsula Criativa Portátil Recarregável', niche: 'achadinhos',
+    }), config.pesosDoIndice);
+    expect(discovery).toBeGreaterThan(standard);
+    expect(matchesNiche(
+      'Lâmpada G9 25W 220V Para Forno Fogão Fischer',
+      config.nichos.find((n) => n.id === 'cozinha')!,
+    )).toBe(false);
+    expect(matchesNiche(
+      'Componente de reposição para eletrodoméstico',
+      config.nichos.find((n) => n.id === 'cozinha')!,
+    )).toBe(false);
+  });
+
+
   it('classifica achadinhos e identifica anúncios internacionais sem liberá-los automaticamente para o Geral', () => {
     const achadinhos = config.nichos.find((n) => n.id === 'achadinhos')!;
     const internacionais = config.nichos.find((n) => n.id === 'internacionais')!;
