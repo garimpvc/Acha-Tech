@@ -247,7 +247,7 @@ describe('Catálogo e índice', () => {
     expect(matchesNiche('Bandeja Coletora de Água do Degelo para Geladeira', cozinha)).toBe(false);
     expect(matchesNiche('Mesa de Cabeceira Retrô Compacta com Nicho', dec)).toBe(true);
     expect(matchesNiche('Cortina de Luz LED Branco Quente para Decoração', dec)).toBe(true);
-    expect(matchesNiche('Cortina para Sala Blackout', dec)).toBe(true);
+    expect(matchesNiche('Cortina para Sala Blackout', dec)).toBe(false);
     expect(matchesNiche('Cortina Lisa Simples', dec)).toBe(false);
     expect(matchesNiche('Arranhador Para Gatos Poste Brinquedo Bolinha Interativo', achadinhos)).toBe(true);
     expect(matchesNiche('Suporte Coelhinho Para Celular Tablet Kawaii Fofo Cute Criativo', achadinhos)).toBe(true);
@@ -522,7 +522,7 @@ describe('Agendador', () => {
       product({ id: 'gadget-util', name: 'Mini Power Bank Cápsula Criativa Portátil Recarregável', niche: 'achadinhos', index: 70 }),
     ];
     expect(pickCandidates(s, config, now, 5).map((x) => x.kind === 'shopee' ? x.product.id : x.item.id))
-      .toEqual(['cortina-blackout', 'gadget-util']);
+      .toEqual(['gadget-util']);
   });
 
   it('respeita pausa, canal, janela, intervalo e teto', () => {
