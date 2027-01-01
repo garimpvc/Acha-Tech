@@ -205,16 +205,19 @@ describe('Catálogo e índice', () => {
   it('classifica achadinhos e identifica anúncios internacionais sem liberá-los automaticamente para o Geral', () => {
     const achadinhos = config.nichos.find((n) => n.id === 'achadinhos')!;
     const internacionais = config.nichos.find((n) => n.id === 'internacionais')!;
-    expect(matchesNiche('Suporte Celular Ajustável', achadinhos)).toBe(true);
+    expect(matchesNiche('Suporte Celular Ajustável', achadinhos)).toBe(false);
+    expect(matchesNiche('Suporte Articulado Ajustável para Celular', achadinhos)).toBe(true);
     expect(matchesNiche('Acessório Pet Interativo', achadinhos)).toBe(true);
-    expect(matchesNiche('Produto Importado Original', internacionais)).toBe(true);
-    expect(matchesNiche('Loja Internacional Acessórios', internacionais)).toBe(true);
-    expect(matchesNiche('Acessório importado para celular', internacionais)).toBe(true);
-    expect(matchesNiche('Eletrônico importado da China', internacionais)).toBe(true);
-    expect(matchesNiche('Papelaria importada criativa', internacionais)).toBe(true);
+    expect(matchesNiche('Produto Importado Original', internacionais)).toBe(false);
+    expect(matchesNiche('Loja Internacional Acessórios', internacionais)).toBe(false);
+    expect(matchesNiche('Organizador Multifuncional Importado para Gaveta', internacionais)).toBe(true);
+    expect(matchesNiche('Luminária Cogumelo Decorativa Importada', internacionais)).toBe(true);
+    expect(matchesNiche('Acessório importado para celular', internacionais)).toBe(false);
+    expect(matchesNiche('Eletrônico importado da China', internacionais)).toBe(false);
+    expect(matchesNiche('Papelaria importada criativa', internacionais)).toBe(false);
     expect(matchesNiche('Creatina Suplemento Monohidratada Importada', internacionais)).toBe(false);
     expect(matchesNiche('Kit Calcinha Importada Infantil', internacionais)).toBe(false);
-    expect(matchesNiche('Camiseta Importada Original', internacionais)).toBe(true);
+    expect(matchesNiche('Camiseta Importada Original', internacionais)).toBe(false);
     expect(matchesNiche('Acessório com design internacional', internacionais)).toBe(false);
     expect(matchesNiche('Acessório nacional sem indicação de importação', internacionais)).toBe(false);
     expect(config.nichos.some((n) => n.id === 'infantil')).toBe(true);
@@ -224,6 +227,9 @@ describe('Catálogo e índice', () => {
     const org = config.nichos.find(n => n.id === 'organizacao')!;
     const dec = config.nichos.find(n => n.id === 'decoracao')!;
     expect(matchesNiche('Caixa Organizadora Multiuso', org)).toBe(true);
+    expect(matchesNiche('Sapateira Simples 3 Andares', org)).toBe(false);
+    expect(matchesNiche('Porta Temperos Giratório Comum', org)).toBe(false);
+    expect(matchesNiche('Organizador de Maquiagem Acrílico', org)).toBe(false);
     expect(matchesNiche('Chave de fenda kit profissional', dec)).toBe(false);
     expect(matchesNiche('Ferramenta para casa', dec)).toBe(false);
     expect(matchesNiche('Luminária de mesa decorativa', dec)).toBe(true);
@@ -238,7 +244,7 @@ describe('Catálogo e índice', () => {
     expect(matchesNiche('Porta Frios Duplo Preto para Organizar a Geladeira', org)).toBe(true);
     expect(matchesNiche('Batedor Misturador Mixer Elétrico para Bebidas', cozinha)).toBe(true);
     expect(matchesNiche('Fatiador Cortador de Legumes e Verduras Prático Inovador', cozinha)).toBe(true);
-    expect(matchesNiche('Bandeja Coletora de Água do Degelo para Geladeira', cozinha)).toBe(true);
+    expect(matchesNiche('Bandeja Coletora de Água do Degelo para Geladeira', cozinha)).toBe(false);
     expect(matchesNiche('Mesa de Cabeceira Retrô Compacta com Nicho', dec)).toBe(true);
     expect(matchesNiche('Cortina de Luz LED Branco Quente para Decoração', dec)).toBe(true);
     expect(matchesNiche('Cortina para Sala Blackout', dec)).toBe(true);
@@ -248,7 +254,7 @@ describe('Catálogo e índice', () => {
     expect(matchesNiche('Mini Power Bank Cápsula Criativa Portátil Recarregável', achadinhos)).toBe(true);
     expect(matchesNiche('Mochila Multifuncional 30L Impermeável para Viagem', descobertas)).toBe(true);
     expect(matchesNiche('Batedor Misturador Mixer Elétrico para Bebidas', descobertas)).toBe(false);
-    expect(matchesNiche('Calcinhas Canelada Poliamida Premium IMPORTADA', internacionais)).toBe(true);
+    expect(matchesNiche('Calcinhas Canelada Poliamida Premium IMPORTADA', internacionais)).toBe(false);
 
     const infantil = config.nichos.find(n => n.id === 'infantil')!;
     expect(classifyInfantProduct('Lenço umedecido pacote econômico')).toBe('higiene');
