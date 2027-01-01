@@ -8,7 +8,7 @@ export type Decision = { post: true; slots: number } | { post: false; reason: st
 const channelState = (state: State, target: TargetChannel) => state.channelSchedules[target];
 const targetNiches = (target: TargetChannel) => target === 'infantil'
   ? new Set(['infantil'])
-  : new Set(['organizacao', 'cozinha', 'decoracao', 'achadinhos', 'internacionais', 'descobertas']);
+  : new Set(['organizacao', 'cozinha', 'decoracao', 'achadinhos']);
 
 export function shouldPost(state: State, config: Config, now: Date, target: TargetChannel = 'geral'): Decision {
   const d = config.disparo;
