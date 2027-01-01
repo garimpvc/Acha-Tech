@@ -44,10 +44,10 @@
       "ativo": true,
       "palavrasChave": [
         "organizacao criativa para casa",
-        "organizacao espacos pequenos",
-        "organizadores multifuncionais diferentes",
-        "organizacao lavanderia",
-        "organizacao inteligente de espacos pequenos"
+        "organizacao funcional de cozinha e lavanderia",
+        "organizadores multifuncionais para espacos pequenos",
+        "organizacao inteligente de armarios e gavetas",
+        "solucoes criativas para organizar a casa"
       ]
     },
     {
@@ -55,11 +55,11 @@
       "nome": "Cozinha",
       "ativo": true,
       "palavrasChave": [
-        "eletrodomesticos para cozinha",
-        "eletroportateis cozinha",
         "utensilios de cozinha inovadores",
         "gadgets criativos para cozinha",
-        "utensilios de cozinha diferentes"
+        "acessorios multifuncionais para cozinha",
+        "utensilios diferentes para preparo de alimentos",
+        "eletroportateis compactos para cozinha"
       ]
     },
     {
@@ -84,11 +84,11 @@
       "nome": "Decoração",
       "ativo": true,
       "palavrasChave": [
-        "decoracao criativa para casa",
-        "decoracao moderna funcional",
-        "luminarias criativas diferentes",
-        "decoracao estilo pinterest",
-        "objetos decorativos diferentes"
+        "decoracao criativa estilo pinterest",
+        "objetos decorativos de design diferenciado",
+        "luminarias decorativas criativas",
+        "decoracao minimalista escultural",
+        "iluminacao ambiente com efeito decorativo"
       ]
     },
     {
@@ -96,12 +96,11 @@
       "nome": "Achadinhos",
       "ativo": true,
       "palavrasChave": [
-        "produtos curiosos que facilitam o dia a dia",
-        "gadgets diferentes e criativos",
-        "solucoes inteligentes para casa",
-        "acessorios multifuncionais criativos",
-        "novidades uteis para casa",
-        "acessorio pet interativo"
+        "gadgets criativos funcionais para casa",
+        "solucoes inteligentes multifuncionais para casa",
+        "acessorios articulados magneticos para casa",
+        "produtos inovadores para facilitar a rotina",
+        "acessorios pet com brinquedos interativos"
       ]
     },
     {
@@ -109,13 +108,13 @@
       "nome": "Internacionais",
       "ativo": true,
       "palavrasChave": [
-        "produto importado",
-        "acessorio importado",
-        "eletronico importado",
-        "papelaria importada",
-        "loja internacional",
-        "envio internacional",
-        "importada original"
+        "gadgets criativos importados",
+        "organizadores multifuncionais importados",
+        "utensilios inovadores de cozinha importados",
+        "decoracao pinterest importada",
+        "acessorios inteligentes para casa importados",
+        "acessorios pet interativos importados",
+        "produtos funcionais diferentes importados"
       ]
     },
     {
@@ -127,7 +126,6 @@
         "gadget criativo casa",
         "produto multifuncional diferente",
         "produto diferente e inovador",
-        "presente criativo",
         "aesthetic",
         "viral multifuncional"
       ]

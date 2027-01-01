@@ -148,7 +148,7 @@ describe('Nicho Descobertas', () => {
   it('reconhece termos de descoberta sem depender de acentos', () => {
     expect(matchesNiche('Produto Diferente e Inovador', discoveries)).toBe(true);
     expect(matchesNiche('Presente Criativo com Design', discoveries)).toBe(false);
-    expect(matchesNiche('Presente Criativo com Design', config.nichos.find((n) => n.id === 'achadinhos')!)).toBe(true);
+    expect(matchesNiche('Presente Criativo com Design', config.nichos.find((n) => n.id === 'achadinhos')!)).toBe(false);
     expect(matchesNiche('Decoração Aesthetic Estilo Vintage', discoveries)).toBe(true);
     expect(matchesNiche('Produto Viral Multifuncional', discoveries)).toBe(true);
   });
@@ -205,16 +205,19 @@ describe('Catálogo e índice', () => {
   it('classifica achadinhos e identifica anúncios internacionais sem liberá-los automaticamente para o Geral', () => {
     const achadinhos = config.nichos.find((n) => n.id === 'achadinhos')!;
     const internacionais = config.nichos.find((n) => n.id === 'internacionais')!;
-    expect(matchesNiche('Suporte Celular Ajustável', achadinhos)).toBe(true);
+    expect(matchesNiche('Suporte Celular Ajustável', achadinhos)).toBe(false);
+    expect(matchesNiche('Suporte Articulado Ajustável para Celular', achadinhos)).toBe(true);
     expect(matchesNiche('Acessório Pet Interativo', achadinhos)).toBe(true);
-    expect(matchesNiche('Produto Importado Original', internacionais)).toBe(true);
-    expect(matchesNiche('Loja Internacional Acessórios', internacionais)).toBe(true);
-    expect(matchesNiche('Acessório importado para celular', internacionais)).toBe(true);
-    expect(matchesNiche('Eletrônico importado da China', internacionais)).toBe(true);
-    expect(matchesNiche('Papelaria importada criativa', internacionais)).toBe(true);
+    expect(matchesNiche('Produto Importado Original', internacionais)).toBe(false);
+    expect(matchesNiche('Loja Internacional Acessórios', internacionais)).toBe(false);
+    expect(matchesNiche('Organizador Multifuncional Importado para Gaveta', internacionais)).toBe(true);
+    expect(matchesNiche('Luminária Cogumelo Decorativa Importada', internacionais)).toBe(true);
+    expect(matchesNiche('Acessório importado para celular', internacionais)).toBe(false);
+    expect(matchesNiche('Eletrônico importado da China', internacionais)).toBe(false);
+    expect(matchesNiche('Papelaria importada criativa', internacionais)).toBe(false);
     expect(matchesNiche('Creatina Suplemento Monohidratada Importada', internacionais)).toBe(false);
     expect(matchesNiche('Kit Calcinha Importada Infantil', internacionais)).toBe(false);
-    expect(matchesNiche('Camiseta Importada Original', internacionais)).toBe(true);
+    expect(matchesNiche('Camiseta Importada Original', internacionais)).toBe(false);
     expect(matchesNiche('Acessório com design internacional', internacionais)).toBe(false);
     expect(matchesNiche('Acessório nacional sem indicação de importação', internacionais)).toBe(false);
     expect(config.nichos.some((n) => n.id === 'infantil')).toBe(true);
@@ -224,6 +227,9 @@ describe('Catálogo e índice', () => {
     const org = config.nichos.find(n => n.id === 'organizacao')!;
     const dec = config.nichos.find(n => n.id === 'decoracao')!;
     expect(matchesNiche('Caixa Organizadora Multiuso', org)).toBe(true);
+    expect(matchesNiche('Sapateira Simples 3 Andares', org)).toBe(false);
+    expect(matchesNiche('Porta Temperos Giratório Comum', org)).toBe(false);
+    expect(matchesNiche('Organizador de Maquiagem Acrílico', org)).toBe(false);
     expect(matchesNiche('Chave de fenda kit profissional', dec)).toBe(false);
     expect(matchesNiche('Ferramenta para casa', dec)).toBe(false);
     expect(matchesNiche('Luminária de mesa decorativa', dec)).toBe(true);
@@ -238,17 +244,25 @@ describe('Catálogo e índice', () => {
     expect(matchesNiche('Porta Frios Duplo Preto para Organizar a Geladeira', org)).toBe(true);
     expect(matchesNiche('Batedor Misturador Mixer Elétrico para Bebidas', cozinha)).toBe(true);
     expect(matchesNiche('Fatiador Cortador de Legumes e Verduras Prático Inovador', cozinha)).toBe(true);
-    expect(matchesNiche('Bandeja Coletora de Água do Degelo para Geladeira', cozinha)).toBe(true);
+    expect(matchesNiche('Bandeja Coletora de Água do Degelo para Geladeira', cozinha)).toBe(false);
     expect(matchesNiche('Mesa de Cabeceira Retrô Compacta com Nicho', dec)).toBe(true);
+    expect(matchesNiche('Espelho Decorativo Simples', dec)).toBe(false);
+    expect(matchesNiche('Vaso Decorativo de Cerâmica', dec)).toBe(false);
+    expect(matchesNiche('Almofada Decorativa Lisa', dec)).toBe(false);
+    expect(matchesNiche('Quadro Decorativo Simples', dec)).toBe(false);
+    expect(matchesNiche('Abajur Simples de Mesa', dec)).toBe(false);
+    expect(matchesNiche('Espelho Orgânico Assimétrico', dec)).toBe(true);
+    expect(matchesNiche('Vaso Escultural Orgânico', dec)).toBe(true);
+    expect(matchesNiche('Quadro Abstrato 3D Geométrico', dec)).toBe(true);
     expect(matchesNiche('Cortina de Luz LED Branco Quente para Decoração', dec)).toBe(true);
-    expect(matchesNiche('Cortina para Sala Blackout', dec)).toBe(true);
+    expect(matchesNiche('Cortina para Sala Blackout', dec)).toBe(false);
     expect(matchesNiche('Cortina Lisa Simples', dec)).toBe(false);
     expect(matchesNiche('Arranhador Para Gatos Poste Brinquedo Bolinha Interativo', achadinhos)).toBe(true);
     expect(matchesNiche('Suporte Coelhinho Para Celular Tablet Kawaii Fofo Cute Criativo', achadinhos)).toBe(true);
     expect(matchesNiche('Mini Power Bank Cápsula Criativa Portátil Recarregável', achadinhos)).toBe(true);
     expect(matchesNiche('Mochila Multifuncional 30L Impermeável para Viagem', descobertas)).toBe(true);
     expect(matchesNiche('Batedor Misturador Mixer Elétrico para Bebidas', descobertas)).toBe(false);
-    expect(matchesNiche('Calcinhas Canelada Poliamida Premium IMPORTADA', internacionais)).toBe(true);
+    expect(matchesNiche('Calcinhas Canelada Poliamida Premium IMPORTADA', internacionais)).toBe(false);
 
     const infantil = config.nichos.find(n => n.id === 'infantil')!;
     expect(classifyInfantProduct('Lenço umedecido pacote econômico')).toBe('higiene');
@@ -516,7 +530,7 @@ describe('Agendador', () => {
       product({ id: 'gadget-util', name: 'Mini Power Bank Cápsula Criativa Portátil Recarregável', niche: 'achadinhos', index: 70 }),
     ];
     expect(pickCandidates(s, config, now, 5).map((x) => x.kind === 'shopee' ? x.product.id : x.item.id))
-      .toEqual(['cortina-blackout', 'gadget-util']);
+      .toEqual(['gadget-util']);
   });
 
   it('respeita pausa, canal, janela, intervalo e teto', () => {
