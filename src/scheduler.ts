@@ -112,7 +112,7 @@ export function pickCandidates(state: State, config: Config, now: Date, slots: n
     const nicheConfig = config.nichos.find((n) => n.id === p.niche);
     return allowed.has(p.niche) &&
     activeNiches.includes(p.niche) &&
-    (p.niche !== 'decoracao' || !/\\bcortinas?\\b/i.test(p.name) || (!!nicheConfig && matchesNiche(p.name, nicheConfig))) &&
+    (p.niche !== 'decoracao' || !/\bcortinas?\b/i.test(p.name) || (!!nicheConfig && matchesNiche(p.name, nicheConfig))) &&
     !alreadyPosted(state, target, cutoff, { id: p.id, name: p.name }) &&
     !familyAlreadyPosted(state, target, cutoff, p.name) &&
     !chosen.some((c) => sameProductIdentity(c, { id: p.id, name: p.name }) ||
