@@ -160,8 +160,8 @@ export function scoreProduct(p: Product, weights: Config['pesosDoIndice']): numb
   // No Geral, sinais concretos de função/diferencial ajudam a destacar achadinhos criativos.
   // É um bônus de ordenação, não um filtro: não altera elegibilidade nem os pesos comerciais.
   const discoveryBoost = p.niche === 'infantil' ? 0
-    : (/\\b(multifuncional|2 em 1|3 em 1|retratil|dobravel|compact[oa]|portatil|recarregavel|automatic[oa]|inteligente|sensor(es)?|magnetico|modular|sem fio|wireless|economiza espaco)\\b/i.test(normalizedName) ? 12 : 0)
-      + (/\\b(criativ[oa]s?|diferente(s)?|inovador[oa]s?|interativ[oa]s?|kawaii|aesthetic|ergonomic[oa]|giratorio|rotativo|articulado|design diferenciado)\\b/i.test(normalizedName) ? 6 : 0);
+    : (/\b(multifuncional|2 em 1|3 em 1|retratil|dobravel|compact[oa]|portatil|recarregavel|automatic[oa]|inteligente|sensor(es)?|magnetico|modular|sem fio|wireless|economiza espaco)\b/i.test(normalizedName) ? 12 : 0)
+      + (/\b(criativ[oa]s?|diferente(s)?|inovador[oa]s?|interativ[oa]s?|kawaii|aesthetic|ergonomic[oa]|giratorio|rotativo|articulado|design diferenciado)\b/i.test(normalizedName) ? 6 : 0);
   return Math.min(100, Math.round(v * 100) + priorityBoost + discoveryBoost);
 }
 
