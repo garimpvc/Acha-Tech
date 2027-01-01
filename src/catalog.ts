@@ -49,7 +49,7 @@ function isInternationalListing(title: string): boolean {
 const NICHE_TITLE_PATTERNS: Record<string, RegExp> = {
   organizacao: /\b(organizad\w*|organizar|organizacao|porta[- ]?(ovos|frios|temperos)|sapateira|cestos?|caixas? (organizadoras?|de armazenamento)|colmeias?|divisorias?|prateleiras?|ganchos? adesivos?|dispenser|suporte de vassouras?)\b/,
   cozinha: /\b(mixers?|batedor(es)?|misturador(es)?|frigideiras?|panelas?|utensilios? (de )?cozinha|espatulas?|colheres? de silicone|formas? (de )?(pao|bolo|gelo|ravioli|pastel)|cafeteiras?|liquidificador(es)?|air fryer|fatiador(es)?|triturador(es)?|escorredor(es)?|peneiras?|seladoras?|borrifador(es)?|balancas? (digitais? )?cozinha|termometros? culinarios?|confeitaria|porta temperos|tapioqueiras?|cortadores? de (legumes|verduras)|cozinha|fogao|cooktop|geladeira|bandeja coletora de agua do degelo|botoes? .* (fogao|cooktop))\b/,
-  decoracao: /\b(mesas? de cabeceira|luminarias?|abajur(es)?|quadros? decorativos?|espelhos?|vasos? decorativos?|almofadas?|relogios? de parede|adesivos? de parede|tapetes?|objetos? decorativos?|enfeites?|arranjos?|luz de fada|fio de fada|led decorativo)\b/,
+  decoracao: /\b(mesas? de cabeceira|luminarias? (de mesa )?(decorativa|criativa|diferente|cogumelo|lua|astronauta|projetor)|abajur(es)?|quadros? decorativos?|espelhos?|vasos? decorativos?|almofadas?|relogios? de parede|adesivos? de parede|tapetes?|objetos? decorativos?|enfeites?|arranjos?|luz de fada|fio de fada|led decorativo|projetor(es)? (de )?(galaxia|estrelas)|neon decorativo)\b/,
   achadinhos: /\b(arranhador(es)?|mordedor(es)?|bolinhas? interativas?|brinquedos? interativos?|suportes? (de )?(celular|notebook)|suporte(s)? .* (celular|tablet|notebook)|localizador(es)? bluetooth|lanternas? recarregaveis?|mini (impressoras?|seladoras?|compressores?)|sensor(es)? de movimento|luz(es)? noturna(s)?|acessorios? pet|pet interativo|gadgets?|power bank|carregador(es)? portatil|capa(s)? (de )?celular|capinhas?|criativ[oa]s?|bluetooth|usb)\b/,
   descobertas: /\b(multifuncional|viral|inovador[oa]s?|aesthetic|gadgets?|produto diferente|design criativo|solucao inteligente|aparelho compacto)\b/,
 };
@@ -61,6 +61,8 @@ export function matchesNiche(name: string, niche: Niche): boolean {
   if (niche.id === 'infantil') return infantCategory !== null;
   if (infantCategory !== null) return false;
   if (niche.id === 'internacionais') return isInternationalListing(title);
+  // Decoração prioriza iluminação de efeito e peças decorativas; bloqueia iluminação técnica comum.
+  if (niche.id === 'decoracao' && /\b(spots? (de )?(embutir|sobrepor)|spots? embutid[oa]s?|luminarias? de embutir|plafons?|painel(is)? de led|refletores?|lampadas? (led|bulbo|filamento|g9|g4)|trilho eletrificado|perfil de led)\b/.test(title)) return false;
   // Cortina só entra em Decoração quando o anúncio traz contexto de ambiente ou acabamento; o termo isolado é amplo demais.
   if (niche.id === 'decoracao' && /\bcortinas?\b/.test(title)) {
     return /\b(blackout|voil|sala|quarto|janela|decoracao|decorativ[oa]|tecido|varao|ilhos|luz|led)\b/.test(title);
@@ -161,7 +163,7 @@ export function scoreProduct(p: Product, weights: Config['pesosDoIndice']): numb
   // É um bônus de ordenação, não um filtro: não altera elegibilidade nem os pesos comerciais.
   const discoveryBoost = p.niche === 'infantil' ? 0
     : (/\b(multifuncional|2 em 1|3 em 1|retratil|dobravel|compact[oa]|portatil|recarregavel|automatic[oa]|inteligente|sensor(es)?|magnetico|modular|sem fio|wireless|economiza espaco)\b/i.test(normalizedName) ? 12 : 0)
-      + (/\b(criativ[oa]s?|diferente(s)?|inovador[oa]s?|interativ[oa]s?|kawaii|aesthetic|ergonomic[oa]|giratorio|rotativo|articulado|design diferenciado)\b/i.test(normalizedName) ? 6 : 0);
+      + (/\b(criativ[oa]s?|diferente(s)?|inovador[oa]s?|interativ[oa]s?|kawaii|aesthetic|ergonomic[oa]|giratorio|rotativo|articulado|design diferenciado|pinterest|minimalista|vintage|escultural|organico|cogumelo|projetor|neon|luz de fada)\b/i.test(normalizedName) ? 10 : 0);
   return Math.min(100, Math.round(v * 100) + priorityBoost + discoveryBoost);
 }
 
