@@ -1,6 +1,7 @@
 import type { Config, QueueItem, Product, State } from './types.ts';
 import { addMinutes, inWindow, localDay } from './time.ts';
 import { productFamily, sameProductIdentity } from './product-identity.ts';
+import { matchesNiche } from './catalog.ts';
 
 export type TargetChannel = 'geral' | 'infantil';
 export type Decision = { post: true; slots: number } | { post: false; reason: string };
@@ -107,14 +108,18 @@ export function pickCandidates(state: State, config: Config, now: Date, slots: n
     if ((lastByNiche.get(p.niche) ?? 0) < t) lastByNiche.set(p.niche, t);
   }
   const activeNiches = config.nichos.filter((n) => n.ativo && allowed.has(n.id)).map((n) => n.id);
-  const catalogPool = state.catalog.products.filter((p) =>
-    allowed.has(p.niche) &&
+  const catalogPool = state.catalog.products.filter((p) => {
+    const nicheConfig = config.nichos.find((n) => n.id === p.niche);
+    return allowed.has(p.niche) &&
     activeNiches.includes(p.niche) &&
+    !!nicheConfig &&
+    matchesNiche(p.name, nicheConfig) &&
     !alreadyPosted(state, target, cutoff, { id: p.id, name: p.name }) &&
     !familyAlreadyPosted(state, target, cutoff, p.name) &&
     !chosen.some((c) => sameProductIdentity(c, { id: p.id, name: p.name }) ||
       (productFamily(c.name) && productFamily(c.name) === productFamily(p.name))),
   );
+  });
   const feedBackedPool = eligibleShopeeItemKeys
     ? catalogPool.filter((p) => p.shopId && eligibleShopeeItemKeys.has(`${p.itemId}:${p.shopId}`))
     : catalogPool;
