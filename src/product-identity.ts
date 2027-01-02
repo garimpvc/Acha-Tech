@@ -58,6 +58,18 @@ export function productFamily(name: string): string | null {
   if (/\borganizador de maquiagem\b/.test(title)) return 'organizador-maquiagem';
   if (/\borganizador de geladeira\b/.test(title)) return 'organizador-geladeira';
   if (/\bescorredor\b/.test(title) || /\bporta pratos\b/.test(title)) return 'escorredor-de-louca';
+  // Famílias infantis recorrentes: bloqueia variações de título/vendedor por toda a janela antirrepetição.
+  if (/\b(brinquedo|jogo|kit)\b.*\b(sensorial|antiestresse|anti stress)\b|\b(sensorial)\b.*\b(brinquedo|jogo|kit)\b/.test(title)) return 'brinquedo-sensorial';
+  if (/\b(blocos? de montar|pecas? de encaixe|jogo de encaixe)\b/.test(title)) return 'blocos-e-encaixes';
+  if (/\b(quebra cabeca|puzzle)\b/.test(title)) return 'quebra-cabeca';
+  if (/\b(massinha|massa de modelar)\b/.test(title)) return 'massinha-infantil';
+  if (/\b(mordedor(es)?|chocalho(s)?)\b/.test(title)) return 'mordedor-e-chocalho';
+  if (/\b(bonecas?|bonecos? infantil)\b/.test(title)) return 'boneca-e-boneco';
+  if (/\b(pelucias?|ursinhos?)\b/.test(title)) return 'pelucia-infantil';
+  if (/\b(tapete de atividades|tapete musical)\b/.test(title)) return 'tapete-de-atividades';
+  if (/\b(brinquedo(s)? de banho|livro(s)? de banho)\b/.test(title)) return 'brinquedo-de-banho';
+  if (/\b(brinquedo(s)? musical|instrumento musical infantil)\b/.test(title)) return 'brinquedo-musical';
+  if (/\b(kit pintura infantil|pintura infantil)\b/.test(title)) return 'pintura-infantil';
   return null;
 }
 
