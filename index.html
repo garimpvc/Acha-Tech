@@ -1,0 +1,73 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Garimpei pra Você</title>
+  <meta name="description" content="Painel do Garimpei pra Você — ofertas e automação de afiliados Shopee.">
+  <meta name="robots" content="noindex, nofollow">
+  <meta name="theme-color" content="#F5F5F7" media="(prefers-color-scheme: light)">
+  <meta name="theme-color" content="#0B0B0F" media="(prefers-color-scheme: dark)">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-title" content="Garimpei pra Você">
+  <meta name="apple-mobile-web-app-status-bar-style" content="default">
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="icon" href="icons/icon.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="icons/icon-180.png">
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <!-- Tela de entrada -->
+  <main id="login" class="login" hidden>
+    <form id="login-form" class="login-card" autocomplete="on">
+      <img src="icons/icon.svg" alt="" class="login-logo" width="64" height="64">
+      <h1>Garimpei pra Você</h1>
+      <p class="muted">Digite a senha do painel para ver seus resultados.</p>
+      <label class="field">
+        <span>Senha do painel</span>
+        <input id="password" name="password" type="password" autocomplete="current-password" required>
+      </label>
+      <label class="check">
+        <input id="remember" type="checkbox" checked>
+        <span>Lembrar neste aparelho</span>
+      </label>
+      <button class="btn primary" type="submit" id="login-btn">Entrar</button>
+      <p id="login-error" class="error" role="alert" hidden></p>
+    </form>
+  </main>
+
+  <!-- Aplicativo -->
+  <div id="app" class="app" hidden>
+    <aside class="sidebar" aria-label="Menu">
+      <div class="brand">
+        <img src="icons/icon.svg" alt="" width="32" height="32">
+        <span>Garimpei pra Você</span>
+      </div>
+      <nav class="nav" id="nav"></nav>
+      <div class="sidebar-foot">
+        <button class="btn ghost small" id="logout">Sair</button>
+      </div>
+    </aside>
+
+    <div class="main">
+      <header class="topbar">
+        <div>
+          <p class="eyebrow" id="page-eyebrow"></p>
+          <h1 id="page-title">Painel</h1>
+        </div>
+        <button class="icon-btn" id="refresh" aria-label="Atualizar dados" title="Atualizar">
+          <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path d="M20 12a8 8 0 1 1-2.34-5.66M20 4v4h-4" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+        </button>
+      </header>
+      <div id="demo-banner" class="banner" hidden>Demonstração — dados fictícios. Os números reais aparecem quando a Shopee e o Telegram estiverem conectados.</div>
+      <section id="view" class="view" aria-live="polite"></section>
+    </div>
+
+    <nav class="tabbar" id="tabbar" aria-label="Navegação"></nav>
+  </div>
+
+  <div id="loading" class="loading"><div class="spinner" aria-label="Carregando"></div></div>
+
+  <script src="app.js" type="module"></script>
+</body>
+</html>
