@@ -1,7 +1,7 @@
 import type { Config, QueueItem, Product, State } from './types.ts';
 import { addMinutes, inWindow, localDay } from './time.ts';
 import { productFamily, sameProductIdentity } from './product-identity.ts';
-import { matchesNiche } from './catalog.ts';
+import { classifyInfantProduct, isPetProductTitle, matchesNiche } from './catalog.ts';
 
 export type TargetChannel = 'geral' | 'infantil';
 export type Decision = { post: true; slots: number } | { post: false; reason: string };
@@ -90,6 +90,11 @@ export function pickCandidates(state: State, config: Config, now: Date, slots: n
       continue;
     }
     const candidate = { id: `manual:${item.link}`, name: item.title };
+    if (target === 'geral' && isPetProductTitle(candidate.name) && (
+      state.posts.some((post) => post.ok && belongsToTarget(post.niche, target) &&
+        isPetProductTitle(post.name) && new Date(post.at).getTime() >= now.getTime() - 86_400_000) ||
+      chosen.some((p) => isPetProductTitle(p.name))
+    )) continue;
     if (
       alreadyPosted(state, target, cutoff, candidate) ||
       familyAlreadyPosted(state, target, cutoff, candidate.name) ||
@@ -108,6 +113,16 @@ export function pickCandidates(state: State, config: Config, now: Date, slots: n
     if ((lastByNiche.get(p.niche) ?? 0) < t) lastByNiche.set(p.niche, t);
   }
   const activeNiches = config.nichos.filter((n) => n.ativo && allowed.has(n.id)).map((n) => n.id);
+  const lastByInfantCategory = new Map<string, number>();
+  if (target === 'infantil') {
+    for (const post of state.posts) {
+      if (!post.ok || !belongsToTarget(post.niche, target)) continue;
+      const category = classifyInfantProduct(post.name);
+      if (!category) continue;
+      const postedAt = new Date(post.at).getTime();
+      if (postedAt > (lastByInfantCategory.get(category) ?? 0)) lastByInfantCategory.set(category, postedAt);
+    }
+  }
   const catalogPool = state.catalog.products.filter((p) => {
     const nicheConfig = config.nichos.find((n) => n.id === p.niche);
     return allowed.has(p.niche) &&
@@ -115,6 +130,11 @@ export function pickCandidates(state: State, config: Config, now: Date, slots: n
     (p.niche !== 'decoracao' || !/\bcortinas?\b/i.test(p.name) || (!!nicheConfig && matchesNiche(p.name, nicheConfig))) &&
     !alreadyPosted(state, target, cutoff, { id: p.id, name: p.name }) &&
     !familyAlreadyPosted(state, target, cutoff, p.name) &&
+    !(target === 'geral' && isPetProductTitle(p.name) && (
+      state.posts.some((post) => post.ok && belongsToTarget(post.niche, target) &&
+        isPetProductTitle(post.name) && new Date(post.at).getTime() >= now.getTime() - 86_400_000) ||
+      chosen.some((c) => isPetProductTitle(c.name))
+    )) &&
     !chosen.some((c) => sameProductIdentity(c, { id: p.id, name: p.name }) ||
       (productFamily(c.name) && productFamily(c.name) === productFamily(p.name)));
   });
@@ -130,11 +150,21 @@ export function pickCandidates(state: State, config: Config, now: Date, slots: n
     let picked: Product | undefined;
     for (const niche of order) {
       // Evita ficar preso sempre ao primeiro colocado: alterna entre os melhores candidatos disponíveis.
-      const ranked = pool.filter((p) =>
+      let ranked = pool.filter((p) =>
         p.niche === niche &&
         !selected.some((s) => sameProductIdentity({ id: s.id, name: s.name }, { id: p.id, name: p.name }) ||
           (productFamily(s.name) && productFamily(s.name) === productFamily(p.name))),
       ).sort((a, b) => b.index - a.index);
+      if (target === 'infantil' && ranked.length) {
+        const categories = [...new Set(ranked.map((p) => classifyInfantProduct(p.name)).filter((c): c is NonNullable<typeof c> => c !== null))];
+        if (categories.length > 1) {
+          const oldest = Math.min(...categories.map((category) => lastByInfantCategory.get(category) ?? 0));
+          const leastRecentlyUsed = categories.filter((category) => (lastByInfantCategory.get(category) ?? 0) === oldest);
+          const rotation = Math.floor(now.getTime() / 900_000) % leastRecentlyUsed.length;
+          const chosenCategory = leastRecentlyUsed[rotation];
+          ranked = ranked.filter((p) => classifyInfantProduct(p.name) === chosenCategory);
+        }
+      }
       if (ranked.length) {
         const rotation = Math.floor(now.getTime() / 900_000) % Math.min(ranked.length, 20);
         picked = ranked.slice(0, Math.min(ranked.length, 20))[rotation];
@@ -145,6 +175,10 @@ export function pickCandidates(state: State, config: Config, now: Date, slots: n
     selected.push(picked);
     chosen.push({ id: picked.id, name: picked.name });
     lastByNiche.set(picked.niche, now.getTime() + out.length);
+    if (target === 'infantil') {
+      const category = classifyInfantProduct(picked.name);
+      if (category) lastByInfantCategory.set(category, now.getTime() + out.length);
+    }
     out.push({ kind: 'shopee', product: picked });
   }
   return out;
