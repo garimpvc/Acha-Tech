@@ -4,6 +4,18 @@ import type { RawOffer, ShopeeClient } from './shopee.ts';
 
 const normalizeText = (s: string) => s.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
 
+const PET_TITLE_RE = /\b(gatos?|cachorros?|pets?|felinos?|caninos?)\b/i;
+const PET_DIFFERENTIATOR_RE = /\b(interativ[oa]s?|automatic[oa]s?|inteligentes?|sensor(es)?|recarregaveis?|dobraveis?|retrateis?|anti[- ]?puxao|comedouro(s)? lento(s)?|fonte(s)? (de agua|automatica(s)?)|enriquecimento ambiental|comedouro(s)? labirinto|brinquedo(s)? dispensador(es)?|rastreador(es)?|removedor(es)? de pelos|escova(s)? tira pelos|aspirador(es)? de pelos|arranhador(es)?.{0,30}(brinquedo|interativo)|camera(s)? (para|pet)|com movimento)\b/i;
+
+/** Identifica produtos pet para aplicar critérios de diferenciação e limitar a frequência no Geral. */
+export function isPetProductTitle(name: string): boolean {
+  return PET_TITLE_RE.test(normalizeText(name));
+}
+
+function hasPetProductDifferentiator(name: string): boolean {
+  return PET_DIFFERENTIATOR_RE.test(normalizeText(name));
+}
+
 const NON_TARGET_RE = /\b(pecas? de reposicao|pecas? para reposicao|reparo(s)? de eletrodomestico|componentes? de reposicao|lampadas? (g9 )?[0-9]*w? ?[0-9]*v? para (forno|fogao)|lampadas? .* (forno|fogao)|resistencia(s)? .* (forno|fogao)|botoes? .* (forno|fogao)|termostato(s)? .* (forno|fogao)|enfeite natalino|arvore de natal|arvore natal|guirlanda natalina|papai noel|presepio|pisca pisca natal|luz de natal|decoracao natalina|decoracao de natal|natal|chave de fenda|chave phillips|chave allen|chave inglesa|parafusadeira|furadeira|broca|soquete|catraca|alicate|serra|serrote|martelo|marreta|torquimetro|esmerilhadeira|lixadeira|solda|soldador|compressor|ferramenta|kit ferramentas|jogo de ferramentas|porca sextavada|parafuso|arruela|bits|bit phillips)\b/i;
 
 export type InfantCategory =
@@ -61,6 +73,8 @@ const NICHE_TITLE_PATTERNS: Record<string, RegExp> = {
 const GENERAL_NON_TARGET_RE = /\b(sapateiras?|porta[- ]?temperos?|porta tempero|bandeja coletora de agua do degelo|pecas? para (fogao|cooktop|geladeira|microondas)|acessorios? para (fogao|cooktop|geladeira|microondas)|organizadores? (de )?(maquiagem|cosmeticos|ferramentas|escritorio|carro)|capas? (de )?celular|capinhas?|peliculas? (de )?celular)\b/i;
 
 function matchesGeneralNicheTitle(title: string, nicheId: string): boolean {
+  // Busca pet é permitida, mas só passa quando o anúncio identifica uma função ou diferencial concreto.
+  if (nicheId === 'achadinhos' && PET_TITLE_RE.test(title)) return hasPetProductDifferentiator(title);
   if (GENERAL_NON_TARGET_RE.test(title)) return false;
   if (nicheId === 'decoracao' && /\bcortinas?\b/.test(title)) {
     return /\b(cortina de luz|cortina led|decoracao|decorativ[oa]|luz de fada|pinterest|design criativo)\b/.test(title);
@@ -73,6 +87,7 @@ export function matchesNiche(name: string, niche: Niche): boolean {
   if (NON_TARGET_RE.test(title)) return false;
   const infantCategory = classifyInfantProduct(name);
   if (niche.id === 'infantil') return infantCategory !== null;
+  if (niche.id === 'achadinhos' && isPetProductTitle(name)) return hasPetProductDifferentiator(name);
   if (infantCategory !== null) return false;
 
   // Importado não significa automaticamente relevante: precisa pertencer a um dos nichos do Geral.
