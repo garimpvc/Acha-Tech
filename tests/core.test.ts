@@ -10,7 +10,7 @@ import { parseLinks, isShopeeUrl, nameFromShopeeUrl, parsePrice, originalPriceFr
 import { aggregate, APP_TAG } from '../src/reports.ts';
 import { shouldPost, pickCandidates, registerPost } from '../src/scheduler.ts';
 import { emptyState, trim } from '../src/store.ts';
-import { sameProductIdentity } from '../src/product-identity.ts';
+import { sameProductIdentity, productFamily } from '../src/product-identity.ts';
 import { loadConfig, validateConfig, loadEnv } from '../src/config.ts';
 import { sendShopeeOffer } from '../src/run.ts';
 import type { TelegramClient } from '../src/telegram.ts';
