@@ -880,3 +880,55 @@ describe('Validação de preço e desconto Shopee', () => {
     })).toEqual({ originalPrice: null, discount: 0 });
   });
 });
+
+
+describe('Correções de variedade dos canais', () => {
+  it('agrupa brinquedos infantis recorrentes mesmo com títulos de vendedores diferentes', () => {
+    expect(productFamily('Brinquedo sensorial educativo para bebê')).toBe('brinquedo-sensorial');
+    expect(sameProductIdentity(
+      { id: 'shopee:a', name: 'Brinquedo sensorial educativo para bebê' },
+      { id: 'shopee:b', name: 'Kit brinquedo sensorial para criança' },
+    )).toBe(true);
+  });
+
+  it('alterna categorias infantis disponíveis em rodadas consecutivas', () => {
+    const s = emptyState(new Date());
+    s.telegram.infantilChannelId = -200;
+    s.catalog.products = [
+      product({ id: 'fralda', name: 'Fralda descartável bebê tamanho G', niche: 'infantil', index: 99 }),
+      product({ id: 'higiene', name: 'Lenços umedecidos para bebê', niche: 'infantil', index: 98 }),
+      product({ id: 'brinquedo', name: 'Brinquedo educativo de encaixe bebê', niche: 'infantil', index: 97 }),
+    ];
+    const first = pickCandidates(s, config, new Date('2026-11-08T15:00:00Z'), 1, 'infantil')[0];
+    const second = pickCandidates(s, config, new Date('2026-11-08T15:15:00Z'), 1, 'infantil')[0];
+    const firstCategory = first?.kind === 'shopee' ? classifyInfantProduct(first.product.name) : null;
+    const secondCategory = second?.kind === 'shopee' ? classifyInfantProduct(second.product.name) : null;
+    expect(firstCategory).not.toBeNull();
+    expect(secondCategory).not.toBeNull();
+    expect(secondCategory).not.toBe(firstCategory);
+  });
+
+  it('rejeita produtos pet genéricos e aceita ofertas com diferencial identificável', () => {
+    const achadinhos = config.nichos.find((n) => n.id === 'achadinhos')!;
+    expect(matchesNiche('Brinquedo simples para gato', achadinhos)).toBe(false);
+    expect(matchesNiche('Brinquedo interativo para gato com movimento', achadinhos)).toBe(true);
+    expect(matchesNiche('Fonte automática de água para gatos', achadinhos)).toBe(true);
+  });
+
+  it('limita ofertas pet no Geral a uma por janela de 24 horas', () => {
+    const s = emptyState(new Date());
+    s.telegram.channelId = -100;
+    const now = new Date('2026-11-08T15:00:00Z');
+    s.posts = [{
+      id: 'pet-old', at: new Date('2026-11-08T10:00:00Z').toISOString(), channel: 'telegram',
+      marketplace: 'shopee', productId: 'shopee:pet-old', name: 'Fonte automática de água para gatos',
+      price: 80, link: '', niche: 'achadinhos', index: 80, ok: true,
+    }];
+    s.catalog.products = [
+      product({ id: 'pet-new', name: 'Brinquedo interativo para gato com movimento', niche: 'achadinhos', index: 99 }),
+      product({ id: 'home-new', name: 'Espelho inteligente com LED', niche: 'achadinhos', index: 70 }),
+    ];
+    expect(pickCandidates(s, config, now, 1, 'geral').map((x) => x.kind === 'shopee' ? x.product.id : x.item.id))
+      .toEqual(['home-new']);
+  });
+});
