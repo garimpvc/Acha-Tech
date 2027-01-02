@@ -202,6 +202,21 @@ describe('Catálogo e índice', () => {
   });
 
 
+  it('aceita buscas de banheiro e casa inteligente apenas quando o título identifica um produto concreto', () => {
+    const org = config.nichos.find((n) => n.id === 'organizacao')!;
+    const achadinhos = config.nichos.find((n) => n.id === 'achadinhos')!;
+    expect(org.palavrasChave).toContain('banheiro inteligente acessorios funcionais');
+    expect(org.palavrasChave).toContain('coisas diferentes para banheiro');
+    expect(org.palavrasChave).toContain('quarto inteligente acessorios');
+    expect(achadinhos.palavrasChave).toContain('eletronicos inteligentes para casa');
+    expect(achadinhos.palavrasChave).toContain('novidades shopee casa produtos diferentes');
+    expect(matchesNiche('Dispenser Automático de Sabonete com Sensor para Banheiro', org)).toBe(true);
+    expect(matchesNiche('Espelho Inteligente com LED para Banheiro', achadinhos)).toBe(true);
+    expect(matchesNiche('Tomada Inteligente Wi-Fi para Automação Residencial', achadinhos)).toBe(true);
+    expect(matchesNiche('Despertador Inteligente com Luz para Quarto', achadinhos)).toBe(true);
+    expect(matchesNiche('Novidade Shopee Casa Produto Genérico', achadinhos)).toBe(false);
+  });
+
   it('classifica achadinhos e identifica anúncios internacionais sem liberá-los automaticamente para o Geral', () => {
     const achadinhos = config.nichos.find((n) => n.id === 'achadinhos')!;
     const internacionais = config.nichos.find((n) => n.id === 'internacionais')!;
