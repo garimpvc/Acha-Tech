@@ -210,7 +210,7 @@ describe('Catálogo e índice', () => {
     expect(org.palavrasChave).toContain('quarto inteligente acessorios');
     expect(achadinhos.palavrasChave).toContain('eletronicos inteligentes para casa');
     expect(achadinhos.palavrasChave).toContain('novidades shopee casa produtos diferentes');
-    expect(matchesNiche('Dispenser Automático de Sabonete com Sensor para Banheiro', org)).toBe(true);
+    expect(matchesNiche('Organizador Inteligente para Banheiro com Sensor', org)).toBe(true);
     expect(matchesNiche('Espelho Inteligente com LED para Banheiro', achadinhos)).toBe(true);
     expect(matchesNiche('Tomada Inteligente Wi-Fi para Automação Residencial', achadinhos)).toBe(true);
     expect(matchesNiche('Despertador Inteligente com Luz para Quarto', achadinhos)).toBe(true);
